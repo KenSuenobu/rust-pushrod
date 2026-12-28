@@ -29,7 +29,7 @@ use pushrod::properties::{
     set_core_property, track,
 };
 use pushrod::registry::PropertyValue;
-use pushrod::widget::{Widget, WidgetCore};
+use pushrod::widget::{Behavior, Invalidation, VisualState, Widget, WidgetCore};
 
 use super::{DARK, SWEEP, fill_disc, number, polar};
 
@@ -145,7 +145,8 @@ impl Zone {
 /// danger value.  Both are upper thresholds: a value is past them when it is higher.
 ///
 /// It takes no input or focus and emits no events.  A screen reader hears its label, value,
-/// range, and whether the value is past a threshold.
+/// range, and whether the value is past a threshold, and is told of a new value without the
+/// focus moving.
 ///
 /// With [smoothing](Gauge::smoothing), the needle glides to a new value instead of jumping.  It
 /// glides on animation ticks, so ask for one after each [`set_value`](Gauge::set_value), with
@@ -753,6 +754,40 @@ impl Widget for Gauge {
         &mut self.core
     }
 
+    /// Hides or shows the gauge.  Hiding it puts a gliding needle on the value.
+    ///
+    /// # Arguments
+    ///
+    /// * `state` - `true` to hide.
+    fn set_hidden(&mut self, state: bool) {
+        if state {
+            self.needle = self.value;
+        }
+
+        let mut behavior = self.behavior();
+
+        behavior.set(Behavior::HIDDEN, state);
+        self.set_behavior(behavior);
+        self.request_layout();
+        self.invalidate(Invalidation::Composite);
+    }
+
+    /// Enables or disables the gauge.  Disabling it puts a gliding needle on the value.
+    ///
+    /// # Arguments
+    ///
+    /// * `enabled` - `false` to disable.
+    fn set_enabled(&mut self, enabled: bool) {
+        if !enabled {
+            self.needle = self.value;
+        }
+
+        let mut state = self.state();
+
+        state.set(VisualState::DISABLED, !enabled);
+        self.set_state(state);
+    }
+
     /// Lists the widget's properties: the core properties, then its own.  `warning` and
     /// `danger` are listed only when set.
     ///
@@ -858,7 +893,8 @@ impl Widget for Gauge {
     /// # Returns
     ///
     /// A read-only indicator with the value and range, named by the label; the text value says
-    /// when it is past a threshold.
+    /// when it is past a threshold.  It is announced, so a screen reader reads a new value
+    /// without the focus moving.
     fn accessibility(&self) -> AccessInfo {
         let value = match self.zone(self.fraction(self.value)) {
             Zone::Normal => self.value_text(),
@@ -875,6 +911,7 @@ impl Widget for Gauge {
             .with_value(value);
 
         info.read_only = true;
+        info.announced = true;
 
         if self.label.is_empty() {
             info
@@ -920,7 +957,9 @@ impl Widget for Gauge {
         }
 
         if radius >= VALUE_RADIUS {
-            let area = Rect::new(0, center.y + radius - 34, width, 18);
+            // Never under the hub, which would cover it on a small face.
+            let top = center.y + (radius - 34).max(HUB + 1);
+            let area = Rect::new(0, top, width, 18);
 
             self.write(p, area, VALUE_FONT, ink, &self.value_text());
         }

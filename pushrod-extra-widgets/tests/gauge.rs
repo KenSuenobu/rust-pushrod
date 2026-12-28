@@ -372,3 +372,77 @@ fn properties_read_and_set_the_gauge() {
             .is_err()
     );
 }
+
+#[test]
+fn a_needle_under_a_hidden_parent_catches_up_when_the_parent_is_shown() {
+    let mut engine: Engine<u32> = Engine::new(size(200, 200), 30);
+    let page = engine.add_widget(Gauge::new(0.0, 1.0).size(200, 200));
+    let id = engine.add_child_widget(page, speed().smoothing(true));
+    let mut f = Gliding {
+        engine,
+        id,
+        now: Instant::now(),
+    };
+    let start = tip(f.gauge());
+
+    f.engine.widgets().get_mut(page).unwrap().set_hidden(true);
+    f.frame(0);
+    f.show(100.0);
+    f.frame(16);
+    assert_eq!(tip(f.gauge()), start);
+    // Waiting for the page doesn't keep the run loop awake.
+    assert!(!f.engine.widgets().animation_requested());
+
+    f.engine.widgets().get_mut(page).unwrap().set_hidden(false);
+
+    for _ in 0..200 {
+        f.frame(16);
+    }
+
+    assert_eq!(tip(f.gauge()), tip(&speed().value(100.0)));
+}
+
+#[test]
+fn hiding_or_disabling_a_gauge_partway_through_a_glide_puts_the_needle_on_the_value() {
+    let target = tip(&speed().value(100.0));
+
+    for hide in [true, false] {
+        let mut f = Gliding::new();
+
+        f.frame(0);
+        f.show(100.0);
+        f.frame(16);
+        assert_ne!(tip(f.gauge()), target);
+
+        if hide {
+            f.gauge().set_hidden(true);
+        } else {
+            f.gauge().set_enabled(false);
+        }
+
+        assert_eq!(tip(f.gauge()), target);
+    }
+}
+
+#[test]
+fn a_small_face_writes_the_value_below_the_hub() {
+    for side in [69, 80] {
+        let gauge = speed().size(side, side);
+        let calls = paint(&gauge);
+        let top = calls
+            .iter()
+            .find_map(|call| match call {
+                PaintCall::Text(area, text, _) if text == "0 km/h" => Some(area.y),
+                _ => None,
+            })
+            .unwrap();
+
+        // The hub reaches five pixels below the center.
+        assert!(top > side as i32 / 2 + 5, "{side}: {top}");
+    }
+}
+
+#[test]
+fn a_new_value_is_announced() {
+    assert!(speed().accessibility().announced);
+}

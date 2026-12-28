@@ -83,11 +83,11 @@ With a warning or danger value, the scale is banded: thin and green for normal, 
 
 ## Smoothing
 
-With smoothing on, `set_value` changes the value text at once and the needle glides after it. The glide runs on animation ticks, so ask for one after each change: `ui.widgets().request_animation(id)` in a callback, or `engine.widgets().request_animation(id)` outside one. Without it, the needle stays where it was. With reduced motion on, or while the gauge is hidden or disabled, the needle jumps.
+With smoothing on, `set_value` changes the value text at once and the needle glides after it. The glide runs on animation ticks, so ask for one after each change: `ui.widgets().request_animation(id)` in a callback, or `engine.widgets().request_animation(id)` outside one. Without it, the needle stays where it was. With reduced motion on, or while the gauge is hidden or disabled, the needle jumps. Under a hidden parent, such as a tab that isn't showing, the needle catches up when the gauge is shown again.
 
 ## Input, events, and screen readers
 
-The gauge takes no mouse or keyboard input, never has the focus, and emits no events. A screen reader hears a read-only value and its range, named by the label, such as "Speed, 78 km/h, warning".
+The gauge takes no mouse or keyboard input, never has the focus, and emits no events. A screen reader hears a read-only value and its range, named by the label, such as "Speed, 78 km/h, warning". A new value is announced without the focus moving, once the screen reader has finished what it is saying.
 
 ## Try it
 

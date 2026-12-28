@@ -115,7 +115,7 @@ impl Widget for Spinner {
 
 The rules:
 
-- **A request lasts one frame**, like a browser's `requestAnimationFrame`. A widget that keeps animating calls `ctx.request_animation()` again each time it handles a `Tick`; when it stops asking, `Tick` stops. Nothing ticks while nothing animates, so an idle application uses no extra CPU.
+- **A request lasts one frame**, like a browser's `requestAnimationFrame`. A widget that keeps animating calls `ctx.request_animation()` again each time it handles a `Tick`; when it stops asking, `Tick` stops. A request from a widget that is disabled, hidden, or under a hidden parent waits, and is delivered once the widget can receive it. Nothing ticks while nothing animates, so an idle application uses no extra CPU.
 - **The widget needs `EventMask::TIMER`** in its mask, and the run loop's mask must include it too. Disabled and hidden widgets receive no tick.
 - **Starting an animation from a callback:** call `ui.request_animation(widget_id)` (or `engine.widgets().request_animation(id)`).
 - Widgets that only need a one-off time check, such as a long press, are built on `Tick` too. See [Reusable input controllers](../events/reusable-input-controllers.md).

@@ -47,6 +47,10 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#786] `pushrod-extra-widgets` has an `OnscreenKeyboard` and numeric keypad; `pushrod` adds `EventCtx::send_input` [kenji]
 - [#787] `pushrod-extra-widgets` has a `Gauge`: a read-only dial with ranges [kenji]
 
+### Changed
+
+- [#787] An animation tick asked for by a hidden or disabled widget now arrives when it can receive one, so remove the widget or check its state on `Tick` if it must not resume [kenji]
+
 ## [1.1.3] - 2026-12-27
 
 ### Added

@@ -27,7 +27,7 @@ Drawn flat: a white face with a one-pixel rim, the ranges as a band inside it (n
 
 ## How it responds
 
-It emits no events. A screen reader hears a read-only value and range, named by the label, with "warning" or "danger" when the value is past a threshold.
+It emits no events. A screen reader hears a read-only value and range, named by the label, with "warning" or "danger" when the value is past a threshold. A new value is announced without the focus moving.
 
 ## Acceptance criteria
 

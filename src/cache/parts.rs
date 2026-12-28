@@ -604,6 +604,7 @@ impl WidgetCache {
             self.removed.insert(current);
             self.released_textures.push(current);
             self.animating.retain(|&animating| animating != current);
+            self.waiting_ticks.retain(|&waiting| waiting != current);
             self.engine_filters.remove(&current);
             self.layout_hints.remove(&current);
             self.forget_modal(current);

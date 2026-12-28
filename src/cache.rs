@@ -131,6 +131,8 @@ pub struct WidgetCache {
     composing: Option<WidgetId>,
     composition_cleared: bool,
     animating: Vec<WidgetId>,
+    /// Animation requests of `Widget`s that are hidden or disabled, kept until they can tick.
+    waiting_ticks: Vec<WidgetId>,
     /// The property animations that are running, and whether motion is reduced.
     animations: AnimationSchedule,
     paste_requests: Vec<WidgetId>,
@@ -235,6 +237,7 @@ impl WidgetCache {
             composing: None,
             composition_cleared: false,
             animating: Vec::new(),
+            waiting_ticks: Vec::new(),
             animations: AnimationSchedule::default(),
             paste_requests: Vec::new(),
             image_paste_requests: Vec::new(),
@@ -1229,7 +1232,8 @@ impl WidgetCache {
         }
     }
 
-    /// Returns whether any `Widget` has asked for a tick on the next frame.
+    /// Returns whether any `Widget` has asked for a tick on the next frame.  A request that is
+    /// waiting for a hidden or disabled `Widget` doesn't count.
     ///
     /// # Returns
     ///
@@ -1241,8 +1245,10 @@ impl WidgetCache {
     /// Delivers [`Event::Tick`] to the `Widget`s that requested animation since the last tick,
     /// and only to those.  The requests are consumed: a `Widget` that keeps animating requests
     /// again while handling the tick.  A `Widget` also needs [`EventMask::TIMER`] in its mask (and
-    /// the run loop's), and must be enabled and visible.  Queues [`EngineEvent::AnimationTicked`]
-    /// when at least one `Widget` received the tick.
+    /// the run loop's), and must be enabled and visible.  The request of a `Widget` that is
+    /// disabled, hidden, or under a hidden parent is kept, and delivered by the first tick after
+    /// it can receive one.  Queues [`EngineEvent::AnimationTicked`] when at least one `Widget`
+    /// received the tick.
     ///
     /// # Arguments
     ///
@@ -1252,14 +1258,29 @@ impl WidgetCache {
     ///
     /// The events the `Widget`s generated while handling the tick, in order.
     pub fn tick(&mut self, elapsed: Duration) -> Vec<Event> {
-        let requested = std::mem::take(&mut self.animating);
+        let mut requested = std::mem::take(&mut self.animating);
+
+        requested.append(&mut self.waiting_ticks);
+
         let mut ctx = self.event_ctx();
         let mut recipients = 0;
 
         if !requested.is_empty() && self.loop_mask.intersects(EventMask::TIMER) {
             let event = Event::Tick { elapsed };
 
-            for id in self.draw_order() {
+            let order = self.draw_order();
+
+            for &id in &requested {
+                let index = id as usize;
+                let waits = !self.removed.contains(&id)
+                    && (!order.contains(&id) || !self.cache[index].is_enabled());
+
+                if waits && !self.waiting_ticks.contains(&id) {
+                    self.waiting_ticks.push(id);
+                }
+            }
+
+            for id in order {
                 let widget = &mut self.cache[id as usize];
 
                 if requested.contains(&id)
