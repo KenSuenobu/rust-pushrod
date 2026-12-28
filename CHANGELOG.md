@@ -27,6 +27,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#280] `pushrod-extra-widgets` has an `ImageViewer`: a picture with zoom to fit, fill, or a factor, and drag to pan [kenji]
 - [#281] `pushrod-extra-widgets` has `DocumentTabs`: closable, reorderable tabs with a modified mark [kenji]
 - [#282] `pushrod-extra-widgets` has a `Wizard`: pages one at a time with a step list, Back, Next, and Finish [kenji]
+- [#283] `pushrod-extra-widgets` has a `SettingsDialog`: categories, pages of options, OK, Apply, and Restore Defaults [kenji]
 
 ## [1.1.3] - 2026-12-27
 

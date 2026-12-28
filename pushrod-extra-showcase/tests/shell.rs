@@ -67,6 +67,7 @@ use pushrod_extra_widgets::recent_files_menu::RecentFiles;
 use pushrod_extra_widgets::rich_text_view::RichTextView;
 use pushrod_extra_widgets::rule_editor::RuleEditor;
 use pushrod_extra_widgets::segmented_control::SegmentedControl;
+use pushrod_extra_widgets::settings_dialog::SettingsDialog;
 use pushrod_extra_widgets::shortcut_field::ShortcutField;
 use pushrod_extra_widgets::sidebar::Sidebar;
 use pushrod_extra_widgets::sparkline::Sparkline;
@@ -2673,6 +2674,150 @@ fn the_wizard_page_skips_map_fields_for_a_vcard() {
     click(&mut engine, &mut state, cancel);
     assert_eq!(engine.widgets().top_modal(), None);
     assert_eq!(text(&mut engine, children[2]), "Cancelled the import.");
+}
+
+/// Returns a part of the settings dialog that is open.
+fn settings_part(engine: &mut Engine<ShowcaseState>, name: &str) -> WidgetId {
+    let dialog = engine.widgets().top_modal().expect("the dialog is open");
+
+    engine.widgets().part(dialog, name).unwrap()
+}
+
+/// Returns a page of the settings dialog that is open.
+fn settings_page(engine: &mut Engine<ShowcaseState>, index: usize) -> WidgetId {
+    let dialog = engine.widgets().top_modal().expect("the dialog is open");
+
+    engine
+        .widgets()
+        .get_as::<SettingsDialog>(dialog)
+        .unwrap()
+        .page(index)
+        .unwrap()
+}
+
+/// Types into the search field of the settings dialog that is open.
+fn search_settings(engine: &mut Engine<ShowcaseState>, state: &mut ShowcaseState, query: &str) {
+    let search = settings_part(engine, "search");
+
+    engine
+        .widgets()
+        .get_as_mut::<TextField>(search)
+        .unwrap()
+        .set_text(query);
+    settle(engine, state);
+}
+
+#[test]
+fn the_settings_dialog_page_applies_and_keeps_the_settings() {
+    let (mut engine, mut state) = start_on("Settings Dialog");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let status = children[3];
+
+    assert_eq!(
+        text(&mut engine, status),
+        "Tab width 4, line numbers on, wrap off, font Sans 13."
+    );
+
+    click(&mut engine, &mut state, children[1]);
+    settle(&mut engine, &mut state);
+
+    let apply = settings_part(&mut engine, "apply");
+
+    assert!(!engine.widgets().get(apply).unwrap().is_enabled());
+
+    // The search finds the Editor page by a check box on it.
+    search_settings(&mut engine, &mut state, "wrap");
+
+    let dialog = engine.widgets().top_modal().unwrap();
+
+    assert_eq!(
+        engine
+            .widgets()
+            .get_as::<SettingsDialog>(dialog)
+            .unwrap()
+            .current_page(),
+        1
+    );
+
+    let editor = settings_page(&mut engine, 1);
+    let wrap = engine.widgets().children_of(editor)[3];
+
+    click(&mut engine, &mut state, wrap);
+    settle(&mut engine, &mut state);
+    assert!(
+        engine
+            .widgets()
+            .get_as::<CheckBox>(wrap)
+            .unwrap()
+            .is_checked()
+    );
+    assert!(engine.widgets().get(apply).unwrap().is_enabled());
+
+    click(&mut engine, &mut state, apply);
+    settle(&mut engine, &mut state);
+    assert!(!engine.widgets().get(apply).unwrap().is_enabled());
+    assert!(log(&state).iter().any(|line| line.contains("Applied")));
+
+    let ok = settings_part(&mut engine, "ok");
+
+    click(&mut engine, &mut state, ok);
+    assert_eq!(engine.widgets().top_modal(), None);
+    assert_eq!(
+        text(&mut engine, status),
+        "OK: Tab width 4, line numbers on, wrap on, font Sans 13."
+    );
+}
+
+#[test]
+fn the_settings_dialog_page_restores_defaults_in_tabs() {
+    let (mut engine, mut state) = start_on("Settings Dialog");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+
+    click(&mut engine, &mut state, children[2]);
+    settle(&mut engine, &mut state);
+    assert!(engine.widgets().top_modal().is_some());
+    assert!(settings_part(&mut engine, "tabs") > 0);
+
+    search_settings(&mut engine, &mut state, "tab width");
+
+    let editor = settings_page(&mut engine, 1);
+    let tab_width = engine.widgets().children_of(editor)[1];
+
+    engine
+        .widgets()
+        .get_as_mut::<TextField>(tab_width)
+        .unwrap()
+        .set_text("8");
+    settle(&mut engine, &mut state);
+
+    let restore = settings_part(&mut engine, "restore");
+
+    click(&mut engine, &mut state, restore);
+    settle(&mut engine, &mut state);
+    assert_eq!(
+        engine
+            .widgets()
+            .get_as::<TextField>(tab_width)
+            .unwrap()
+            .text(),
+        "4"
+    );
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("DefaultsRestored"))
+    );
+
+    let cancel = settings_part(&mut engine, "cancel");
+
+    click(&mut engine, &mut state, cancel);
+    assert_eq!(engine.widgets().top_modal(), None);
+    assert_eq!(
+        text(&mut engine, children[3]),
+        "Cancelled: Tab width 4, line numbers on, wrap off, font Sans 13."
+    );
 }
 
 #[test]

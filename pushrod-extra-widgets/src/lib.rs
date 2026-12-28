@@ -90,6 +90,7 @@
 //! | [`RuleEditor`] | `extra.rule_editor` | [`rule_editor`] |
 //! | [`Ruler`] | `extra.ruler` | [`ruler`] |
 //! | [`SegmentedControl`] | `extra.segmented_control` | [`segmented_control`] |
+//! | [`SettingsDialog`] | `extra.settings_dialog` | [`settings_dialog`] |
 //! | [`ShortcutField`] | `extra.shortcut_field` | [`shortcut_field`] |
 //! | [`Sidebar`] | `extra.sidebar` | [`sidebar`] |
 //! | [`Sparkline`] | `extra.sparkline` | [`sparkline`] |
@@ -155,6 +156,7 @@ pub mod rich_text_view;
 pub mod rule_editor;
 pub mod ruler;
 pub mod segmented_control;
+pub mod settings_dialog;
 pub mod shortcut_field;
 pub mod sidebar;
 pub mod sparkline;
@@ -206,6 +208,7 @@ pub use rich_text_view::RichTextView;
 pub use rule_editor::RuleEditor;
 pub use ruler::{Ruler, RulerOrientation, RulerUnit};
 pub use segmented_control::SegmentedControl;
+pub use settings_dialog::{SettingsDialog, SettingsLayout, SettingsOutcome, SettingsPage};
 pub use shortcut_field::ShortcutField;
 pub use sidebar::Sidebar;
 pub use sparkline::Sparkline;
@@ -290,6 +293,7 @@ use tree_view::VecTree;
 /// | `extra.rule_editor` | [`RuleEditor::new`] | `fields` (text, one field per line: `Name: kind`, the kind `text`, `number`, `date`, or `choice` followed by its options separated by commas; none by default), `groups` (bool, default `false`) |
 /// | `extra.ruler` | [`Ruler::new`] | `orientation` (text: `horizontal` or `vertical`; default `horizontal`), `unit` (text: `pixels`, `points`, `millimeters`, or `inches`; default `pixels`), `zero` (float, default 0), `scale` (float, default 1), `markers` (text, numbers separated by commas) |
 /// | `extra.segmented_control` | [`SegmentedControl::new`] | `segments` (text, one label per line), `mode` (text: `one` or `many`; default `one`), `fit_labels` (bool, default `false`) |
+/// | `extra.settings_dialog` | [`SettingsDialog::new`] with an empty page for each category, to add controls to; the application opens it with `Ui::open_modal` and, for OK, calls [`SettingsDialog::apply_changes`] | `title` (text, default `Settings`), `pages` (text, one category per line), `layout` (text: `sidebar` or `tabs`; default `sidebar`), `search` (bool, default `true`) |
 /// | `extra.shortcut_field` | [`ShortcutField::new`]; the application sets what conflicts with [`ShortcutField::set_conflicts`] | `value` (text such as `Ctrl+Shift+S`; none by default) |
 /// | `extra.sidebar` | [`Sidebar::new`]; bind its pages with [`Sidebar::stack`] | `items` (text, one row per line: `# Title` for a heading, otherwise the label, optionally followed by a tab and a count, then a tab and an icon), `selected` (int, default 0), `filter` (bool, default `false`) |
 /// | `extra.sparkline` | [`Sparkline::new`] | `values` (text, numbers separated by commas or spaces), `bars` (bool, default `false`), `min_max` (bool, default `false`), `reference` (float, none by default), `range` (text, the bottom and top of the scale; empty by default, to fit the values) |
@@ -975,7 +979,33 @@ pub fn register(registry: &mut WidgetRegistry) {
 
         Ok(Box::new(view))
     });
+    registry.register_with_events(
+        "extra.settings_dialog",
+        settings_dialog::SETTINGS_DIALOG_EVENTS,
+        settings_dialog_from,
+    );
     registry.register_with_events("extra.wizard", wizard::WIZARD_EVENTS, wizard_from);
+}
+
+/// Builds the settings dialog a form describes: an empty page for each category.
+fn settings_dialog_from(p: &Properties) -> Result<Box<dyn Widget>, Error> {
+    let layout = match p.get_text("layout") {
+        None | Some("sidebar") => SettingsLayout::Sidebar,
+        Some("tabs") => SettingsLayout::Tabs,
+        Some(_) => return Err(Error::property("layout", "must be sidebar or tabs")),
+    };
+    let pages = p
+        .get_text("pages")
+        .unwrap_or_default()
+        .lines()
+        .map(SettingsPage::new)
+        .collect();
+    let dialog = SettingsDialog::new(pages)
+        .title(p.get_text("title").unwrap_or("Settings"))
+        .layout(layout)
+        .search(p.get_bool("search").unwrap_or(true));
+
+    Ok(Box::new(dialog))
 }
 
 /// Builds the wizard a form describes: an empty `Panel` for each page.

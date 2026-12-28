@@ -54,6 +54,7 @@ pub mod rich_text_view;
 pub mod rule_editor;
 pub mod ruler;
 pub mod segmented_control;
+pub mod settings_dialog;
 pub mod shortcut_field;
 pub mod sidebar;
 pub mod sparkline;
@@ -127,6 +128,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(progress_dialog::ProgressDialogPage);
     registry.register(task_dialog::TaskDialogPage);
     registry.register(wizard::WizardPage);
+    registry.register(settings_dialog::SettingsDialogPage::default());
     registry.register(toasts::ToastsPage);
     registry.register(recent_files_menu::RecentFilesMenuPage);
 }

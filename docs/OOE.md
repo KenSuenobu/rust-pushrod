@@ -652,7 +652,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 294 | ✅ [#280](https://github.com/KenSuenobu/rust-pushrod/issues/280) | 4.12 · `extra-widgets` | ? | M | Image viewer (zoom and pan) |
 | 295 | ✅ [#281](https://github.com/KenSuenobu/rust-pushrod/issues/281) | 5.4 · `extra-widgets` | ? | L | Document tabs (closable and reorderable) |
 | 296 | ✅ [#282](https://github.com/KenSuenobu/rust-pushrod/issues/282) | 6.4 · `extra-widgets` | ? | M | Wizard (step-by-step assistant) |
-| 297 | ⬜ [#283](https://github.com/KenSuenobu/rust-pushrod/issues/283) | 6.5 · `extra-widgets` | ? | M | Settings dialog |
+| 297 | ✅ [#283](https://github.com/KenSuenobu/rust-pushrod/issues/283) | 6.5 · `extra-widgets` | ? | M | Settings dialog |
 | 298 | ⬜ [#284](https://github.com/KenSuenobu/rust-pushrod/issues/284) | 6.6 · `extra-widgets` | ? | S | About dialog |
 | 299 | ⬜ [#285](https://github.com/KenSuenobu/rust-pushrod/issues/285) | 6.7 · `extra-widgets` | ? | M | Find and replace bar |
 | 300 | ⬜ [#286](https://github.com/KenSuenobu/rust-pushrod/issues/286) | 6.8 · `extra-widgets` | ? | M | Keyboard shortcuts editor |
@@ -5970,9 +5970,9 @@ Specialized views and assistants in `pushrod-extra-widgets`. Pushrod work these 
 
 **Show on video:**
 
-- [ ] Sidebar or tabs layout
-- [ ] Apply enabled only on changes; OK applies and closes
-- [ ] Restore Defaults per page and optional search
+- [x] Sidebar or tabs layout
+- [x] Apply enabled only on changes; OK applies and closes
+- [x] Restore Defaults per page and optional search
 
 ### Step 298: About dialog
 

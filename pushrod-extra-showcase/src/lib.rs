@@ -76,6 +76,7 @@ use pushrod_extra_widgets::rich_text_view::LinkActivated;
 use pushrod_extra_widgets::rule_editor::RulesChanged;
 use pushrod_extra_widgets::ruler::{MarkerMoved, RulerCallbacks};
 use pushrod_extra_widgets::segmented_control::{SegmentSelected, SegmentToggled};
+use pushrod_extra_widgets::settings_dialog::{Applied, DefaultsRestored};
 use pushrod_extra_widgets::shortcut_field::ShortcutChanged;
 use pushrod_extra_widgets::sidebar::SelectionChanged;
 use pushrod_extra_widgets::toasts::{ToastAction, ToastCallbacks, ToastHost};
@@ -346,6 +347,15 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let mut entry = logged("ZoomChanged", changed.id, None);
 
         entry.payload = format!("factor: {:.2}", changed.factor);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<Applied, _>(|state, ui, _source, applied| {
+        event_log::record(state, ui, logged("Applied", applied.id, None), false);
+    });
+    engine.on_custom::<DefaultsRestored, _>(|state, ui, _source, restored| {
+        let mut entry = logged("DefaultsRestored", restored.id, None);
+
+        entry.payload = format!("page: {}", restored.page);
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<WizardPageChanged, _>(|state, ui, _source, changed| {
