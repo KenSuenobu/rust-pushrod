@@ -59,6 +59,7 @@ use pushrod_extra_widgets::editable_list::EditableList;
 use pushrod_extra_widgets::filter_field::FilterField;
 use pushrod_extra_widgets::find_bar::FindBar;
 use pushrod_extra_widgets::font_chooser::FontButton;
+use pushrod_extra_widgets::help_view::HelpView;
 use pushrod_extra_widgets::hex_view::{EditMode, HexView};
 use pushrod_extra_widgets::icon_grid::IconGrid;
 use pushrod_extra_widgets::image_viewer::{ImageViewer, ZoomMode};
@@ -77,6 +78,7 @@ use pushrod_extra_widgets::record_navigator::RecordNavigator;
 use pushrod_extra_widgets::rich_text_editor::RichTextEditor;
 use pushrod_extra_widgets::rich_text_view::RichTextView;
 use pushrod_extra_widgets::rule_editor::RuleEditor;
+use pushrod_extra_widgets::scheduler::{ScheduleView, Scheduler};
 use pushrod_extra_widgets::segmented_control::SegmentedControl;
 use pushrod_extra_widgets::settings_dialog::SettingsDialog;
 use pushrod_extra_widgets::shortcut_field::ShortcutField;
@@ -4046,6 +4048,68 @@ fn the_record_navigator_page_moves_through_its_records_and_saves_an_edit() {
 }
 
 #[test]
+fn the_help_view_page_follows_a_link_and_goes_back() {
+    let (mut engine, mut state) = start_on("Help View");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let help = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<HelpView>(id).is_some())
+        .unwrap();
+    let status = children
+        .iter()
+        .rev()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<Text>(id).is_some())
+        .unwrap();
+    let origin = engine.widgets().absolute_origin(help);
+    // The first point on the link to the shortcuts.
+    let link = (0..342)
+        .step_by(3)
+        .flat_map(|y| (151..564).step_by(3).map(move |x| point(x, y)))
+        .find(|&at| {
+            engine
+                .widgets()
+                .get_as::<HelpView>(help)
+                .unwrap()
+                .link_at(at)
+                .as_deref()
+                == Some("shortcuts")
+        })
+        .unwrap();
+
+    assert_eq!(text(&mut engine, status), "No page opened yet.");
+
+    click_at(
+        &mut engine,
+        &mut state,
+        point(origin.x + link.x + 1, origin.y + link.y + 1),
+    );
+    assert_eq!(text(&mut engine, status), "Opened: shortcuts");
+
+    let back = engine
+        .widgets()
+        .get_as::<HelpView>(help)
+        .unwrap()
+        .part_list()
+        .get("back")
+        .unwrap();
+
+    click(&mut engine, &mut state, back);
+    assert_eq!(text(&mut engine, status), "Opened: index");
+    assert_eq!(
+        engine.widgets().get_as::<HelpView>(help).unwrap().title(),
+        "Getting started"
+    );
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("HelpPageOpened") && line.contains("shortcuts"))
+    );
+}
+
+#[test]
 fn the_rich_text_editor_page_formats_undoes_and_pastes_with_formatting() {
     let (mut engine, mut state) = start_on("Rich Text Editor");
     let root = state.page_root.unwrap();
@@ -4168,4 +4232,69 @@ fn the_rich_text_editor_page_formats_undoes_and_pastes_with_formatting() {
     );
     assert_eq!(text(&mut engine, status), "Body text, bold");
     assert!(log(&state).iter().any(|line| line.contains("TextChanged")));
+}
+
+#[test]
+fn the_scheduler_page_moves_an_event_by_dragging_and_opens_the_month() {
+    let (mut engine, mut state) = start_on("Scheduler");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let scheduler = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<Scheduler>(id).is_some())
+        .unwrap();
+    let status = *children.last().unwrap();
+    let origin = engine.widgets().absolute_origin(scheduler);
+    let bounds = |engine: &mut Engine<ShowcaseState>, event| {
+        engine
+            .widgets()
+            .get_as::<Scheduler>(scheduler)
+            .unwrap()
+            .event_bounds(event)
+            .unwrap()
+    };
+    // The demo, event 9, is on Friday the 27th from 11:00 to 12:00.
+    let demo = bounds(&mut engine, 9);
+    let from = point(origin.x + demo.x + 30, origin.y + demo.y + 20);
+
+    assert_eq!(text(&mut engine, status), "Nothing changed yet.");
+
+    // A day to the left, which is 68 pixels, and an hour up, which is 40.
+    drag(
+        &mut engine,
+        &mut state,
+        from,
+        point(from.x - 68, from.y - 40),
+    );
+
+    assert_eq!(
+        text(&mut engine, status),
+        "Moved: Demo, 2026-11-26 10:00 for 60 minutes"
+    );
+    assert_eq!(bounds(&mut engine, 9).x, demo.x - 68);
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("ScheduleChanged") && line.contains("Moved"))
+    );
+
+    let month = engine.widgets().part(scheduler, "month").unwrap();
+
+    click(&mut engine, &mut state, month);
+
+    assert_eq!(
+        engine
+            .widgets()
+            .get_as::<Scheduler>(scheduler)
+            .unwrap()
+            .get_view(),
+        ScheduleView::Month
+    );
+    assert_eq!(text(&mut engine, status), "Month: 2026-11-01 to 2026-12-12");
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("ScheduleViewChanged"))
+    );
 }

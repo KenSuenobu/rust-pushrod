@@ -77,6 +77,7 @@
 //! | [`FindBar`] | `extra.find_bar` | [`find_bar`] |
 //! | [`FontButton`] | `extra.font_button` | [`font_chooser`] |
 //! | [`FontChooser`] | `extra.font_chooser` | [`font_chooser`] |
+//! | [`HelpView`] | `extra.help_view` | [`help_view`] |
 //! | [`HexView`] | `extra.hex_view` | [`hex_view`] |
 //! | [`IconGrid`] | `extra.icon_grid` | [`icon_grid`] |
 //! | [`ImageViewer`] | `extra.image_viewer` | [`image_viewer`] |
@@ -99,6 +100,7 @@
 //! | [`RichTextView`] | `extra.rich_text_view` | [`rich_text_view`] |
 //! | [`RuleEditor`] | `extra.rule_editor` | [`rule_editor`] |
 //! | [`Ruler`] | `extra.ruler` | [`ruler`] |
+//! | [`Scheduler`] | `extra.scheduler` | [`scheduler`] |
 //! | [`SegmentedControl`] | `extra.segmented_control` | [`segmented_control`] |
 //! | [`SettingsDialog`] | `extra.settings_dialog` | [`settings_dialog`] |
 //! | [`ShortcutField`] | `extra.shortcut_field` | [`shortcut_field`] |
@@ -154,6 +156,7 @@ pub mod editable_list;
 pub mod filter_field;
 pub mod find_bar;
 pub mod font_chooser;
+pub mod help_view;
 pub mod hex_view;
 pub mod icon_grid;
 pub mod image_viewer;
@@ -176,6 +179,7 @@ pub mod rich_text_editor;
 pub mod rich_text_view;
 pub mod rule_editor;
 pub mod ruler;
+pub mod scheduler;
 pub mod segmented_control;
 pub mod settings_dialog;
 pub mod shortcut_field;
@@ -217,6 +221,7 @@ pub use editable_list::EditableList;
 pub use filter_field::FilterField;
 pub use find_bar::FindBar;
 pub use font_chooser::{FontButton, FontChooser};
+pub use help_view::HelpView;
 pub use hex_view::HexView;
 pub use icon_grid::IconGrid;
 pub use image_viewer::ImageViewer;
@@ -239,6 +244,7 @@ pub use rich_text_editor::RichTextEditor;
 pub use rich_text_view::RichTextView;
 pub use rule_editor::RuleEditor;
 pub use ruler::{Ruler, RulerOrientation, RulerUnit};
+pub use scheduler::Scheduler;
 pub use segmented_control::SegmentedControl;
 pub use settings_dialog::{SettingsDialog, SettingsLayout, SettingsOutcome, SettingsPage};
 pub use shortcut_field::ShortcutField;
@@ -314,6 +320,7 @@ use tree_view::VecTree;
 /// | `extra.find_bar` | [`FindBar::new`]; the application binds it with `target`, a `TextArea` | `target` (int, the text area's widget ID; negative for none, the default), `replace` (bool, shows the replace row; default `false`) |
 /// | `extra.font_button` | [`FontButton::new`]; the application gives it its fonts with `set_fonts` | `font_family` (text; empty by default, for the default family), `font_size` (int 1 to 288, default 14), `font_style` (text: `regular`, `italic`, `bold`, or `bold italic`; default `regular`) |
 /// | `extra.font_chooser` | [`FontChooser::new`]; the application gives it its fonts with `set_fonts` | `font_family`, `font_size`, and `font_style`, as for `extra.font_button` |
+/// | `extra.help_view` | [`HelpView::new`]; the `markdown` property becomes its `index` page, and the application adds more with `add_page` | `markdown` (text, the `index` page's Markdown; none by default), `open_links` (bool, default `true`) |
 /// | `extra.hex_view` | [`HexView::new`] with no data; the application sets it with `set_data` or `set_source` | `bytes_per_row` (int, 1 to 64, default 16), `editable` (bool, default `false`), `mode` (text: `overwrite` or `insert`; default `overwrite`) |
 /// | `extra.icon_grid` | [`IconGrid::new`] with a `Vec` of [`IconItem`]s | `items` (text, one icon per line: the caption, optionally followed by a tab and the picture's path), `cell_width` (int, at least 16, default 80), `cell_height` (int, at least 16, default 64) |
 /// | `extra.image_viewer` | [`ImageViewer::new`] | `image` (text, an image file's path; empty by default), `zoom_mode` (text: `fit`, `fill`, `actual`, or `factor`; default `fit`), `zoom` (float, a factor from 0.05 to 16; when given, it wins over `zoom_mode`), `zoom_bar` (bool, default `false`) |
@@ -336,6 +343,7 @@ use tree_view::VecTree;
 /// | `extra.rich_text_view` | [`RichTextView::markdown`] | `markdown` (text, the document), `open_links` (bool, default `true`) |
 /// | `extra.rule_editor` | [`RuleEditor::new`] | `fields` (text, one field per line: `Name: kind`, the kind `text`, `number`, `date`, or `choice` followed by its options separated by commas; none by default), `groups` (bool, default `false`) |
 /// | `extra.ruler` | [`Ruler::new`] | `orientation` (text: `horizontal` or `vertical`; default `horizontal`), `unit` (text: `pixels`, `points`, `millimeters`, or `inches`; default `pixels`), `zero` (float, default 0), `scale` (float, default 1), `markers` (text, numbers separated by commas) |
+/// | `extra.scheduler` | [`Scheduler::new`] over a source with no events that refuses every change; the application gives it its events with `set_source` | `view` (text: `day`, `week`, or `month`; default `week`), `date` (text, a day such as `2026-11-24`; today by default), `snap` (int, minutes from 1 to 720, default 30), `time_format` (text: `12` or `24`; default `12`), `first_weekday` (text: `monday` to `sunday`, or empty for the locale's) |
 /// | `extra.segmented_control` | [`SegmentedControl::new`] | `segments` (text, one label per line), `mode` (text: `one` or `many`; default `one`), `fit_labels` (bool, default `false`) |
 /// | `extra.settings_dialog` | [`SettingsDialog::new`] with an empty page for each category, to add controls to; the application opens it with `Ui::open_modal` and, for OK, calls [`SettingsDialog::apply_changes`] | `title` (text, default `Settings`), `pages` (text, one category per line), `layout` (text: `sidebar` or `tabs`; default `sidebar`), `search` (bool, default `true`) |
 /// | `extra.shortcut_field` | [`ShortcutField::new`]; the application sets what conflicts with [`ShortcutField::set_conflicts`] | `value` (text such as `Ctrl+Shift+S`; none by default) |
@@ -695,6 +703,17 @@ pub fn register(registry: &mut WidgetRegistry) {
         }
 
         Ok(scale)
+    });
+    registry.register_with_events("extra.scheduler", scheduler::SCHEDULER_EVENTS, |p| {
+        let mut planner: Box<dyn Widget> = Box::new(Scheduler::detached());
+
+        for name in scheduler::PROPERTY_NAMES {
+            if let Some(value) = p.get(name) {
+                planner.set_property(name, value)?;
+            }
+        }
+
+        Ok(planner)
     });
     registry.register_with_events(
         "extra.shortcut_field",
@@ -1093,6 +1112,15 @@ pub fn register(registry: &mut WidgetRegistry) {
             }))
         },
     );
+    registry.register_with_events("extra.help_view", help_view::HELP_VIEW_EVENTS, |p| {
+        let mut view = HelpView::new().open_links(p.get_bool("open_links").unwrap_or(true));
+
+        if let Some(markdown) = p.get_text("markdown") {
+            view.add_page("index", markdown);
+        }
+
+        Ok(Box::new(view))
+    });
     registry.register_with_events(
         "extra.rich_text_editor",
         rich_text_editor::RICH_TEXT_EDITOR_EVENTS,

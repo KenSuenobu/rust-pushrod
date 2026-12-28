@@ -1735,6 +1735,129 @@ def record_navigator():
             ("6. With the keyboard: Left and Right move the outline, Space or Return presses", frame(mid, focus="next"), None)]
 
 
+HV_W, HV_H = 580, 342              # the help view: its size,
+HV_BAR, HV_TOC, HV_SB = 32, 150, 16  # the toolbar's height, the contents' width, the scroll bar's
+HV_LINK = (50, 80, 160)
+HV_TOC_ROWS = [(1, "Getting started"), (2, "Drawing a shape"), (2, "Saving your work"), (2, "Getting help")]
+
+
+def _hv_bold(c, x, y, s, size, color=BLACK):
+    c.text(x, y, s, color, size); c.text(x + 0.6, y, s, color, size)
+
+
+def _hv_frame(c, title, toc, current, back=False, forward=False, find="", count="", pressed=None):
+    """The help view at (10, 10): Back, Forward, the page's title, the match count, and the find
+    field above; the contents at the left, the current section inverted; the scroll bar at the right."""
+    x0, y0 = 10, 10
+    c.rect(x0, y0, HV_W, HV_H, fill=WHITE)
+    c.glyph(x0 + 6, y0 + 5, 22, "left", pressed == "back", not back)
+    c.glyph(x0 + 32, y0 + 5, 22, "right", pressed == "forward", not forward)
+    _hv_bold(c, x0 + 64, y0 + 7, title, 13)
+    fx = x0 + HV_W - 7 - 150
+    c.field(fx, y0 + 5, 150, find, caret=len(find) if find else None, placeholder="Find", focused=bool(find))
+    if count: c.text(fx - 8 - c.tw(count, 12), y0 + 8, count, MID, 12)
+    c.line(x0, y0 + HV_BAR - 1, x0 + HV_W - 1, y0 + HV_BAR - 1)
+    c.rect(x0 + 1, y0 + HV_BAR, HV_TOC - 1, HV_H - HV_BAR - 1, fill=PANEL, outline=None)
+    c.line(x0 + HV_TOC, y0 + HV_BAR, x0 + HV_TOC, y0 + HV_H - 1)
+    c.text(x0 + 10, y0 + HV_BAR + 6, "Contents", MID, 12)
+    for n, (level, name) in enumerate(toc):
+        ry = y0 + HV_BAR + 26 + n * 20
+        ink = BLACK
+        if n == current: c.rect(x0 + 1, ry, HV_TOC - 1, 20, fill=BLACK, outline=None); ink = WHITE
+        c.text(x0 + 10 + 12 * (level - 1), ry + 2, name, ink, 12)
+    c.scrollbar(x0 + HV_W - HV_SB, y0 + HV_BAR - 1, HV_H - HV_BAR + 1, True, 0.0, 0.6)
+    return x0 + HV_TOC + 13, y0 + HV_BAR + 12          # where the page's text starts
+
+
+def _hv_marked(c, x, y, s, size, marks, current=None, color=BLACK):
+    """Text with find matches marked: gray behind each match, the current one inverted."""
+    for n, (a, b) in enumerate(marks):
+        sx = x + c.tw(s[:a], size); sw = c.tw(s[a:b], size)
+        c.rect(int(sx), y, int(sw) + 1, 21, fill=BLACK if n == current else GRAY, outline=None)
+    c.text(x, y + 2, s, color, size)
+    for n, (a, b) in enumerate(marks):
+        if n == current: c.text(x + c.tw(s[:a], size), y + 2, s[a:b], WHITE, size)
+
+
+def _hv_link_line(c, x, y, before, link, after, size=13):
+    c.text(x, y, before, BLACK, size); lx = x + c.tw(before, size); lw = c.tw(link, size)
+    c.text(lx, y, link, HV_LINK, size); c.line(lx, y + 18, lx + lw, y + 18, HV_LINK); c.text(lx + lw, y, after, BLACK, size)
+    return lx, lw
+
+
+def _hv_table(c, x, y, widths, rows, marks=None):
+    """A table: the header row bold on the code fill, the grid in light gray."""
+    for r, row in enumerate(rows):
+        cx = x
+        for col, (w, cell) in enumerate(zip(widths, row)):
+            c.rect(cx, y, w + 1, 23, fill=PANEL if r == 0 else WHITE, outline=GRAY)
+            if r == 0: _hv_bold(c, cx + 6, y + 3, cell, 12)
+            elif marks and (r, col) in marks: _hv_marked(c, cx + 6, y + 1, cell, 12, [marks[(r, col)][0]], marks[(r, col)][1])
+            else: c.text(cx + 6, y + 3, cell, BLACK, 12)
+            cx += w
+        y += 22
+    return y
+
+
+def _hv_picture(c, x, y):
+    """The guide's picture: a small tool palette, framed."""
+    c.rect(x, y, 128, 40, fill=WHITE)
+    for n, kind in enumerate(["arrow", "pencil", "line", "rect"]):
+        tool_icon(c, x + 4 + n * 30, y + 5, 30, kind)
+
+
+@xw("7.6")
+def help_view():
+    W, H = HV_W + 20, HV_H + 20
+
+    def guide_top():
+        c = C(W, H); x, y = _hv_frame(c, "Getting started", HV_TOC_ROWS, 0)
+        _hv_bold(c, x, y, "Getting started", 19); y += 34
+        c.text(x, y, "Welcome to Sketchpad. This guide covers the basics;", BLACK, 13); y += 21
+        lx, lw = _hv_link_line(c, x, y, "see ", "Keyboard shortcuts", " for every key."); y += 30
+        _hv_bold(c, x, y, "Drawing a shape", 16); y += 28
+        for n, t in enumerate(["Choose a tool from the palette.", "Drag on the canvas.", "Press Escape to stop."]):
+            c.text(x + 4, y, f"{n + 1}.", BLACK, 13); c.text(x + 22, y, t, BLACK, 13); y += 23
+        y += 6; _hv_picture(c, x, y)
+        return c, (int(lx + lw / 2), 10 + HV_BAR + 12 + 34 + 21 + 8)
+
+    def guide_saving(find="", count="", marks=None, current=None, forward=False):
+        c = C(W, H); x, y = _hv_frame(c, "Getting started", HV_TOC_ROWS, 2, forward=forward, find=find, count=count)
+        _hv_bold(c, x, y, "Saving your work", 16); y += 28
+        if marks:
+            _hv_marked(c, x, y - 2, "Save often: Sketchpad keeps nothing on its own.", 13, [marks[0]], 0 if current == 0 else None); y += 29
+        else:
+            c.text(x, y, "Save often: Sketchpad keeps nothing on its own.", BLACK, 13); y += 29
+        cell_marks = {}
+        if marks:
+            cell_marks = {(1, 0): ((0, 4), 0 if current == 1 else None), (2, 0): ((0, 4), 0 if current == 2 else None)}
+        y = _hv_table(c, x, y, [96, 110, 170], [("Command", "Keys", "What it writes"), ("Save", "Ctrl+S", "The open drawing"),
+                                                 ("Save All", "Ctrl+Shift+S", "Every open drawing")], cell_marks) + 14
+        c.rect(x, y, HV_W - HV_TOC - HV_SB - 26, 36, fill=PANEL, outline=GRAY)
+        c.text(x + 8, y + 9, "sketchpad --open drawing.sketch", BLACK, 12); y += 50
+        _hv_bold(c, x, y, "Getting help", 16)
+        return c
+
+    def shortcuts(pressed=None):
+        c = C(W, H); x, y = _hv_frame(c, "Keyboard shortcuts", [(1, "Keyboard shortcuts"), (2, "Drawing"), (2, "Files")], 0,
+                                      back=True, pressed=pressed)
+        _hv_bold(c, x, y, "Keyboard shortcuts", 19); y += 34
+        _hv_bold(c, x, y, "Drawing", 16); y += 28
+        y = _hv_table(c, x, y, [120, 220], [("Keys", "What it does"), ("Escape", "Stops drawing"), ("Shift+drag", "Keeps the shape square")]) + 14
+        _hv_bold(c, x, y, "Files", 16); y += 28
+        _hv_link_line(c, x, y, "Back to ", "Getting started", ".")
+        return c
+
+    first, link_at = guide_top(); first.pointer(*link_at)
+    back = shortcuts(pressed="back"); back.pointer(10 + 6 + 11, 10 + 5 + 11)
+    toc = guide_saving(forward=True); toc.pointer(10 + 60, 10 + HV_BAR + 26 + 2 * 20 + 8)
+    found = guide_saving("save", "2 of 3", marks=[(0, 4)], current=1, forward=True)
+    return [("1. A guide: contents at the left; headings, a list, and a picture", first, None),
+            ("2. The link opened its page; Back goes back", back, "HelpPageOpened(shortcuts)"),
+            ("3. Back again: a contents entry scrolls to its heading, and is inverted", toc, "HelpPageOpened(index)"),
+            ("4. Find: every match marked, the current one inverted, Return goes to the next", found, None)]
+
+
 RTE_LINK = (50, 80, 160)
 RTE_BAR = ("Bold", "Italic", "Underline", "Heading", "Bullets", "Numbers", "Link", "Undo", "Redo")
 
@@ -1791,6 +1914,164 @@ def rich_text_editor():
             ("4. Undo (or Ctrl+Z) takes the last change back", frame(_rte_with({1: forms("b"), **plain}), "Undo"), "TextChanged"),
             ("5. Typing replaces the selection, in the style at the caret", frame(_rte_with({1: forms("b"), 2: ("p", [("Agenda and bud", "")]), 3: ("p", [("", "")])})[:3], caret=(2, 14)), "TextChanged"),
             ("6. Copy and paste between two editors keeps the formatting", two, "TextChanged")]
+
+
+SC_W, SC_H = 540, 420                 # the scheduler: its size,
+SC_BAR, SC_GUT, SC_HEAD, SC_SB = 30, 48, 22, 16   # the toolbar, the hours' gutter, the day headings, the scroll bar,
+SC_HOUR, SC_CHIP, SC_MONTH_HEAD = 40, 15, 20      # an hour's height, a chip's pitch, the month's weekday headings
+SC_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+# The week of November 22, 2026: (day of the month, start and end in minutes, title).
+SC_EVENTS = [(23, 540, 570, "Standup"), (23, 600, 690, "Design review"), (24, 540, 630, "Budget"), (24, 570, 660, "Interviews"),
+             (24, 720, 780, "Lunch"), (25, 540, 570, "Standup"), (25, 840, 900, "Dentist"), (26, 780, 900, "Planning"),
+             (27, 660, 720, "Demo")]
+SC_ALL_DAY = [(23, 24, "Conference")]   # (first day, last day, title)
+
+
+def _sc_clock(m, period=True):
+    """A time on the 12-hour clock: `9 AM`, `9:30 AM`, or without the period."""
+    h, mi = divmod(m % 1440, 60); text = str(h % 12 or 12) + (f":{mi:02}" if mi else "")
+    return text + ((" AM" if h < 12 else " PM") if period else "")
+
+
+def _sc_range(a, b):
+    """A span of time: `9 – 9:30 AM`, or `11 AM – 1 PM` across noon."""
+    return f"{_sc_clock(a, (a < 720) != (b % 1440 < 720))} \u2013 {_sc_clock(b)}"
+
+
+def _sc_columns(spans):
+    """Lays overlapping spans side by side: for each, its column and how many columns its group has."""
+    order = sorted(range(len(spans)), key=lambda n: (spans[n][0], -spans[n][1]))
+    out, group, ends, reach = [None] * len(spans), [], [], None
+    def close():
+        for n in group: out[n] = (out[n], len(ends))
+    for n in order:
+        a, b = spans[n]
+        if reach is not None and a >= reach: close(); group, ends, reach = [], [], None
+        col = next((k for k, e in enumerate(ends) if e <= a), len(ends))
+        if col == len(ends): ends.append(b)
+        else: ends[col] = b
+        out[n] = col; group.append(n); reach = b if reach is None else max(reach, b)
+    close()
+    return out
+
+
+def _sc_frame(c, title, view, pressed=None):
+    """The scheduler at (10, 10): Previous, Next, Today, the bold title, and Day, Week, Month, the view shown inverted."""
+    x0, y0 = 10, 10
+    c.rect(x0, y0, SC_W, SC_H, fill=WHITE)
+    c.glyph(x0 + 6, y0 + 4, 22, "left", pressed == "previous"); c.glyph(x0 + 27, y0 + 4, 22, "right", pressed == "next")
+    c.rect(x0 + 55, y0 + 4, 52, 22, fill=WHITE); c.ctext(x0 + 55, y0 + 4, 52, 22, "Today", BLACK, 12)
+    _hv_bold(c, x0 + 116, y0 + 6, title, 13)
+    for n, name in enumerate(["Day", "Week", "Month"]):
+        bx = x0 + SC_W - 6 - 142 + n * 47; on = name == view
+        c.rect(bx, y0 + 4, 48, 22, fill=BLACK if on else WHITE); c.ctext(bx, y0 + 4, 48, 22, name, WHITE if on else BLACK, 12)
+    c.line(x0, y0 + SC_BAR, x0 + SC_W - 1, y0 + SC_BAR)
+    return x0, y0 + SC_BAR + 1
+
+
+def _sc_block(c, x, y, w, h, title, sub=None, selected=False, ghost=False):
+    """An event: a gray box with a black bar at its start; inverted when selected, dithered while dragged."""
+    fill, ink, soft = (BLACK, WHITE, GRAY) if selected else (PANEL, BLACK, DARK)
+    c.rect(x, y, w, h, fill=WHITE if ghost else fill)
+    if ghost: c.dither(x + 1, y + 1, w - 2, h - 2, GRAY)
+    elif not selected: c.rect(x + 1, y + 1, 3, h - 2, fill=BLACK, outline=None)
+    if w > 14: _hv_bold(c, x + 7, y + 1, _fit(c, title, w - 10, 11), 11, ink)
+    if sub and h >= 30: c.text(x + 7, y + 15, _fit(c, sub, w - 10, 10), soft, 10)
+
+
+def _sc_grid(c, title, view, days, top=480, today=25, now=620, sel=None, ghost=None, faded=None, extra=()):
+    """The day or week view: day headings, the all-day row, and the hours with events side by side where they overlap.
+
+    `ghost` is (day, start, end, title), drawn dithered; `faded` is the event being dragged; `sel` the one selected."""
+    x0, y = _sc_frame(c, title, view)
+    left, right = x0 + SC_GUT, x0 + SC_W - SC_SB
+    edge = lambda n: left + n * (right - left) // len(days)
+    for n, day in enumerate(days):
+        text = f"{SC_DAYS[(day - 22) % 7]} {day}"
+        if day == today: c.rect(edge(n) + 1, y + 1, edge(n + 1) - edge(n) - 1, SC_HEAD - 3, fill=BLACK, outline=None)
+        c.ctext(edge(n), y - 1, edge(n + 1) - edge(n), SC_HEAD, text, WHITE if day == today else DARK, 12)
+    y += SC_HEAD; c.line(x0 + 1, y - 1, x0 + SC_W - 2, y - 1, GRAY)
+    c.text(left - 6 - c.tw("all-day", 10), y + 4, "all-day", DARK, 10)
+    for n in range(len(days)): c.line(edge(n), y, edge(n), 10 + SC_H - 2, GRAY)
+    for first, last, name in SC_ALL_DAY:
+        cols = [n for n, day in enumerate(days) if first <= day <= last]
+        if cols: _sc_block(c, edge(cols[0]) + 2, y + 3, edge(cols[-1] + 1) - edge(cols[0]) - 3, 16, name)
+    y += 22; c.line(x0, y - 1, x0 + SC_W - 1, y - 1)
+    bottom = 10 + SC_H - 1
+    px = lambda m: y + (m - top) * SC_HOUR // 60
+    for hour in range(24):
+        ly = px(hour * 60)
+        if y < ly < bottom:
+            c.line(left, ly, right - 1, ly, GRAY)
+            c.text(left - 6 - c.tw(_sc_clock(hour * 60), 10), ly - 7, _sc_clock(hour * 60), DARK, 10)
+    for n, day in enumerate(days):
+        mine = [e for e in list(SC_EVENTS) + list(extra) if e[0] == day]
+        spots = _sc_columns([(e[1], e[2]) for e in mine])
+        room = edge(n + 1) - edge(n) - 3
+        for e, (col, of) in zip(mine, spots):
+            bx = edge(n) + 2 + col * room // of; bw = (col + 1) * room // of - col * room // of - 1
+            by, bh = px(e[1]), px(e[2]) - px(e[1])
+            _sc_block(c, bx, by, bw, bh, e[3], _sc_range(e[1], e[2]), selected=e == sel)
+            if e == faded: c.dither(bx, by, bw, bh, WHITE)
+        if ghost and ghost[0] == day:
+            _sc_block(c, edge(n) + 2, px(ghost[1]), room - 1, px(ghost[2]) - px(ghost[1]), ghost[3] or _sc_range(ghost[1], ghost[2]),
+                      _sc_range(ghost[1], ghost[2]) if ghost[3] else None, ghost=True)
+        if day == today:
+            c.rect(edge(n) + 1, px(now) - 1, edge(n + 1) - edge(n) - 1, 2, fill=BLACK, outline=None)
+            c.rect(edge(n) + 1, px(now) - 3, 5, 6, fill=BLACK, outline=None)
+    c.scrollbar(right, y - 1, bottom - y + 2, True, top / (1440 - (bottom - y) * 60 / SC_HOUR), (bottom - y) / (24 * SC_HOUR))
+    return (lambda n: edge(n)), px
+
+
+def _sc_month(c, sel=None, today=25):
+    """The month view: November 2026, with all-day events as bars, timed events as chips, and `+2 more` where they don't fit."""
+    x0, y = _sc_frame(c, "November 2026", "Month")
+    edge = lambda n: x0 + n * SC_W // 7
+    for n, name in enumerate(SC_DAYS): c.ctext(edge(n), y - 1, edge(n + 1) - edge(n), SC_MONTH_HEAD, name, DARK, 12)
+    y += SC_MONTH_HEAD; c.line(x0 + 1, y - 1, x0 + SC_W - 2, y - 1, GRAY)
+    rows = 10 + SC_H - 1 - y; top = lambda r: y + r * rows // 6
+    for r in range(6):
+        if r: c.line(x0 + 1, top(r) - 1, x0 + SC_W - 2, top(r) - 1, GRAY)
+        fit = (top(r + 1) - top(r) - 16) // SC_CHIP
+        for n in range(7):
+            if n: c.line(edge(n), top(r), edge(n), top(r + 1) - 2, GRAY)
+            day = r * 7 + n + 1; shown = day if day <= 30 else day - 30
+            if day == today:
+                c.rect(edge(n) + 3, top(r) + 1, 20, 15, fill=BLACK, outline=None); c.ctext(edge(n) + 3, top(r), 20, 15, str(shown), WHITE, 11)
+            else: c.ctext(edge(n) + 3, top(r), 20, 15, str(shown), BLACK if day <= 30 else MID, 11)
+            bars = [b for b in SC_ALL_DAY if b[0] <= day <= b[1]]; timed = sorted(e for e in SC_EVENTS if e[0] == day)
+            total = len(bars) + len(timed); room = fit if total <= fit else fit - 1
+            for k, e in enumerate(timed[:max(0, room - len(bars))]):
+                cy = top(r) + 16 + (len(bars) + k) * SC_CHIP; cw = edge(n + 1) - edge(n) - 3; on = e == sel
+                if on: c.rect(edge(n) + 2, cy, cw, 14, fill=BLACK, outline=None)
+                c.rect(edge(n) + 5, cy + 5, 5, 5, fill=WHITE if on else BLACK, outline=None)
+                c.text(edge(n) + 13, cy, _fit(c, f"{_sc_clock(e[1])} {e[3]}", cw - 13, 10), WHITE if on else BLACK, 10)
+            if total > room: c.text(edge(n) + 5, top(r) + 16 + room * SC_CHIP, f"+{total - room} more", DARK, 10)
+        for first, last, name in SC_ALL_DAY:
+            cols = [n for n in range(7) if first <= r * 7 + n + 1 <= last]
+            if cols: _sc_block(c, edge(cols[0]) + 2, top(r) + 16, edge(cols[-1] + 1) - edge(cols[0]) - 3, 14, name)
+    return edge, top
+
+
+@xw("7.8")
+def scheduler():
+    W, H = SC_W + 20, SC_H + 20
+    week = list(range(22, 29)); title = "11/22/2026 \u2013 11/28/2026"
+
+    a = C(W, H); _sc_grid(a, title, "Week", week)
+    b = C(W, H); edge, px = _sc_grid(b, title, "Week", week, ghost=(26, 540, 630, None)); b.pointer(edge(4) + 30, px(630) - 4)
+    demo = SC_EVENTS[8]
+    d = C(W, H); edge, px = _sc_grid(d, title, "Week", week, faded=demo, ghost=(26, 600, 660, "Demo")); d.pointer(edge(4) + 30, px(630))
+    dentist = SC_EVENTS[6]
+    e = C(W, H); edge, px = _sc_grid(e, title, "Week", week, faded=dentist, ghost=(25, 840, 930, "Dentist")); e.pointer(edge(3) + 30, px(930) - 3)
+    f = C(W, H); _sc_month(f, sel=SC_EVENTS[2])
+    g = C(W, H); _sc_grid(g, "Tuesday, 11/24/2026", "Day", [24], sel=SC_EVENTS[2])
+    return [("1. A week: timed events in the hours, an all-day event above, overlaps side by side", a, None),
+            ("2. Dragging over empty hours creates an event, snapped to 30 minutes", b, "ScheduleChanged(Created)"),
+            ("3. Dragging an event moves it, to another day too", d, "ScheduleChanged(Moved)"),
+            ("4. Dragging its top or bottom edge resizes it", e, "ScheduleChanged(Resized)"),
+            ("5. The month shows the same events as chips, and what doesn't fit as a count", f, None),
+            ("6. The day shows them at full width; the selected event is inverted", g, None)]
 
 
 def main():

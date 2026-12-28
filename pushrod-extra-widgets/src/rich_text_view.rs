@@ -631,17 +631,17 @@ impl BlockBuilder {
 
 /// The style of a laid-out piece of text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct RunStyle {
+pub(crate) struct RunStyle {
     /// The font size.
-    size: u16,
+    pub(crate) size: u16,
     /// Whether it is bold.
-    bold: bool,
+    pub(crate) bold: bool,
     /// Whether it is italic.
-    italic: bool,
+    pub(crate) italic: bool,
     /// Whether it uses the code font.
-    mono: bool,
+    pub(crate) mono: bool,
     /// Whether it is drawn on the code fill (a `code` span).
-    shaded: bool,
+    pub(crate) shaded: bool,
 }
 
 impl RunStyle {
@@ -656,7 +656,7 @@ impl RunStyle {
     /// # Returns
     ///
     /// The style.
-    fn of(span: &Span, size: u16, bold: bool) -> Self {
+    pub(crate) fn of(span: &Span, size: u16, bold: bool) -> Self {
         Self {
             size,
             bold: bold || span.bold,
@@ -1163,7 +1163,7 @@ impl LayoutBuilder<'_, '_> {
 /// # Returns
 ///
 /// The font, at the style's size, bold and italic as the style says.
-fn font_of(font: &Font, code_font: &Font, style: RunStyle) -> Font {
+pub(crate) fn font_of(font: &Font, code_font: &Font, style: RunStyle) -> Font {
     let base = if style.mono { code_font } else { font };
     let mut bits = FontStyle::NORMAL;
 

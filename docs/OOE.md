@@ -663,9 +663,9 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 341 | ✅ [#777](https://github.com/KenSuenobu/rust-pushrod/issues/777) | 7.3 · `extra-widgets` | Y | M | Activity list (jobs with progress) |
 | 342 | ✅ [#778](https://github.com/KenSuenobu/rust-pushrod/issues/778) | 7.4 · `extra-widgets` | Y | L | Diff view (text and folders) |
 | 343 | ✅ [#779](https://github.com/KenSuenobu/rust-pushrod/issues/779) | 7.5 · `extra-widgets` | Y | S | Record navigator |
-| 344 | ⬜ [#780](https://github.com/KenSuenobu/rust-pushrod/issues/780) | 7.6 · `extra-widgets` | Y | L | Help and Markdown view |
+| 344 | ✅ [#780](https://github.com/KenSuenobu/rust-pushrod/issues/780) | 7.6 · `extra-widgets` | Y | L | Help and Markdown view |
 | 345 | ✅ [#781](https://github.com/KenSuenobu/rust-pushrod/issues/781) | 7.7 · `extra-widgets` | Y | XL | Rich text editor |
-| 346 | ⬜ [#782](https://github.com/KenSuenobu/rust-pushrod/issues/782) | 7.8 · `extra-widgets` | Y | XL | Scheduler (day, week, month) |
+| 346 | ✅ [#782](https://github.com/KenSuenobu/rust-pushrod/issues/782) | 7.8 · `extra-widgets` | Y | XL | Scheduler (day, week, month) |
 | 347 | ⬜ [#783](https://github.com/KenSuenobu/rust-pushrod/issues/783) | 7.9 · `extra-widgets` | Y | L | Timeline and Gantt chart |
 | 348 | ⬜ [#784](https://github.com/KenSuenobu/rust-pushrod/issues/784) | 7.10 · `extra-widgets` | Y | L | Node graph editor |
 | 349 | ⬜ [#785](https://github.com/KenSuenobu/rust-pushrod/issues/785) | 7.11 · `extra-widgets` | Y | L | Waveform view and transport bar |
@@ -6164,9 +6164,9 @@ Widgets the suite apps and Chassis's data, help and report features need. Steps 
 
 **Show on video:**
 
-- [ ] A Markdown guide renders with headings, lists, code, tables and images
-- [ ] Internal links navigate with Back and Forward
-- [ ] Find highlights matches
+- [x] A Markdown guide renders with headings, lists, code, tables and images
+- [x] Internal links navigate with Back and Forward
+- [x] Find highlights matches
 
 ### Step 345: Rich text editor
 
@@ -6196,9 +6196,9 @@ Widgets the suite apps and Chassis's data, help and report features need. Steps 
 
 **Show on video:**
 
-- [ ] Each view shows the same events correctly
-- [ ] Dragging creates, moves and resizes with snapping
-- [ ] Overlaps are laid out side by side
+- [x] Each view shows the same events correctly
+- [x] Dragging creates, moves and resizes with snapping
+- [x] Overlaps are laid out side by side
 
 ### Step 347: Timeline and Gantt chart
 

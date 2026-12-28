@@ -199,6 +199,7 @@ of each widget's documentation page. Every new widget adds its row here when it 
 | [Filter field (live filter for lists, tables, and trees)](./extra-widgets/filter-field.md) | Shipped | KDE KTreeWidgetSearchLine, GTK GtkSearchEntry with filter models, macOS search fields in source lists. |
 | [Find and replace bar](./extra-widgets/find-bar.md) | Shipped | KDE's search bars in Kate and Okular, GTK GtkSearchBar, macOS NSTextFinder's find bar, browser find bars. |
 | [Font chooser](./extra-widgets/font-chooser.md) | Shipped | GTK GtkFontButton and GtkFontChooser, Qt QFontDialog and QFontComboBox, KDE KFontRequester and KFontChooser, AmigaOS getfont.gadget, GEM's font selector (fnts), Motif XmFontSelector. |
+| [Help and Markdown view](./extra-widgets/help-view.md) | Shipped | the Windows HTML Help viewer and its contents pane, Apple Help Viewer, GNOME Yelp and KDE's KHelpCenter, Qt Assistant, and Markdown viewers in Visual Studio Code and GitHub. |
 | [Hex view and hex editor](./extra-widgets/hex-view.md) | Shipped | HxD, Hex Fiend, KDE Okteta, GNU Emacs hexl-mode, the xxd and hexdump dumps, debugger memory windows such as Visual Studio's. |
 | [Icon grid view](./extra-widgets/icon-grid.md) | Shipped | macOS NSCollectionView, GTK GtkIconView and GtkGridView, Qt QListView in icon mode, KDE file views, Motif XmContainer (spatial mode), Win32 list view in icon mode, the Atari and Amiga desktops. |
 | [Image viewer (zoom and pan)](./extra-widgets/image-viewer.md) | Shipped | Qt QGraphicsView image viewers, GTK GtkPicture in a scrolled window, macOS image views in Preview, KDE Gwenview. |
@@ -221,6 +222,7 @@ of each widget's documentation page. Every new widget adds its row here when it 
 | [Rich text view (formatted, read-only)](./extra-widgets/rich-text-view.md) | Shipped | Qt's text browser, GTK's text view with tags, Tk's text widget, Markdown viewers for egui, WinUI, and Flutter. |
 | [Rule editor (query builder)](./extra-widgets/rule-editor.md) | Shipped | macOS NSPredicateEditor and NSRuleEditor (smart folders), mail-filter editors in KDE and GTK applications, Windows advanced search. |
 | [Ruler](./extra-widgets/ruler.md) | Shipped | macOS NSRulerView, KDE KRuler, MUI Scale, word-processor and layout-program rulers. |
+| [Scheduler (day, week, month)](./extra-widgets/scheduler.md) | Shipped | the day, week, and month views of Microsoft Outlook's calendar, Apple Calendar, KDE KOrganizer's agenda view, GNOME Calendar, and Mozilla Thunderbird's calendar. |
 | [Segmented control](./extra-widgets/segmented-control.md) | Shipped | macOS NSSegmentedControl, GTK linked button boxes and GtkStackSwitcher, Qt exclusive QButtonGroup of tool buttons, Delphi TButtonGroup. |
 | [Settings dialog](./extra-widgets/settings-dialog.md) | Shipped | KDE KPageDialog and KConfigDialog, libadwaita's preferences dialog, Windows property sheets, macOS Settings windows. |
 | [Shortcut field (key combination recorder)](./extra-widgets/shortcut-field.md) | Shipped | Qt QKeySequenceEdit, KDE KKeySequenceWidget, Win32 hotkey control, Delphi THotKey. |

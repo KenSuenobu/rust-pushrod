@@ -146,7 +146,7 @@ const LAST: Date = Date {
 const BUTTONS: [(&str, i32); 2] = [("previous", -1), ("next", 1)];
 
 /// The weekday names forms use, in the order of [`Weekday::ALL`].
-const WEEKDAY_NAMES: [&str; 7] = [
+pub(crate) const WEEKDAY_NAMES: [&str; 7] = [
     "monday",
     "tuesday",
     "wednesday",

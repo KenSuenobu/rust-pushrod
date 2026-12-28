@@ -40,6 +40,7 @@ pub mod editable_list;
 pub mod filter_field;
 pub mod find_bar;
 pub mod font_chooser;
+pub mod help_view;
 pub mod hex_view;
 pub mod icon_grid;
 pub mod image_viewer;
@@ -62,6 +63,7 @@ pub mod rich_text_editor;
 pub mod rich_text_view;
 pub mod rule_editor;
 pub mod ruler;
+pub mod scheduler;
 pub mod segmented_control;
 pub mod settings_dialog;
 pub mod shortcut_field;
@@ -152,7 +154,9 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(activity_list::ActivityListPage);
     registry.register(diff_view::DiffViewPage);
     registry.register(record_navigator::RecordNavigatorPage);
+    registry.register(help_view::HelpViewPage);
     registry.register(rich_text_editor::RichTextEditorPage);
+    registry.register(scheduler::SchedulerPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under
