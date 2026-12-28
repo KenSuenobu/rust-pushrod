@@ -79,6 +79,7 @@ use pushrod_extra_widgets::property_grid::{
     PropertyBindRequested, PropertyChanged, PropertyRefused, format_value,
 };
 use pushrod_extra_widgets::range_slider::RangeChanged;
+use pushrod_extra_widgets::record_navigator::RecordCommanded;
 use pushrod_extra_widgets::rich_text_view::LinkActivated;
 use pushrod_extra_widgets::rule_editor::RulesChanged;
 use pushrod_extra_widgets::ruler::{MarkerMoved, RulerCallbacks};
@@ -556,6 +557,12 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let mut entry = logged("JobRequested", requested.id, None);
 
         entry.payload = format!("job: {:?}, request: {:?}", requested.job, requested.request);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<RecordCommanded, _>(|state, ui, _source, commanded| {
+        let mut entry = logged("RecordCommanded", commanded.id, None);
+
+        entry.payload = format!("command: {:?}", commanded.command);
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<RowsCleared, _>(|state, ui, _source, cleared| {

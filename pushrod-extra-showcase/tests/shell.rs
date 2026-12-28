@@ -72,6 +72,7 @@ use pushrod_extra_widgets::property_grid::PropertyGrid;
 use pushrod_extra_widgets::range_slider::RangeSlider;
 use pushrod_extra_widgets::rating::Rating;
 use pushrod_extra_widgets::recent_files_menu::RecentFiles;
+use pushrod_extra_widgets::record_navigator::RecordNavigator;
 use pushrod_extra_widgets::rich_text_view::RichTextView;
 use pushrod_extra_widgets::rule_editor::RuleEditor;
 use pushrod_extra_widgets::segmented_control::SegmentedControl;
@@ -3895,4 +3896,59 @@ fn the_activity_list_page_runs_its_jobs_and_reaches_the_feed_through_the_buttons
 
     click(&mut engine, &mut state, bulk);
     assert_eq!(model.len(), 1004);
+}
+
+#[test]
+fn the_record_navigator_page_moves_through_its_records_and_saves_an_edit() {
+    let (mut engine, mut state) = start_on("Record Navigator");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let bar = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<RecordNavigator>(id).is_some())
+        .unwrap();
+    // The record line and the status line are the page's last two texts.
+    let texts: Vec<WidgetId> = children
+        .iter()
+        .rev()
+        .copied()
+        .filter(|&id| engine.widgets().get_as::<Text>(id).is_some())
+        .collect();
+    let (status, record) = (texts[0], texts[1]);
+    let edit = children
+        .iter()
+        .copied()
+        .find(|&id| {
+            engine
+                .widgets()
+                .get_as::<Button>(id)
+                .is_some_and(|b| b.get_text() == "Edit Record")
+        })
+        .unwrap();
+    let origin = engine.widgets().absolute_origin(bar);
+    // Next is the third button; Save is the seventh, after the gap between the groups.
+    let next = point(origin.x + 58 + 15, origin.y + 13);
+    let save = point(origin.x + 187 + 15, origin.y + 13);
+
+    assert_eq!(text(&mut engine, record), "Record 1 of 4: Jane Doe");
+
+    click_at(&mut engine, &mut state, next);
+    assert_eq!(text(&mut engine, record), "Record 2 of 4: John Roe");
+    assert_eq!(text(&mut engine, status), "Next: Next record");
+
+    click(&mut engine, &mut state, edit);
+    assert_eq!(
+        text(&mut engine, record),
+        "Record 2 of 4: John Roe (editing)"
+    );
+
+    click_at(&mut engine, &mut state, save);
+    assert_eq!(text(&mut engine, record), "Record 2 of 4: John Roe");
+    assert_eq!(text(&mut engine, status), "Save: Save changes");
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("RecordCommanded") && line.contains("Save"))
+    );
 }

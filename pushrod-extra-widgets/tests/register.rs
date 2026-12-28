@@ -53,6 +53,7 @@ use pushrod_extra_widgets::popover::{Popover, Side};
 use pushrod_extra_widgets::property_grid::PropertyGrid;
 use pushrod_extra_widgets::range_slider::RangeSlider;
 use pushrod_extra_widgets::rating::Rating;
+use pushrod_extra_widgets::record_navigator::{RecordCommand, RecordNavigator};
 use pushrod_extra_widgets::rich_text_view::RichTextView;
 use pushrod_extra_widgets::rule_editor::{Field, RuleEditor};
 use pushrod_extra_widgets::ruler::{Ruler, RulerUnit};
@@ -204,6 +205,7 @@ fn register_adds_every_extra_widget() {
             "extra.range_slider",
             "extra.rating",
             "extra.recent_files_menu",
+            "extra.record_navigator",
             "extra.rich_text_view",
             "extra.rule_editor",
             "extra.ruler",
@@ -2047,5 +2049,27 @@ fn a_registered_activity_list_starts_with_an_empty_model() {
             .default_event("extra.activity_list")
             .map(|e| e.name),
         Some("JobRequested")
+    );
+}
+
+#[test]
+fn a_registered_record_navigator_starts_with_every_button_disabled() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create("extra.record_navigator", &Properties::new())
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let bar = widget.downcast_ref::<RecordNavigator>().unwrap();
+
+    assert!(!bar.is_command_enabled(RecordCommand::Next));
+    assert!(!bar.is_command_enabled(RecordCommand::Save));
+    assert_eq!(
+        registry
+            .default_event("extra.record_navigator")
+            .map(|e| e.name),
+        Some("RecordCommanded")
     );
 }
