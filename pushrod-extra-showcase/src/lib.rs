@@ -46,6 +46,7 @@ use pushrod_extra_widgets::breadcrumb_bar::{SegmentActivated, SiblingChosen};
 use pushrod_extra_widgets::calendar::{DateSelected, MonthChanged};
 use pushrod_extra_widgets::canvas_view::{ItemsMoved, ViewChanged};
 use pushrod_extra_widgets::character_picker::CharacterChosen;
+use pushrod_extra_widgets::charts::{PointClicked, PointHovered, SliceClicked};
 use pushrod_extra_widgets::color_picker::ColorChanged;
 use pushrod_extra_widgets::column_browser::{PathActivated, PathSelected};
 use pushrod_extra_widgets::command_palette::{
@@ -484,6 +485,24 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
             logged("ShortcutsChanged", changed.id, None),
             false,
         );
+    });
+    engine.on_custom::<PointHovered, _>(|state, ui, _source, hovered| {
+        let mut entry = logged("PointHovered", hovered.id, None);
+
+        entry.payload = format!("series: {}, index: {}", hovered.series, hovered.index);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<PointClicked, _>(|state, ui, _source, clicked| {
+        let mut entry = logged("PointClicked", clicked.id, None);
+
+        entry.payload = format!("series: {}, index: {}", clicked.series, clicked.index);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<SliceClicked, _>(|state, ui, _source, clicked| {
+        let mut entry = logged("SliceClicked", clicked.id, None);
+
+        entry.payload = format!("index: {}", clicked.index);
+        event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<IconActivated, _>(|state, ui, _source, activated| {
         let mut entry = logged("IconActivated", activated.id, None);

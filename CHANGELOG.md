@@ -31,6 +31,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#284] `pushrod-extra-widgets` has an `AboutDialog`: icon, name, version, website, credits and license pages, and `from_cargo!()` [kenji]
 - [#285] `pushrod-extra-widgets` has a `FindBar`: find, next, previous, match options, and replace [kenji]
 - [#286] `pushrod-extra-widgets` has a `ShortcutsEditor`: filter, reassign, and reset shortcuts [kenji]
+- [#474] `pushrod-extra-widgets` has a `Chart` and a `DonutChart`: line, bar, area, and donut charts [kenji]
 
 ## [1.1.3] - 2026-12-27
 

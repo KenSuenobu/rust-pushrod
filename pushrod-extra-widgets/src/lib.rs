@@ -54,6 +54,7 @@
 //! | [`Calendar`] | `extra.calendar` | [`calendar`] |
 //! | [`CanvasView`] | `extra.canvas_view` | [`canvas_view`] |
 //! | [`CharacterPicker`] | `extra.character_picker` | [`character_picker`] |
+//! | [`Chart`] | `extra.charts` | [`charts`] |
 //! | [`CheckList`] | `extra.check_list` | [`check_list`] |
 //! | [`ColorPicker`] | `extra.color_picker` | [`color_picker`] |
 //! | [`ColorWell`] | `extra.color_well` | [`color_picker`] |
@@ -63,6 +64,7 @@
 //! | [`DatePicker`] | `extra.date_picker` | [`date_picker`] |
 //! | [`DateTimeField`] | `extra.date_time_field` | [`time_field`] |
 //! | [`Dial`] | `extra.dial` | [`dial`] |
+//! | [`DonutChart`] | `extra.donut_chart` | [`charts`] |
 //! | [`DocumentTabs`] | `extra.document_tabs` | [`document_tabs`] |
 //! | [`DragValue`] | `extra.drag_value` | [`drag_value`] |
 //! | [`Drawer`] | `extra.drawer` | [`drawer`] |
@@ -126,6 +128,7 @@ pub mod breadcrumb_bar;
 pub mod calendar;
 pub mod canvas_view;
 pub mod character_picker;
+pub mod charts;
 pub mod check_list;
 pub mod color_picker;
 pub mod column_browser;
@@ -181,6 +184,7 @@ pub use breadcrumb_bar::BreadcrumbBar;
 pub use calendar::Calendar;
 pub use canvas_view::CanvasView;
 pub use character_picker::CharacterPicker;
+pub use charts::{Chart, DonutChart};
 pub use check_list::CheckList;
 pub use color_picker::{ColorPicker, ColorWell};
 pub use column_browser::ColumnBrowser;
@@ -266,6 +270,7 @@ use tree_view::VecTree;
 /// | `extra.calendar` | [`Calendar::new`] | `mode` (text: `single` or `range`; default `single`), `first_weekday` (text such as `monday`; the locale's by default), `min` and `max` (text, a date such as `2026-11-24`; none by default), `start` and `end` (text, the first and last selected date; none by default), `month` (text, any date in the month shown; the current month by default), `marks` (text, one date per line) |
 /// | `extra.canvas_view` | [`CanvasView::new`] with no items; the application adds them | `content_width` (int, default 800), `content_height` (int, default 600), `zoom` (float, default 1), `grid` (text: `none`, `dots`, or `lines`; default `none`), `grid_spacing` (int, default 20), `snap` (bool, default `false`) |
 /// | `extra.character_picker` | [`CharacterPicker::new`] | `font_family` (text; empty by default, for the default family), `font_style` (text: `regular`, `italic`, `bold`, or `bold italic`; default `regular`), `value` (text, one character; the first of Latin-1 by default), `recent` (text, the characters used last, one after the other) |
+/// | `extra.charts` | [`Chart::new`] | `categories` (text, one label per line), `lines`, `bars`, and `areas` (text, one series per line: a name, a colon, and the values, separated by commas or spaces), `stacked` (bool, default `false`), `legend` (bool, default `false`), `table` (bool, shows the values as a table; default `false`), `range` (text, the bottom and top of the value axis; empty by default, to fit the values) |
 /// | `extra.check_list` | [`CheckList::new`] with a [`VecModel`] | `items` (text, one row per line), `header` (text; none by default) |
 /// | `extra.color_picker` | [`ColorPicker::new`] | `model` (text: `rgb` or `hsv`; default `rgb`), `value` (color, default black) |
 /// | `extra.color_well` | [`ColorWell::new`] | `model` (text: `rgb` or `hsv`; default `rgb`), `value` (color, default black) |
@@ -275,6 +280,7 @@ use tree_view::VecTree;
 /// | `extra.date_picker` | [`DatePicker::new`] | `format` (text such as `dd.mm.yyyy`; the locale's by default), `min` and `max` (text, a date such as `2026-11-24`; none by default), `value` (text, a date; none by default) |
 /// | `extra.date_time_field` | [`DateTimeField::new`] | `format` (text: `12` or `24`; default `12`), `seconds` (bool, default `false`), `step` (int, minutes, default 1), `value` (text such as `2026-11-24 09:45`; default today at midnight) |
 /// | `extra.dial` | [`Dial::new`] | `min` (float, default 0), `max` (float, default 100), `step` (float, default 1), `value` (float, default `min`), `wrapping` (bool, default `false`), `notches` (int, default 11), `show_value` (bool, default `false`), `prefix` (text) |
+/// | `extra.donut_chart` | [`DonutChart::new`] | `slices` (text, one slice per line: a label, a colon, and the value), `legend` (bool, default `true`), `table` (bool, shows the values as a table; default `false`) |
 /// | `extra.document_tabs` | [`DocumentTabs::new`]; the application puts its editor in the `page` part | `tabs` (text, one title per line), `active` (int, the active tab, default 0), `modified` (text, the positions of the modified tabs separated by commas, such as `1, 3`; none by default) |
 /// | `extra.drag_value` | [`DragValue::new`] | `value` (float, default 0), `min` (float, default -1000000000), `max` (float, default 1000000000), `speed` (float, default 1), `decimals` (int 0 to 10, default 0), `prefix` (text), `suffix` (text) |
 /// | `extra.drawer` | [`Drawer::new`] with an empty `Panel` as its content | `side` (text: `left`, `right`, or `bottom`; default `left`), `title` (text), `collapsed` (bool, default `false`), `width` (int, default 160) |
@@ -371,6 +377,28 @@ pub fn register(registry: &mut WidgetRegistry) {
         }
 
         Ok(Box::new(calendar))
+    });
+    registry.register_with_events("extra.charts", charts::CHART_EVENTS, |p| {
+        let mut chart: Box<dyn Widget> = Box::new(Chart::new());
+
+        for name in charts::PROPERTY_NAMES {
+            if let Some(value) = p.get(name) {
+                chart.set_property(name, value)?;
+            }
+        }
+
+        Ok(chart)
+    });
+    registry.register_with_events("extra.donut_chart", charts::DONUT_CHART_EVENTS, |p| {
+        let mut chart: Box<dyn Widget> = Box::new(DonutChart::new());
+
+        for name in charts::DONUT_PROPERTY_NAMES {
+            if let Some(value) = p.get(name) {
+                chart.set_property(name, value)?;
+            }
+        }
+
+        Ok(chart)
     });
     registry.register_with_events("extra.check_list", check_list::CHECK_LIST_EVENTS, |p| {
         let items = p.get_text("items").unwrap_or_default();
