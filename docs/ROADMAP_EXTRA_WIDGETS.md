@@ -2619,6 +2619,8 @@ flowchart LR
 
 **Technical Stack.** Rust, Pushrod
 
+**Status:** done (#785). `pushrod-extra-widgets/src/waveform.rs`, with the peak cache in `waveform/peaks.rs`. `Waveform::new().audio(rate, channels)` draws a lane for each channel (mono or stereo) from a cache of the smallest and largest sample of every block of 64, 128, ... frames, so an hour draws as quickly as a second; it zooms from the whole recording to 32 pixels a sample (Ctrl+wheel, `+`, `-`, `0`, `set_frames_per_pixel`) and scrolls with the `"time"` scroll bar. Dragging selects (`get_selection`, `selected_frames`), `M` adds a numbered marker at the playhead and its flag drags it, and clicking moves the playhead; each posts `WaveformChanged` with times in seconds. The transport bar has Play and Pause, Stop, Loop, and the time; `play()` moves the playhead in real time through the selection, around again when looping, and the buttons, Space, `L`, and reaching the end post `TransportChanged`. Registered as `extra.waveform` (`looping`; no audio until `set_audio`). The example `pushrod-extra-showcase/examples/waveform_player.rs` plays the selection through SDL audio. Mockup: `docs/mockups/xw-7.11-1.png`. Showcase: the Waveform page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/waveform.rs`, the modules' unit tests, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/waveform.md`, `docs/extra-widgets/waveform.md`.
+
 **Documentation.** A widget page in `pushrod-docs/docs/extra-widgets/`.
 
 ### 7.12 ([#786](https://github.com/KenSuenobu/rust-pushrod/issues/786)): On-screen keyboard and numeric keypad

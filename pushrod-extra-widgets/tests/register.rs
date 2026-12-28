@@ -72,6 +72,7 @@ use pushrod_extra_widgets::timeline::{Timeline, TimelineZoom};
 use pushrod_extra_widgets::token_field::TokenField;
 use pushrod_extra_widgets::tool_palette::{ToolLayout, ToolMode, ToolPalette};
 use pushrod_extra_widgets::tree_view::TreeView;
+use pushrod_extra_widgets::waveform::Waveform;
 
 /// The prefix every extra widget's type name starts with.
 const PREFIX: &str = "extra.";
@@ -234,6 +235,7 @@ fn register_adds_every_extra_widget() {
             "extra.token_field",
             "extra.tool_palette",
             "extra.tree_view",
+            "extra.waveform",
             "extra.wizard"
         ]
     );
@@ -2267,5 +2269,36 @@ fn a_registered_timeline_takes_its_zoom_editing_and_list_and_has_no_rows() {
     assert_eq!(
         registry.default_event("extra.timeline").map(|e| e.name),
         Some("TimelineChanged")
+    );
+}
+
+#[test]
+fn a_registered_waveform_takes_its_looping_and_has_no_audio() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.waveform",
+            &Properties::new().with_bool("looping", true),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let waveform = widget.downcast_ref::<Waveform>().unwrap();
+
+    assert!(waveform.is_looping());
+    assert_eq!(waveform.frames(), 0);
+    assert!(
+        registry
+            .create(
+                "extra.waveform",
+                &Properties::new().with_text("looping", "often")
+            )
+            .is_err()
+    );
+    assert_eq!(
+        registry.default_event("extra.waveform").map(|e| e.name),
+        Some("WaveformChanged")
     );
 }

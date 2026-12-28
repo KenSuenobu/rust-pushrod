@@ -2220,6 +2220,149 @@ def timeline():
             ("5. Zoomed out to months (Ctrl+wheel or -): the same bars, arrows, and diamonds", f, None)]
 
 
+WF_W, WF_H, WF_RULER, WF_BAR, WF_TRANSPORT = 600, 240, 20, 16, 30   # the waveform, its ruler, scroll bar, transport
+WF_RATE, WF_SECONDS = 11025, 20                                     # the Showcase's melody
+WF_NOTES = [262, 330, 392, 523, 392, 330, 294, 349, 440, 349, 294, 247]
+_WF_CACHE = {}
+
+
+def _wf_melody():
+    """The Showcase's twenty seconds of a stereo melody: plucked notes, each half a second, drifting from left to right."""
+    if "melody" not in _WF_CACHE:
+        left, right = [], []
+        for frame in range(WF_RATE * WF_SECONDS):
+            t = frame / WF_RATE; note = int(t * 2); into = t - note / 2; pitch = WF_NOTES[note % len(WF_NOTES)]
+            tone = math.sin(2 * math.pi * pitch * t) * 0.6 + math.sin(2 * math.pi * pitch * 2 * t) * 0.2
+            sample = tone * math.exp(-into * 6); pan = 0.5 + 0.4 * math.sin(t * 0.6)
+            left.append(sample * (1 - pan) * 1.6); right.append(sample * pan * 1.6)
+        _WF_CACHE["melody"] = (left, right)
+    return _WF_CACHE["melody"]
+
+
+def _wf_clock(seconds, decimals=3):
+    """A time as M:SS with its decimals."""
+    ticks = round(seconds * 10 ** decimals); whole, part = divmod(ticks, 10 ** decimals)
+    text = f"{whole // 60}:{whole % 60:02d}"
+    return text + (f".{part:0{decimals}d}" if decimals else "")
+
+
+def _wf(c, fpp=None, left=0.0, sel=None, playhead=0.0, markers=(), playing=False, looping=False, pressed=None):
+    """The waveform at (10, 10): the ruler with its times, flags and playhead mark; a lane for each channel; the scroll
+    bar; and the transport bar.  Times are seconds; `fpp` is frames a pixel, the whole melody when None."""
+    x0, y0 = 10, 10
+    chans = _wf_melody(); frames = len(chans[0])
+    lx, lw, ly = x0 + 1, WF_W - 2, y0 + WF_RULER + 1
+    lh = WF_H - WF_TRANSPORT - WF_BAR - WF_RULER - 1
+    fpp = fpp or frames / lw
+    first = left * WF_RATE
+    X = lambda sec: lx + math.floor((sec * WF_RATE - first) / fpp)
+    c.rect(x0, y0, WF_W, WF_H, fill=WHITE)
+    sx = (X(sel[0]), max(X(sel[1]), X(sel[0]) + 1)) if sel else None
+    inside = lambda x: sx is not None and sx[0] <= x < sx[1]
+    tone = lambda x: WHITE if inside(x) else BLACK
+    lane_h = lh // len(chans)
+    for n in range(len(chans)):
+        top = ly + n * lane_h
+        c.rect(lx, top + lane_h // 2, lw, 1, fill=GRAY, outline=None)
+        if n: c.rect(lx, top, lw, 1, fill=BLACK, outline=None)
+    if sx: c.rect(max(sx[0], lx), ly, min(sx[1], lx + lw) - max(sx[0], lx), lh, fill=BLACK, outline=None)
+    for n, ch in enumerate(chans):
+        top = ly + n * lane_h; mid = top + lane_h // 2; half = lane_h // 2 - 2
+        Y = lambda v: mid - round(max(-1.0, min(1.0, v)) * half)
+        if fpp >= 1:
+            for col in range(lw):
+                a = int(first + col * fpp); b = max(int(first + (col + 1) * fpp), a + 1)
+                part = ch[a:b]
+                if not part: break
+                t, bt = Y(max(part)), Y(min(part))
+                c.rect(lx + col, t, 1, bt - t + 1, fill=tone(lx + col), outline=None)
+        else:
+            spacing = 1 / fpp
+            a = int(first); b = min(int(first + lw * fpp) + 2, frames)
+            pts = [(lx + math.floor((f - first) / fpp) + int(spacing / 2), Y(ch[f])) for f in range(a, b)]
+            for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+                c.line(ax, ay, bx, by, tone((ax + bx) // 2))
+            if spacing >= 6:
+                for px, py in pts:
+                    if lx <= px < lx + lw: c.rect(px - 1, py - 1, 3, 3, fill=tone(px), outline=None)
+        if len(chans) == 2: _hv_bold(c, lx + 4, top + 2, "LR"[n], 10, DARK)
+    for m in markers:
+        mx = X(m)
+        if lx <= mx < lx + lw:
+            for yy in range(ly, ly + lh, 2): c.rect(mx, yy, 1, 1, fill=GRAY if inside(mx) else DARK, outline=None)
+    px = X(playhead)
+    if lx <= px < lx + lw: c.rect(px, ly, 1, lh, fill=tone(px), outline=None)
+    # The waveform is clipped to the lanes: cover what runs past them.
+    c.rect(0, 0, x0, c.h, fill=PANEL, outline=None); c.rect(x0 + WF_W, 0, c.w - x0 - WF_W, c.h, fill=PANEL, outline=None)
+    c.rect(x0 + 1, y0 + 1, WF_W - 2, WF_RULER, fill=WHITE, outline=None)
+    # The ruler: a label every so many seconds, at least 80 pixels apart.
+    spp = fpp / WF_RATE
+    step = next(s for s in (0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60) if s / spp >= 80)
+    decimals = 0 if step >= 1 else 1 if step >= 0.1 else 2 if step >= 0.01 else 3
+    k = math.floor(left / step)
+    while k * step <= left + lw * spp:
+        tx = X(k * step)
+        if lx <= tx < lx + lw:
+            c.rect(tx, y0 + WF_RULER - 5, 1, 5, fill=BLACK, outline=None)
+            c.text(tx + 3, y0 + 3, _wf_clock(k * step, decimals), DARK, 10)
+        k += 1
+    for n, m in enumerate(markers):
+        mx = X(m)
+        if lx <= mx < lx + lw:
+            fw = 7 * len(str(n + 1)) + 6
+            c.rect(mx, y0 + 2, fw, 12, fill=BLACK, outline=None); c.rect(mx, y0 + 2, 1, WF_RULER - 2, fill=BLACK, outline=None)
+            c.ctext(mx, y0 + 1, fw, 12, str(n + 1), WHITE, 9)
+    if lx <= px < lx + lw:
+        for r in range(5): c.rect(px - 4 + r, y0 + WF_RULER - 5 + r, 9 - 2 * r, 1, fill=BLACK, outline=None)
+    c.line(x0, y0 + WF_RULER, x0 + WF_W - 1, y0 + WF_RULER)
+    shown = lw * fpp / frames
+    c.scrollbar(x0, y0 + WF_H - WF_TRANSPORT - WF_BAR, WF_W, False, 0.0 if shown >= 1 else first / (frames - lw * fpp), min(1.0, shown))
+    # The transport: Play (Pause while playing), Stop, and Loop, sharing borders; then the times.
+    ty = y0 + WF_H - WF_TRANSPORT
+    c.line(x0, ty, x0 + WF_W - 1, ty)
+    for n, name in enumerate(("play", "stop", "loop")):
+        bx, by = x0 + 6 + n * 29, ty + 4
+        on = pressed == name or (name == "loop" and looping)
+        fg = WHITE if on else BLACK
+        c.rect(bx, by, 30, 22, fill=BLACK if on else WHITE)
+        gx, gy = bx + 10, by + 6
+        if name == "play" and playing:
+            c.rect(gx + 1, gy, 3, 10, fill=fg, outline=None); c.rect(gx + 6, gy, 3, 10, fill=fg, outline=None)
+        elif name == "play":
+            for col in range(9):
+                rows = 10 - col // 2 * 2; c.rect(gx + 1 + col, gy + (10 - rows) // 2, 1, rows, fill=fg, outline=None)
+        elif name == "stop":
+            c.rect(gx + 1, gy + 1, 8, 8, fill=fg, outline=None)
+        else:
+            for rx, ry, rw, rh in ((0, 2, 10, 1), (0, 2, 1, 7), (0, 8, 10, 1), (9, 5, 1, 4)):
+                c.rect(gx + rx, gy + ry, rw, rh, fill=fg, outline=None)
+            for r in range(3): c.rect(gx + 5 + r, gy + r, 1, 5 - 2 * r, fill=fg, outline=None)
+        c.rect(bx, by, 30, 22, fill=None)
+    _hv_bold(c, x0 + 106, ty + 7, f"{_wf_clock(playhead)} / {_wf_clock(WF_SECONDS)}", 12)
+    if sel:
+        note = f"Selection {_wf_clock(sel[0])} to {_wf_clock(sel[1])}"
+        c.text(x0 + WF_W - 8 - c.tw(note, 11), ty + 8, note, DARK, 11)
+    c.rect(x0, y0, WF_W, WF_H, fill=None)
+    return X
+
+
+@xw("7.11")
+def waveform():
+    W, H = WF_W + 20, WF_H + 20
+    a = C(W, H); _wf(a, sel=(6, 9), playhead=6, markers=(4, 12))
+    b = C(W, H); X = _wf(b, sel=(6, 9), playhead=6, markers=(4, 12)); b.pointer(X(9), 10 + 60)
+    d = C(W, H); _wf(d, sel=(6, 9), playhead=7.25, markers=(4, 12), playing=True)
+    e = C(W, H); _wf(e, sel=(6, 9), playhead=8.5, markers=(4, 12), playing=True, looping=True)
+    f = C(W, H); X = _wf(f, sel=(6, 9), playhead=10.5, markers=(4, 12, 10.5)); f.pointer(X(10.5) + 4, 10 + 8)
+    g = C(W, H); _wf(g, fpp=1 / 12, left=6.0, sel=(6.001, 6.003), playhead=6.001, markers=())
+    return [("1. Twenty seconds of a stereo melody: two markers, and 6 to 9 seconds selected (inverted)", a, None),
+            ("2. Dragging across the lanes selects; the playhead goes to the selection's start", b, "WaveformChanged(Selected)"),
+            ("3. Play (or Space) moves the playhead through the selection; Play shows Pause", d, "TransportChanged(Play)"),
+            ("4. Loop (or L) is pressed: playing goes around the selection", e, "TransportChanged(LoopOn)"),
+            ("5. M adds a marker at the playhead; dragging a flag moves it", f, "WaveformChanged(MarkerAdded)"),
+            ("6. Zoomed in past the samples (Ctrl+wheel or +): lines between samples, a dot on each", g, None)]
+
+
 def main():
     for key, fn in XW.items():
         storyboard(fn(), os.path.join(HERE, f"xw-{key}-1.png"))

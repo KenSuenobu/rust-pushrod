@@ -99,6 +99,7 @@ use pushrod_extra_widgets::tool_palette::{ToolActivated, ToolDragStarted, ToolSe
 use pushrod_extra_widgets::tree_view::{
     ItemActivated, ItemCollapsed, ItemExpanded, ItemMoved, TreeColumnResized, TreeSorted,
 };
+use pushrod_extra_widgets::waveform::{TransportChanged, WaveformChanged};
 use pushrod_extra_widgets::wizard::PageChanged as WizardPageChanged;
 use pushrod_showcase::event_log::{self, Described};
 use pushrod_showcase::registry::Registry;
@@ -604,6 +605,18 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
             changed.item.id(),
             changed.item.name()
         );
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<WaveformChanged, _>(|state, ui, _source, changed| {
+        let mut entry = logged("WaveformChanged", changed.id, None);
+
+        entry.payload = format!("change: {:?}", changed.change);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<TransportChanged, _>(|state, ui, _source, changed| {
+        let mut entry = logged("TransportChanged", changed.id, None);
+
+        entry.payload = format!("action: {:?}, at: {}", changed.action, changed.at);
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<RowsCleared, _>(|state, ui, _source, cleared| {
