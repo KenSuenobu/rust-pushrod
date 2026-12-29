@@ -52,7 +52,7 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Click, drag, Space toggle
+- [x] Click, drag, Space toggle
 
 ## Depends on
 

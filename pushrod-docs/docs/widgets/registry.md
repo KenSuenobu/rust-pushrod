@@ -35,6 +35,7 @@ Every type also accepts `x`, `y`, `width`, `height`, `hidden`, and `color`.
 | `pushrod.button` | `text` |
 | `pushrod.check_box` | `text`, `checked` |
 | `pushrod.radio_button` | `text`, `checked` |
+| `pushrod.switch` | `text`, `checked` |
 | `pushrod.text` | `text` |
 | `pushrod.boxed_label` | `text` |
 | `pushrod.group_box` | `title` |

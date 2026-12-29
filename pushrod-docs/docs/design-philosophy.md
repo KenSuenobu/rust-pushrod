@@ -160,7 +160,7 @@ of each widget's documentation page. Every new widget adds its row here when it 
 | [Spinner](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/widgets/spinner.md) | Planned | Busy spinners on the Mac, in Qt and GTK, and the indeterminate HTML progress element. |
 | [Split View](./widgets/split-view.md) | Shipped | Split views on NeXTSTEP and the Mac, paned windows in Motif, splitters in Qt and GTK. |
 | [Status Bar](./widgets/status-bar.md) | Shipped | Status bars in Windows, Qt, and GTK. |
-| [Switch](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/widgets/switch.md) | Planned | GTK switches; mobile settings switches. |
+| [Switch](./widgets/switch.md) | Shipped | GTK switches; mobile settings switches. |
 | [Tab View](./widgets/tab-view.md) | Shipped | Tabbed pages in Motif, NeXTSTEP, Windows, Qt, and GTK. |
 | [Table View](./widgets/table-view.md) | Shipped | Report-style lists in Windows; table views in Qt, GTK, and the Mac. |
 | [Text](./widgets/text.md) | Shipped | String and text objects in GEM; labels in every toolkit. |

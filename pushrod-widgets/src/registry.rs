@@ -23,6 +23,7 @@
 //! | `pushrod.button` | `text` |
 //! | `pushrod.check_box` | `text`, `checked` |
 //! | `pushrod.radio_button` | `text`, `checked` |
+//! | `pushrod.switch` | `text`, `checked` |
 //! | `pushrod.text` | `text` |
 //! | `pushrod.boxed_label` | `text` |
 //! | `pushrod.group_box` | `title` |
@@ -46,7 +47,7 @@
 //! | `pushrod.validation_summary` | `title` (optional) |
 //!
 //! Each type also declares its events (see [`WidgetRegistry::events`]): `Clicked` for `button`,
-//! `glyph_button` and `image_button`; `Clicked` and `Activated` for `icon`; `Activated` for `link_label`; `Toggled` for `check_box` and `radio_button`; `ValueChanged` and
+//! `glyph_button` and `image_button`; `Clicked` and `Activated` for `icon`; `Activated` for `link_label`; `Toggled` for `check_box`, `radio_button` and `switch`; `ValueChanged` and
 //! `EditingFinished` for `slider`; `ValueChanged` for `spin_box`; `TextChanged` and `EditingFinished` for `text_field`.  The
 //! others (`image` is display only when built from properties) only receive the shared pointer, key, and focus events.
 //!
@@ -412,6 +413,12 @@ pub fn register(registry: &mut WidgetRegistry) {
         w.set_checked(p.get_bool("checked").unwrap_or(false));
         done(w)
     });
+    registry.register_with_events("pushrod.switch", TOGGLED, |p| {
+        let mut w = Switch::new(text(p, "text")?);
+
+        w.set_checked(p.get_bool("checked").unwrap_or(false));
+        done(w)
+    });
     registry.register("pushrod.text", |p| done(Text::new(text(p, "text")?)));
     registry.register("pushrod.boxed_label", |p| {
         done(BoxedLabel::new(text(p, "text")?))
@@ -618,6 +625,7 @@ pub fn register_form_types(writer: &mut FormWriter) {
     writer.register_type::<Button>("pushrod.button");
     writer.register_type::<CheckBox>("pushrod.check_box");
     writer.register_type::<RadioButton>("pushrod.radio_button");
+    writer.register_type::<Switch>("pushrod.switch");
     writer.register_type::<Text>("pushrod.text");
     writer.register_type::<BoxedLabel>("pushrod.boxed_label");
     writer.register_type::<GroupBox>("pushrod.group_box");

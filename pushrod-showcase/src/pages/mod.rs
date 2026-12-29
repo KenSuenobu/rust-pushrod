@@ -64,6 +64,7 @@ mod slider;
 mod spin_box;
 mod split_view;
 mod status_bar;
+mod switch;
 mod system_preferences;
 mod tab_view;
 mod table_view;
@@ -101,6 +102,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(frame::FramePage);
     registry.register(glyph_button::GlyphButtonPage);
     registry.register(slider::SliderPage);
+    registry.register(switch::SwitchPage);
     registry.register(spin_box::SpinBoxPage);
     registry.register(table_view::TableViewPage);
     registry.register(list_view::ListViewPage);
