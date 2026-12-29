@@ -130,6 +130,7 @@ of each widget's documentation page. Every new widget adds its row here when it 
 | Widget | Status | Inspired by |
 |---|---|---|
 | [Alert](./widgets/alert.md) | Shipped | Alerts on GEM, the classic Mac, Motif, Qt, and GTK. |
+| [Badges](./concepts/badges.md) | Shipped | Info badges in WinUI, badges in Material and Ant Design, and GTK and macOS sidebar counts. |
 | [Boxed Label](./widgets/boxed-label.md) | Shipped | Boxed text objects in GEM; framed labels in most toolkits. |
 | [Button](./widgets/button.md) | Shipped | Default and cancel buttons on the classic Mac, GEM, Motif, Windows, Qt, and GTK; toggle buttons everywhere. |
 | [Check Box](./widgets/check-box.md) | Shipped | Check boxes on every system; tri-state check boxes in Qt, GTK, and Windows. |

@@ -1199,6 +1199,152 @@ pub fn align_text(bounds: Rect, text_size: Size, justification: TextJustify) -> 
     Rect::new(x, y, text_size.w, text_size.h)
 }
 
+/// A small marker carried by a control that leads somewhere: an unread count, a pending change,
+/// or a "something new here" dot.  Draw it with [`badge`].
+///
+/// A badge with nothing to show ([`Badge::Count`] of `0`, or [`Badge::Text`] of `""`) is hidden.
+///
+/// # Examples
+///
+/// ```rust
+/// use pushrod::paint::Badge;
+///
+/// assert_eq!(Badge::Count(3).label(Badge::MAX), Some("3".to_string()));
+/// assert_eq!(Badge::Count(240).label(Badge::MAX), Some("99+".to_string()));
+/// assert_eq!(Badge::Count(0).label(Badge::MAX), None);
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Badge {
+    /// A number, such as unread messages; `0` is hidden.
+    Count(u32),
+    /// A small square with no text.
+    Dot,
+    /// A short word, such as `New`.
+    Text(String),
+}
+
+impl Badge {
+    /// The largest count shown as a number: a bigger one reads `99+`.
+    pub const MAX: u32 = 99;
+
+    /// Returns the text inside the badge.
+    ///
+    /// # Arguments
+    ///
+    /// * `max` - The largest count shown as a number; a bigger one shows as `max` and `+`.
+    ///
+    /// # Returns
+    ///
+    /// The text; `Some("")` for a dot, which has none; `None` when the badge is hidden.
+    pub fn label(&self, max: u32) -> Option<String> {
+        match self {
+            Badge::Count(0) => None,
+            Badge::Count(n) if *n > max => Some(format!("{max}+")),
+            Badge::Count(n) => Some(n.to_string()),
+            Badge::Dot => Some(String::new()),
+            Badge::Text(t) if t.is_empty() => None,
+            Badge::Text(t) => Some(t.clone()),
+        }
+    }
+}
+
+/// Where [`badge`] puts the badge inside its area.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BadgePlace {
+    /// The top-right corner, for a button or a tab (the top-left in a right-to-left `Widget`).
+    Corner,
+    /// The right edge, centered vertically, for a list row (the left edge in a right-to-left
+    /// `Widget`).
+    Row,
+}
+
+/// The height of a [`badge`] with text, in pixels.
+const BADGE_HEIGHT: u32 = 16;
+
+/// The side of a [`Badge::Dot`], in pixels.
+const BADGE_DOT: u32 = 7;
+
+/// The room left on each side of a badge's text, in pixels.
+const BADGE_PAD: u32 = 4;
+
+/// The distance from the edge of a row to its badge, in pixels.
+const BADGE_ROW_MARGIN: i32 = 4;
+
+/// The size of the badge's text, in points.
+const BADGE_FONT_SIZE: u16 = 11;
+
+/// Draws a [`Badge`]: a flat, square-cornered box of the text color with inverted text.  Every
+/// control draws its badge with this, so they all look alike.
+///
+/// # Arguments
+///
+/// * `p` - The painter, targeting the `Widget`.
+/// * `area` - The rectangle the badge sits in, usually the whole `Widget`.
+/// * `place` - Where in `area` the badge goes.
+/// * `badge` - What to show.
+/// * `max` - The largest count shown as a number (see [`Badge::label`]).
+/// * `font` - The font family and style; the badge draws it small.
+/// * `inverted` - `true` when the badge sits on a black background (a selected row), so it is
+///   drawn white with black text.
+///
+/// # Returns
+///
+/// The rectangle drawn, or `None` if the badge is hidden or `area` has no room for it.
+pub fn badge(
+    p: &mut dyn Painter,
+    area: Rect,
+    place: BadgePlace,
+    badge: &Badge,
+    max: u32,
+    font: &Font,
+    inverted: bool,
+) -> Option<Rect> {
+    let label = badge.label(max)?;
+    let (back, front) = if inverted {
+        (Color::WHITE, Color::BLACK)
+    } else {
+        (Color::BLACK, Color::WHITE)
+    };
+    let style = TextStyle::new(font.with_size(BADGE_FONT_SIZE), front, TextJustify::Center);
+    let (w, h) = if label.is_empty() {
+        (BADGE_DOT, BADGE_DOT)
+    } else {
+        (
+            (p.text_width(&style, &label) + BADGE_PAD * 2).max(BADGE_HEIGHT),
+            BADGE_HEIGHT,
+        )
+    };
+    let (w, h) = (w.min(area.w), h.min(area.h));
+
+    if w == 0 || h == 0 {
+        return None;
+    }
+
+    let margin = if place == BadgePlace::Row {
+        BADGE_ROW_MARGIN.min((area.w - w) as i32)
+    } else {
+        0
+    };
+    let x = if painting_rtl() {
+        area.x + margin
+    } else {
+        area.x + area.w as i32 - w as i32 - margin
+    };
+    let y = match place {
+        BadgePlace::Corner => area.y,
+        BadgePlace::Row => area.y + (area.h - h) as i32 / 2,
+    };
+    let bounds = Rect::new(x, y, w, h);
+
+    p.fill_rect(bounds, back);
+
+    if !label.is_empty() {
+        p.text(bounds, &style, front, &label);
+    }
+
+    Some(bounds)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1213,6 +1359,110 @@ mod tests {
             Color::BLACK,
             justification,
         )
+    }
+
+    #[test]
+    fn a_badge_label_caps_big_counts_and_hides_empty_ones() {
+        assert_eq!(Badge::Count(0).label(99), None);
+        assert_eq!(Badge::Count(99).label(99), Some("99".into()));
+        assert_eq!(Badge::Count(100).label(99), Some("99+".into()));
+        assert_eq!(Badge::Count(7).label(5), Some("5+".into()));
+        assert_eq!(Badge::Dot.label(99), Some(String::new()));
+        assert_eq!(Badge::Text(String::new()).label(99), None);
+        assert_eq!(Badge::Text("New".into()).label(99), Some("New".into()));
+    }
+
+    #[test]
+    fn a_count_badge_is_a_black_box_in_the_corner_with_white_text() {
+        let mut p = RecordingPainter::default();
+        let area = Rect::new(0, 0, 40, 34);
+        let at = badge(
+            &mut p,
+            area,
+            BadgePlace::Corner,
+            &Badge::Count(3),
+            Badge::MAX,
+            &Font::default(),
+            false,
+        )
+        .unwrap();
+
+        assert_eq!((at.y, at.x + at.w as i32, at.h), (0, 40, 16));
+        assert_eq!(p.calls[0], PaintCall::FillRect(at, Color::BLACK));
+        assert!(matches!(&p.calls[1], PaintCall::Text(_, t, c) if t == "3" && *c == Color::WHITE));
+    }
+
+    #[test]
+    fn an_inverted_row_badge_is_white_and_centered_at_the_right() {
+        let mut p = RecordingPainter::default();
+        let at = badge(
+            &mut p,
+            Rect::new(0, 0, 100, 20),
+            BadgePlace::Row,
+            &Badge::Text("New".into()),
+            Badge::MAX,
+            &Font::default(),
+            true,
+        )
+        .unwrap();
+
+        assert_eq!((at.y, at.h), (2, 16));
+        assert_eq!(at.x + at.w as i32, 96);
+        assert_eq!(p.calls[0], PaintCall::FillRect(at, Color::WHITE));
+    }
+
+    #[test]
+    fn a_dot_badge_has_no_text_and_a_hidden_badge_draws_nothing() {
+        let mut p = RecordingPainter::default();
+        let area = Rect::new(0, 0, 50, 24);
+        let dot = badge(
+            &mut p,
+            area,
+            BadgePlace::Corner,
+            &Badge::Dot,
+            99,
+            &Font::default(),
+            false,
+        )
+        .unwrap();
+
+        assert_eq!((dot.w, dot.h), (7, 7));
+        assert_eq!(p.calls.len(), 1);
+
+        let mut q = RecordingPainter::default();
+
+        assert!(
+            badge(
+                &mut q,
+                area,
+                BadgePlace::Corner,
+                &Badge::Count(0),
+                99,
+                &Font::default(),
+                false
+            )
+            .is_none()
+        );
+        assert!(q.calls.is_empty());
+    }
+
+    #[test]
+    fn a_right_to_left_badge_sits_at_the_left() {
+        let mut p = RecordingPainter::default();
+        let at = with_painting_direction(true, || {
+            badge(
+                &mut p,
+                Rect::new(0, 0, 40, 34),
+                BadgePlace::Corner,
+                &Badge::Dot,
+                99,
+                &Font::default(),
+                false,
+            )
+        })
+        .unwrap();
+
+        assert_eq!(at.x, 0);
     }
 
     #[test]

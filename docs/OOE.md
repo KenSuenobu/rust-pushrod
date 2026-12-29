@@ -682,7 +682,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 307 | ✅ [#89](https://github.com/KenSuenobu/rust-pushrod/issues/89) | 2.20 · `pushrod` | ? | S | Message bar (non-modal inline notice) |
 | 308 | ✅ [#128](https://github.com/KenSuenobu/rust-pushrod/issues/128) | 4.10 · `pushrod` | ? | S | Busy spinner |
 | 309 | ✅ [#291](https://github.com/KenSuenobu/rust-pushrod/issues/291) | 2.23 · `pushrod` | ? | M | Selectable label text |
-| 310 | ⬜ [#292](https://github.com/KenSuenobu/rust-pushrod/issues/292) | 2.24 · `pushrod` | ? | S | Count badge on buttons, tabs, and rows |
+| 310 | ✅ [#292](https://github.com/KenSuenobu/rust-pushrod/issues/292) | 2.24 · `pushrod` | ? | S | Count badge on buttons, tabs, and rows |
 | 311 | ⬜ [#293](https://github.com/KenSuenobu/rust-pushrod/issues/293) | 4.11 · `pushrod` | ? | S | Empty-state text for list, table, and other views |
 | 312 | ⬜ [#294](https://github.com/KenSuenobu/rust-pushrod/issues/294) | 4.12 · `pushrod` | ? | S | Arithmetic in number fields |
 | 313 | ⬜ [#24](https://github.com/KenSuenobu/rust-pushrod/issues/24) | 1.9 · `pushrod` | ? | L | Dirty-rectangle redraw |
@@ -6402,9 +6402,9 @@ Pushrod issues not needed by Chassis, in roadmap order, including the future tra
 
 **Show on video:**
 
-- [ ] Count, dot, and text badges on image buttons, tabs, and list rows
-- [ ] Zero hides it; large counts are capped
-- [ ] Same look everywhere through one paint helper
+- [x] Count, dot, and text badges on image buttons, tabs, and list rows
+- [x] Zero hides it; large counts are capped
+- [x] Same look everywhere through one paint helper
 
 ### Step 311: Empty-state text for list, table, and other views
 
