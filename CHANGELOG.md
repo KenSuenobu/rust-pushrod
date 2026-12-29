@@ -20,6 +20,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#99] Callbacks have handles: `Engine::disconnect`, `Ui::block`, `Ui::unblock`, and the scoped `Ui::blocked` [kenji]
 - [#119] Grid layout: cells with spans, row and column stretch, spacing, and alignment [kenji]
 - [#86] `Switch`: a sliding on/off toggle that click, drag, or Space changes, emitting `Toggled` [kenji]
+- [#89] `MessageBar`: a dismissible, non-modal banner with an icon, text, action buttons, and a close box that slides open and closed [kenji]
 
 ## [1.2.0] - 2026-12-28
 

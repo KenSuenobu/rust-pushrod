@@ -44,6 +44,7 @@ pub use crate::list_view::{
     ListModel, ListView, ListViewParts, ModelChange, RowStyle, SelectionMode, VecModel,
 };
 pub use crate::menu::{Menu, MenuBar, MenuBarParts, MenuItem, MenuItemKind, MenuParts};
+pub use crate::message_bar::{MessageBar, MessageBarParts};
 pub use crate::panel::Panel;
 pub use crate::progress_bar::ProgressBar;
 pub use crate::radio_button::{RadioButton, RadioGroup};

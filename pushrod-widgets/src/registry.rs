@@ -244,6 +244,7 @@ pub const UNREGISTERED: &[(&str, &str)] = &[
     ),
     ("ChoiceButton", "built from options in code"),
     ("ComboBox", "built from suggestions in code"),
+    ("MessageBar", "built in code with its action buttons"),
     (
         "Container",
         "a scrolling container the application fills with children in code",

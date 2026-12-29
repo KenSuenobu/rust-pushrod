@@ -52,9 +52,9 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Shows, hides, and dismisses
-- [ ] Action buttons fire callbacks
-- [ ] Parts are retrievable and modifiable as described
+- [x] Shows, hides, and dismisses
+- [x] Action buttons fire callbacks
+- [x] Parts are retrievable and modifiable as described
 
 ## Depends on
 

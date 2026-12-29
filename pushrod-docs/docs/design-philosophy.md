@@ -149,7 +149,7 @@ of each widget's documentation page. Every new widget adds its row here when it 
 | [Link Label](./widgets/link-label.md) | Shipped | Link labels in Windows, Qt, and GTK. |
 | [List View](./widgets/list-view.md) | Shipped | Scrolling lists on AmigaOS, Motif, the Mac, Qt, and GTK; item models in Qt and GTK. |
 | [Menu Bar and Menus](./widgets/menu-bar-and-menus.md) | Shipped | Menus on every desktop system; shared actions from Qt. |
-| [Message Bar](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/widgets/message-bar.md) | Planned | GTK info bars; inline notifications in modern applications. |
+| [Message Bar](./widgets/message-bar.md) | Shipped | GTK info bars; inline notifications in modern applications. |
 | [Panel](./widgets/panel.md) | Shipped | Filled and invisible boxes in GEM that hold other objects; panels in Qt and GTK. |
 | [Progress Bar](./widgets/progress-bar.md) | Shipped | The HTML progress element; progress bars on every desktop system. |
 | [Radio Button](./widgets/radio-button.md) | Shipped | Radio button groups on every system. |

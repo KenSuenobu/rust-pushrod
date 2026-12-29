@@ -84,6 +84,7 @@ mod indicator;
 pub mod link_label;
 pub mod list_view;
 pub mod menu;
+pub mod message_bar;
 pub mod panel;
 pub mod prelude;
 pub mod progress_bar;

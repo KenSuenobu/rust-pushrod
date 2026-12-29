@@ -1439,6 +1439,8 @@ Right-click (or long-press) pop-up menus for a widget. **Widget roadmap:** [`doc
 
 A dismissible banner for warnings and information that doesn't block the window. **Widget roadmap:** [`docs/widgets/message-bar.md`](widgets/message-bar.md) (look, behavior, events, acceptance criteria).
 
+**Status:** done (#89). `pushrod_widgets::message_bar::{MessageBar, MessageBarParts}`: `MessageBar::new(text).button(label)`; `MessageBar::show` and `hide` slide the height; the close box dismisses it.
+
 **Dependencies.** Requires 1.5 (#21), 2.3 (#29), 5.2 (#57).
 
 ### 2.21 (#125): Image button
