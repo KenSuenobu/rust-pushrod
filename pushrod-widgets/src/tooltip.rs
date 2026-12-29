@@ -24,7 +24,7 @@
 //! and where (see [`Engine::set_tooltip_box`](pushrod::engine::Engine::set_tooltip_box)); this
 //! `Widget` only draws it.
 
-use pushrod::color::Color;
+use crate::theme::theme;
 use pushrod::engine::Engine;
 use pushrod::error::Result;
 use pushrod::font::Font;
@@ -34,9 +34,6 @@ use pushrod::paint::{self, Painter, TextJustify, TextStyle, Truncate};
 use pushrod::properties::{Property, core_properties, expect_text, set_core_property, track};
 use pushrod::registry::PropertyValue;
 use pushrod::widget::{Widget, WidgetCore, WidgetId};
-
-/// The box's fill color.
-const BACKGROUND: Color = Color::RGB(255, 255, 225);
 
 /// The text size in points, a little smaller than a label's.
 const TEXT_SIZE: u16 = 12;
@@ -176,8 +173,8 @@ impl Widget for Tooltip {
         paint::border(
             p,
             bounds,
-            style.border_color.unwrap_or(Color::BLACK),
-            style.border_width.unwrap_or(1),
+            style.border_color.unwrap_or(theme().border),
+            style.border_width.unwrap_or(theme().border_width),
         );
     }
 }
@@ -193,13 +190,13 @@ impl Tooltip {
             core: WidgetCore::new(point(0, 0), size(0, MIN_HEIGHT)),
             style: TextStyle::new(
                 Font::new("", TEXT_SIZE, Default::default()),
-                Color::BLACK,
+                theme().text,
                 TextJustify::Left,
             ),
             text: String::new(),
         };
 
-        tooltip.set_color(BACKGROUND);
+        tooltip.set_color(theme().tooltip);
         tooltip
     }
 

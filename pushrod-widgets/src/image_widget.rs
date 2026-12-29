@@ -21,6 +21,7 @@
 //! [`Fit`](FitMode::Fit) (keeping the aspect ratio), or [`Tile`](FitMode::Tile).  A file that
 //! cannot be loaded draws a crossed box instead of failing.
 
+use crate::theme::theme;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role};
 use pushrod::color::Color;
 use pushrod::controllers::{ClickController, ControllerEvent};
@@ -335,7 +336,7 @@ impl ImageWidget {
             path: path.into(),
             fit: FitMode::Center,
             clickable: false,
-            error_color: Color::BLACK,
+            error_color: theme().text,
         }
     }
 

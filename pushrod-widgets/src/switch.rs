@@ -28,6 +28,7 @@
 //! emits nothing.  Dragging to the side the switch is already on changes nothing and emits
 //! nothing.
 
+use crate::theme::theme;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role};
 use pushrod::color::Color;
 use pushrod::error::Result;
@@ -204,7 +205,7 @@ impl Widget for Switch {
     fn paint(&self, p: &mut dyn Painter) {
         let size = self.get_size();
         let style = self.style();
-        let frame = style.border_color.unwrap_or(Color::BLACK);
+        let frame = style.border_color.unwrap_or(theme().border);
         let foreground = style.foreground.unwrap_or(self.style.font_color);
         let font = style.font.as_ref().unwrap_or(&self.style);
         let track = Self::track_bounds(size);
@@ -225,8 +226,20 @@ impl Widget for Switch {
             );
         }
 
-        p.fill_rect(track, if on { Color::BLACK } else { Color::WHITE });
-        paint::border_rect(p, track, frame, style.border_width.unwrap_or(1));
+        p.fill_rect(
+            track,
+            if on {
+                theme().border
+            } else {
+                theme().background
+            },
+        );
+        paint::border_rect(
+            p,
+            track,
+            frame,
+            style.border_width.unwrap_or(theme().border_width),
+        );
 
         let knob_x = if on {
             track.x + track.w as i32 - KNOB_INSET - KNOB_WIDTH as i32
@@ -235,7 +248,7 @@ impl Widget for Switch {
         };
         let knob = Rect::new(knob_x, track.y + KNOB_INSET, KNOB_WIDTH, KNOB_HEIGHT);
 
-        p.fill_rect(knob, Color::WHITE);
+        p.fill_rect(knob, theme().background);
 
         if !on {
             paint::border_rect(p, knob, frame, 1);
@@ -345,7 +358,7 @@ impl Switch {
 
         let mut switch = Self {
             core,
-            style: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Left),
+            style: TextStyle::new(theme().font.clone(), theme().text, TextJustify::Left),
             label: label.into(),
             checked: false,
             pressed: false,

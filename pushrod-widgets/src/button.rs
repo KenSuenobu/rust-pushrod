@@ -38,6 +38,7 @@
 //! | `ACTIVATE_ON_PRESS` ([`Button::activate_on_press`]) | normal | on press, not on release | as above |
 //! | `DISMISSES_DIALOG` ([`Button::dismisses_dialog`]) | normal | as above, then asks to close | also `EngineEvent::DialogDismissRequested` |
 
+use crate::theme::theme;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role};
 use pushrod::color::Color;
 use pushrod::controllers::{ClickController, ControllerEvent};
@@ -320,7 +321,7 @@ impl Widget for Button {
             style.background.unwrap_or(background),
             style.foreground.unwrap_or(foreground),
         );
-        let border_color = style.border_color.unwrap_or(Color::BLACK);
+        let border_color = style.border_color.unwrap_or(theme().border);
         let font = style.font.as_ref().unwrap_or(&self.style);
         let inset = self.border_width as u32 + 1;
         let ringed = face.x > 0;
@@ -487,7 +488,7 @@ impl Button {
 
         let mut button = Self {
             core,
-            style: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Center),
+            style: TextStyle::new(theme().font.clone(), theme().text, TextJustify::Center),
             msg: label.into(),
             border_width: 2,
             selected: false,
@@ -499,7 +500,7 @@ impl Button {
         };
 
         // The mockups draw this face white on any parent, so it is not transparent.
-        button.set_color(Color::WHITE);
+        button.set_color(theme().background);
         button
     }
 
@@ -845,7 +846,7 @@ impl Button {
     ///
     /// The style's border width, or 1.
     fn face_border(&self) -> u8 {
-        self.style().border_width.unwrap_or(1)
+        self.style().border_width.unwrap_or(theme().border_width)
     }
 
     /// Performs the button's action: flips a toggle button and emits `Toggled`, or emits

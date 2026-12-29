@@ -947,3 +947,27 @@ fn the_design_mode_page_selects_and_moves_without_clicking_and_runs_again_after(
     open(&mut engine, &mut state, "Layers");
     assert!(engine.design_mode().is_none());
 }
+
+#[test]
+fn the_themes_page_builds_one_column_classic_and_one_in_a_custom_theme() {
+    use pushrod::color::Color;
+    use pushrod_widgets::theme::{self, Theme};
+
+    let (mut engine, mut state) = start();
+    let root = open(&mut engine, &mut state, "Themes");
+    let columns = children_of_type::<Panel>(&mut engine, root);
+
+    assert_eq!(columns.len(), 2);
+
+    let face = |engine: &mut Engine<ShowcaseState>, column: WidgetId| {
+        let button = children_of_type::<Button>(engine, column)[0];
+
+        engine.widgets().get(button).unwrap().get_color()
+    };
+
+    assert_eq!(face(&mut engine, columns[0]), Color::WHITE);
+    assert_eq!(face(&mut engine, columns[1]), Color::RGB(250, 240, 220));
+
+    // The page goes back to the classic theme, so the rest of the Showcase is unchanged.
+    assert_eq!(*theme::theme(), Theme::classic());
+}

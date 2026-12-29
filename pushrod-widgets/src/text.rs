@@ -38,6 +38,7 @@
 
 mod selection;
 
+use crate::theme::theme;
 use pushrod::accessibility::{AccessInfo, Role};
 use pushrod::color::Color;
 use pushrod::error::Result;
@@ -382,7 +383,7 @@ impl Widget for Text {
         let color = style.foreground.unwrap_or(self.style.font_color);
 
         if self.is_selectable() {
-            let ink = style.border_color.unwrap_or(Color::BLACK);
+            let ink = style.border_color.unwrap_or(theme().border);
 
             self.truncated
                 .set(self.paint_selectable(p, bounds, font, color, ink));
@@ -424,7 +425,7 @@ impl Text {
     pub fn new(msg: impl Into<String>) -> Self {
         Self {
             core: WidgetCore::new(point(0, 0), size(200, 20)),
-            style: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Left),
+            style: TextStyle::new(theme().font.clone(), theme().text, TextJustify::Left),
             msg: msg.into(),
             truncate: Truncate::End,
             wrap: Wrap::None,

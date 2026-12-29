@@ -56,8 +56,8 @@ use crate::text::Text;
 use crate::text_area::TextArea;
 use crate::text_field::validate::{Validator as TextValidator, Validity};
 use crate::text_field::{IntegerField, NumberField, TextField};
+use crate::theme::theme;
 use pushrod::cache::WidgetCache;
-use pushrod::color::Color;
 use pushrod::event::Event;
 use pushrod::form::validation::{FormValidation, Validator};
 use pushrod::layout::{FormLayout, Margin, Row, Spacer};
@@ -958,7 +958,7 @@ impl<'a, T: Form> StructForm<'a, T> {
 
         if let Some(widget) = cache.get_mut(root) {
             widget.set_size(pushrod::geometry::size(self.width, height));
-            widget.set_color(Color::WHITE);
+            widget.set_color(theme().background);
             widget.set_layout(Box::new(layout));
         }
 

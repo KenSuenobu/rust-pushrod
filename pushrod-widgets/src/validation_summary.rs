@@ -30,11 +30,12 @@
 //! It is optional: a form without one still marks each field and keeps its dialog open.  Put it
 //! inside the form's root so it receives the errors.
 
+use crate::theme::theme;
 use pushrod::accessibility::{AccessInfo, Role};
 use pushrod::color::Color;
 use pushrod::error::Result;
 use pushrod::event::{Event, EventCtx, EventMask, Propagation};
-use pushrod::font::{DEFAULT_SIZE, Font};
+use pushrod::font::DEFAULT_SIZE;
 use pushrod::form::validation::ValidationError;
 use pushrod::geometry::{Rect, point, size};
 use pushrod::input::MouseButton;
@@ -273,16 +274,16 @@ impl ValidationSummary {
         let mut summary = Self {
             core,
             style: TextStyle::new(
-                Font::default().with_size(DEFAULT_SIZE - 1),
-                Color::BLACK,
+                theme().font.clone().with_size(DEFAULT_SIZE - 1),
+                theme().text,
                 TextJustify::Left,
             ),
             title: DEFAULT_TITLE.to_string(),
-            error_color: Color::ERROR,
+            error_color: theme().error,
             errors: Vec::new(),
         };
 
-        summary.set_color(Color::WHITE);
+        summary.set_color(theme().background);
         summary.set_hidden(true);
         summary
     }

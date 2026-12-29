@@ -16,6 +16,7 @@
 //! One row of a [`Menu`], or one title of a [`MenuBar`](super::MenuBar).
 
 use super::{Menu, shortcut_label, text_width};
+use crate::theme::theme;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role};
 use pushrod::action::Action;
 use pushrod::color::Color;
@@ -52,9 +53,6 @@ const ARROW_WIDTH: u32 = 16;
 
 /// The space at each side of a menu bar title.
 const TITLE_PADDING: u32 = 10;
-
-/// The color of a separator's line.
-const SEPARATOR_COLOR: Color = Color::RGB(150, 150, 150);
 
 /// The width and height of an item's icon, drawn in the gutter, in pixels.
 pub const MENU_ICON_SIZE: u32 = 16;
@@ -263,7 +261,11 @@ impl Widget for MenuItem {
             MenuItemKind::Separator => {
                 let y = (bounds.h / 2) as i32;
 
-                p.line(point(4, y), point(bounds.w as i32 - 5, y), SEPARATOR_COLOR);
+                p.line(
+                    point(4, y),
+                    point(bounds.w as i32 - 5, y),
+                    theme().separator,
+                );
             }
             MenuItemKind::Title => {
                 let label = TextStyle::new(font.font.clone(), foreground, TextJustify::Center);
@@ -332,7 +334,7 @@ impl MenuItem {
 
         let mut item = Self {
             core,
-            style: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Left),
+            style: TextStyle::new(theme().font.clone(), theme().text, TextJustify::Left),
             text: label.into(),
             shortcut: String::new(),
             kind: MenuItemKind::Normal,
@@ -344,7 +346,7 @@ impl MenuItem {
             submenu: None,
         };
 
-        item.set_color(Color::WHITE);
+        item.set_color(theme().background);
         item
     }
 

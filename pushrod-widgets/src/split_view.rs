@@ -59,6 +59,7 @@
 pub mod sizing;
 
 use crate::panel::Panel;
+use crate::theme::theme;
 use pushrod::accessibility::{AccessInfo, Role};
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
@@ -76,7 +77,8 @@ use sizing::{Pane, PaneState};
 /// The thickness of each divider, in pixels.
 pub const DIVIDER_THICKNESS: u32 = 6;
 
-/// The divider's color.
+/// The divider's color in the classic theme.  The divider is built with the current theme's
+/// [`divider`](crate::theme::Theme::divider) color.
 pub const DIVIDER_COLOR: Color = Color::RGB(200, 200, 200);
 
 /// The color of the grip dots in the middle of a divider.
@@ -225,7 +227,7 @@ impl SplitDivider {
 
         let mut divider = Self { core, direction };
 
-        divider.set_color(DIVIDER_COLOR);
+        divider.set_color(theme().divider);
         divider
     }
 }
@@ -414,7 +416,7 @@ impl Widget for SplitView {
         paint::border(
             p,
             self.get_size(),
-            style.border_color.unwrap_or(Color::BLACK),
+            style.border_color.unwrap_or(theme().border),
             1,
         );
     }
@@ -529,7 +531,7 @@ impl Composite for SplitView {
         for index in 0..self.panes.len() {
             let mut pane = Panel::new();
 
-            pane.set_color(Color::WHITE);
+            pane.set_color(theme().background);
             parts.add(format!("{PANE_LIST}:{index}"), pane);
         }
 
@@ -665,7 +667,7 @@ impl SplitView {
             fitted: None,
         };
 
-        split.set_color(Color::WHITE);
+        split.set_color(theme().background);
         split
     }
 

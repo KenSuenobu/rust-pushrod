@@ -75,6 +75,7 @@
 use crate::empty_state::{self, EmptyText};
 use crate::scroll_bar::{DEFAULT_THICKNESS, ScrollBar};
 use crate::smooth_scroll::SmoothScroll;
+use crate::theme::theme;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role};
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
@@ -526,7 +527,7 @@ impl ListRow {
             index: None,
             selected: false,
             cursor: false,
-            font: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Left),
+            font: TextStyle::new(theme().font.clone(), theme().text, TextJustify::Left),
             row_color: None,
             row_background: None,
             icon: None,
@@ -606,7 +607,7 @@ impl ListRow {
         if let Some(f) = &style.font {
             font.font = f.clone();
         } else {
-            font.font = Font::default();
+            font.font = theme().font.clone();
         }
 
         let changed = self.index != Some(index)
@@ -687,7 +688,7 @@ impl Widget for ListRow {
                 style
                     .background
                     .or(self.row_background)
-                    .unwrap_or(Color::WHITE),
+                    .unwrap_or(theme().background),
                 style
                     .foreground
                     .or(self.row_color)
@@ -942,9 +943,9 @@ impl Widget for ListView {
     fn paint(&self, p: &mut dyn Painter) {
         let size = self.get_size();
 
-        paint::fill(p, self.style().background.unwrap_or(Color::WHITE));
+        paint::fill(p, self.style().background.unwrap_or(theme().background));
         if self.frame() > 0 {
-            paint::border(p, size, Color::BLACK, FRAME as u8);
+            paint::border(p, size, theme().border, FRAME as u8);
         }
     }
 

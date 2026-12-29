@@ -19,6 +19,7 @@
 //! Children are added to it like to any other widget (`Engine::add_child_widget`); it has an
 //! empty event mask, so it receives no input and emits no events.
 
+use crate::theme::theme;
 use pushrod::accessibility::{AccessInfo, Role};
 use pushrod::color::Color;
 use pushrod::error::Result;
@@ -203,10 +204,10 @@ impl GroupBox {
     pub fn new(title: impl Into<String>) -> Self {
         Self {
             core: WidgetCore::new(point(0, 0), size(200, 100)),
-            style: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Left),
+            style: TextStyle::new(theme().font.clone(), theme().text, TextJustify::Left),
             title: title.into(),
-            border_color: Color::BLACK,
-            border_width: 1,
+            border_color: theme().border,
+            border_width: theme().border_width,
         }
     }
 

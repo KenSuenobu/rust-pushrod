@@ -62,6 +62,7 @@
 //! assert!(!advanced.is_expanded());
 //! ```
 
+use crate::theme::theme;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role, Toggled};
 use pushrod::animation::{DEFAULT_DURATION, Easing};
 use pushrod::cache::WidgetCache;
@@ -90,11 +91,9 @@ pub const HEADER_HEIGHT: u32 = 22;
 /// The name of the part that holds the expander's contents.
 pub const CONTENT_PART: &str = "content";
 
-/// The default background: a light gray.
+/// The default background in the classic theme: a light gray.  An expander is built with the
+/// current theme's [`surface`](crate::theme::Theme::surface) color.
 pub const BACKGROUND: Color = Color::RGBA(236, 236, 236, 255);
-
-/// The color of the one-pixel border drawn around the whole expander.
-const BORDER_COLOR: Color = Color::RGBA(200, 200, 200, 255);
 
 /// The triangle's width, in pixels (it is as tall as it is wide, and points right or down).
 const TRIANGLE: i32 = 9;
@@ -270,13 +269,13 @@ impl Widget for Expander {
         paint::fill(p, background);
 
         // A style can recolor the border, or remove it with a width of zero.
-        let border = style.border_width.unwrap_or(1);
+        let border = style.border_width.unwrap_or(theme().border_width);
 
         if border > 0 {
             paint::border(
                 p,
                 self.get_size(),
-                style.border_color.unwrap_or(BORDER_COLOR),
+                style.border_color.unwrap_or(theme().divider),
                 border,
             );
         }
@@ -504,7 +503,7 @@ impl Expander {
 
         let mut expander = Self {
             core,
-            style: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Left),
+            style: TextStyle::new(theme().font.clone(), theme().text, TextJustify::Left),
             parts: PartList::new(),
             title: title.into(),
             expanded: false,
@@ -512,7 +511,7 @@ impl Expander {
             pressed: false,
         };
 
-        expander.set_color(BACKGROUND);
+        expander.set_color(theme().surface);
         expander.set_behavior(Behavior::FOCUSABLE);
         expander
     }

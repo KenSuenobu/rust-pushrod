@@ -22,6 +22,7 @@
 //! [`BoxedLabel::triangle`] swaps the box for a warning-sign triangle, which keeps the same
 //! fill, border, and text settings.
 
+use crate::theme::theme;
 use pushrod::accessibility::{AccessInfo, Role};
 use pushrod::color::Color;
 use pushrod::error::Result;
@@ -192,15 +193,15 @@ impl BoxedLabel {
     pub fn new(msg: impl Into<String>) -> Self {
         let mut label_widget = Self {
             core: WidgetCore::new(point(0, 0), size(120, 24)),
-            style: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Center),
+            style: TextStyle::new(theme().font.clone(), theme().text, TextJustify::Center),
             msg: msg.into(),
-            border_color: Color::BLACK,
-            border_width: 1,
+            border_color: theme().border,
+            border_width: theme().border_width,
             triangle: false,
         };
 
         // The mockups draw this face white on any parent, so it is not transparent.
-        label_widget.set_color(Color::WHITE);
+        label_widget.set_color(theme().background);
         label_widget
     }
 

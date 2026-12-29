@@ -67,11 +67,11 @@
 //! [`TextArea::append`]; once for a whole paste), `EditingFinished { id }` when it loses the focus,
 //! and `ViewportChanged { id, offset }` when the user scrolls it (`offset.y` is the first row shown).
 
+use crate::theme::theme;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role, TextSelection};
 use pushrod::color::Color;
 use pushrod::error::Result;
 use pushrod::event::{Event, EventCtx, EventMask, Propagation};
-use pushrod::font::Font;
 use pushrod::geometry::{Point, Rect, point, size};
 use pushrod::input::{Key, Modifiers, MouseButton};
 use pushrod::paint::{self, Painter, TextJustify, TextStyle, Truncate};
@@ -88,7 +88,7 @@ use std::time::Duration;
 
 pub mod wrap;
 
-use crate::scroll_bar::{DEFAULT_THICKNESS, MIN_THUMB_LENGTH, THUMB_COLOR};
+use crate::scroll_bar::{DEFAULT_THICKNESS, MIN_THUMB_LENGTH};
 use wrap::{Wrap, row_in_line};
 
 /// The space between the border and the text, in pixels.
@@ -364,13 +364,13 @@ impl Widget for TextArea {
     fn paint(&self, p: &mut dyn Painter) {
         let bounds = self.get_size();
         let style = self.style();
-        let ink = style.border_color.unwrap_or(Color::BLACK);
+        let ink = style.border_color.unwrap_or(theme().border);
         let text_color = style.foreground.unwrap_or(self.style.font_color);
         let font = style.font.as_ref().unwrap_or(&self.style);
         let area = self.text_rect();
         let line_height = p.line_height(font).max(1);
 
-        paint::fill(p, style.background.unwrap_or(Color::WHITE));
+        paint::fill(p, style.background.unwrap_or(theme().background));
 
         // Wrap whatever changed, then settle the scroll position.
         self.wrap
@@ -509,7 +509,7 @@ impl Widget for TextArea {
                 p,
                 Rect::new(area.x, area.y, area.w, line_height),
                 font,
-                Color::GRAY,
+                theme().placeholder,
                 &self.placeholder,
                 Truncate::End,
             );
@@ -524,7 +524,12 @@ impl Widget for TextArea {
         }
 
         p.clip(None);
-        paint::border(p, bounds, ink, style.border_width.unwrap_or(1));
+        paint::border(
+            p,
+            bounds,
+            ink,
+            style.border_width.unwrap_or(theme().border_width),
+        );
         self.paint_scroll_bar(p, ink, total, visible, top);
 
         let mut metrics = self.metrics.borrow_mut();
@@ -708,7 +713,7 @@ impl TextArea {
 
         let mut area = Self {
             core,
-            style: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Left),
+            style: TextStyle::new(theme().font.clone(), theme().text, TextJustify::Left),
             lines: vec![Vec::new()],
             caret: TextPosition::default(),
             anchor: TextPosition::default(),
@@ -1170,7 +1175,7 @@ impl TextArea {
         let bar = self.bar_rect();
         let (up, track, down) = self.bar_parts();
 
-        p.fill_rect(bar, Color::WHITE);
+        p.fill_rect(bar, theme().background);
         p.rect(bar, ink);
         p.rect(up, ink);
         p.rect(down, ink);
@@ -1185,7 +1190,7 @@ impl TextArea {
             length,
         );
 
-        p.fill_rect(thumb, THUMB_COLOR);
+        p.fill_rect(thumb, theme().divider);
         p.rect(thumb, ink);
     }
 

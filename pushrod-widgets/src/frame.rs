@@ -18,6 +18,7 @@
 //! This is a simple system `Widget` that fills its background like the `Panel`, and draws a
 //! border of a specific width and color on top of it.
 
+use crate::theme::theme;
 use pushrod::color::Color;
 use pushrod::error::Result;
 use pushrod::geometry::{point, size};
@@ -145,8 +146,8 @@ impl Frame {
     pub fn new() -> Self {
         Self {
             core: WidgetCore::new(point(0, 0), size(100, 100)),
-            border_color: Color::BLACK,
-            border_width: 1,
+            border_color: theme().border,
+            border_width: theme().border_width,
         }
     }
 

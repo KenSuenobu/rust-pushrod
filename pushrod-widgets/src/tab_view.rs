@@ -68,10 +68,10 @@
 //! assert_eq!(tabs.selected_page(), None); // no pages exist until it is added to a window
 //! ```
 
+use crate::theme::theme;
 use pushrod::accessibility::{AccessInfo, Role};
 use pushrod::appearance::StateStyle;
 use pushrod::cache::WidgetCache;
-use pushrod::color::Color;
 use pushrod::composite::{Composite, PartList, PartsBuilder, TypedParts};
 use pushrod::error::{Error, Result};
 use pushrod::event::{Event, EventCtx, EventMask, Propagation};
@@ -107,12 +107,6 @@ const BORDER: u32 = 1;
 
 /// How much lower the tabs that are not shown sit than the shown tab, in pixels.
 const TAB_RAISE: u32 = 3;
-
-/// The tabs that are not shown, and the default for the view and the shown tab.
-const TAB_IDLE: Color = Color::RGB(200, 200, 200);
-
-/// The default color of the view, its pages, and the shown tab.
-const PAGE_COLOR: Color = Color::RGB(235, 235, 235);
 
 /// Returns the width a tab is given for its label.
 ///
@@ -224,7 +218,7 @@ impl Widget for TabView {
     fn paint(&self, p: &mut dyn Painter) {
         let frame = self.get_size();
         let style = self.style();
-        let color = style.border_color.unwrap_or(Color::BLACK);
+        let color = style.border_color.unwrap_or(theme().border);
         let line = |p: &mut dyn Painter, x: i32, y: i32, w: u32, h: u32| {
             p.fill_rect(Rect::new(x, y, w, h), color);
         };
@@ -529,7 +523,7 @@ impl TypedParts for TabView {
 fn new_page() -> Panel {
     let mut page = Panel::new();
 
-    page.set_color(PAGE_COLOR);
+    page.set_color(theme().page);
     page
 }
 
@@ -553,14 +547,14 @@ fn new_tab(title: &str) -> Button {
     // The view draws each tab's outline, so the button draws none: gray when idle, the page's
     // color when shown.
     for (state, color) in [
-        (VisualState::empty(), TAB_IDLE),
-        (VisualState::CHECKED, PAGE_COLOR),
+        (VisualState::empty(), theme().divider),
+        (VisualState::CHECKED, theme().page),
     ] {
         tab.set_style(
             state,
             StateStyle::default()
                 .with_background(color)
-                .with_foreground(Color::BLACK)
+                .with_foreground(theme().text)
                 .with_border_width(0),
         );
     }
@@ -618,7 +612,7 @@ impl TabView {
             painted_widths: Vec::new(),
         };
 
-        view.set_color(PAGE_COLOR);
+        view.set_color(theme().page);
         view
     }
 

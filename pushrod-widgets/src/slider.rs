@@ -39,6 +39,7 @@
 //!
 //! A horizontal slider has its minimum on the left; a vertical one has it at the bottom.
 
+use crate::theme::theme;
 use pushrod::accessibility::{AccessActions, AccessInfo, NumericValue, Role};
 use pushrod::color::Color;
 use pushrod::error::Result;
@@ -226,7 +227,7 @@ impl Widget for Slider {
     fn paint(&self, p: &mut dyn Painter) {
         let bounds = self.get_size();
         let style = self.style();
-        let ink = style.border_color.unwrap_or(Color::BLACK);
+        let ink = style.border_color.unwrap_or(theme().border);
         let text_color = style.foreground.unwrap_or(self.style.font_color);
         let font = style.font.as_ref().unwrap_or(&self.style);
         let (start, length) = self.track();
@@ -266,7 +267,7 @@ impl Widget for Slider {
 
         // The knob, inverted while pressed.
         let knob = self.knob_bounds();
-        let (inside, _) = paint::pressed_colors(self.pressed, Color::WHITE, Color::BLACK);
+        let (inside, _) = paint::pressed_colors(self.pressed, theme().background, theme().border);
 
         p.fill_rect(knob, inside);
         p.rect(knob, ink);
@@ -392,7 +393,7 @@ impl Slider {
 
         let mut slider = Self {
             core,
-            style: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Left),
+            style: TextStyle::new(theme().font.clone(), theme().text, TextJustify::Left),
             orientation: Orientation::Horizontal,
             min,
             max,

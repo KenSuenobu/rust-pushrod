@@ -39,6 +39,7 @@
 //! The bar emits no events and takes no input; set it with [`ProgressBar::set_value`], often from
 //! a custom event.
 
+use crate::theme::theme;
 use pushrod::accessibility::{AccessInfo, NumericValue, Role};
 use pushrod::color::Color;
 use pushrod::drawing_mode::{DrawingMode, DrawingModeState};
@@ -205,10 +206,10 @@ impl Widget for ProgressBar {
     fn paint(&self, p: &mut dyn Painter) {
         let bounds = self.get_size();
         let style = self.style();
-        let frame = style.border_color.unwrap_or(Color::BLACK);
-        let ink = style.foreground.unwrap_or(Color::BLACK);
+        let frame = style.border_color.unwrap_or(theme().border);
+        let ink = style.foreground.unwrap_or(theme().text);
 
-        paint::fill(p, style.background.unwrap_or(Color::WHITE));
+        paint::fill(p, style.background.unwrap_or(theme().background));
         paint::border(p, bounds, frame, 1);
 
         if bounds.w <= INSET * 2 || bounds.h <= INSET * 2 {

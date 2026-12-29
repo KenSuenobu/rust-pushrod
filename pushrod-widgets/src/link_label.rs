@@ -38,6 +38,7 @@
 //! `false` to keep the link from marking itself visited.
 
 use crate::button::is_activation_key;
+use crate::theme::theme;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role};
 use pushrod::color::Color;
 use pushrod::controllers::{ClickController, ControllerEvent};
@@ -54,10 +55,12 @@ use pushrod::registry::PropertyValue;
 use pushrod::widget::{Behavior, Widget, WidgetCore};
 use std::cell::Cell;
 
-/// The color of a link that has not been visited.
+/// The color of a link that has not been visited, in the classic theme.  A link is built with the
+/// current theme's [`link`](crate::theme::Theme::link) color.
 pub const LINK_COLOR: Color = Color::RGB(30, 80, 170);
 
-/// The color of a link that has been activated.
+/// The color of a link that has been activated, in the classic theme.  A visited link is drawn in
+/// the current theme's [`visited_link`](crate::theme::Theme::visited_link) color.
 pub const VISITED_COLOR: Color = Color::RGB(110, 60, 150);
 
 /// The distance from the bottom of the text's line box up to its underline, in pixels: just
@@ -218,7 +221,7 @@ impl Widget for LinkLabel {
         let bounds = Rect::new(0, 0, self.get_size().w, self.get_size().h);
         let style = self.style();
         let own = if self.visited {
-            VISITED_COLOR
+            theme().visited_link
         } else {
             self.style.font_color
         };
@@ -336,7 +339,7 @@ impl LinkLabel {
 
         let mut link = Self {
             core,
-            style: TextStyle::new(Font::default(), LINK_COLOR, TextJustify::Left),
+            style: TextStyle::new(theme().font.clone(), theme().link, TextJustify::Left),
             text: text.into(),
             target: None,
             visited: false,

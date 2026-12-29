@@ -42,6 +42,7 @@
 //!   double-click).
 //! * `Activated { id }` for a double-click, or Return while the icon has the keyboard focus.
 
+use crate::theme::theme;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role};
 use pushrod::color::Color;
 use pushrod::controllers::{ClickController, ControllerEvent};
@@ -262,7 +263,7 @@ impl Widget for IconWidget {
 
             p.fill_rect(
                 Rect::new(box_x as i32, caption.y, box_w, caption.h),
-                style.border_color.unwrap_or(Color::BLACK),
+                style.border_color.unwrap_or(theme().border),
             );
         }
 
@@ -364,7 +365,7 @@ impl IconWidget {
 
         let mut icon = Self {
             core,
-            style: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Center),
+            style: TextStyle::new(theme().font.clone(), theme().text, TextJustify::Center),
             path: path.into(),
             selected_path: None,
             caption: caption.into(),
