@@ -176,7 +176,7 @@ widget adds its row here when it is added.
 | [Spinner](docs/widgets/spinner.md) | Planned | Busy spinners on the Mac, in Qt and GTK, and the indeterminate HTML progress element. |
 | [Split View](docs/widgets/split-view.md) | Shipped | Split views on NeXTSTEP and the Mac, paned windows in Motif, splitters in Qt and GTK. |
 | [Status Bar](docs/widgets/status-bar.md) | Shipped | Status bars in Windows, Qt, and GTK. |
-| [Switch](docs/widgets/switch.md) | Planned | GTK switches; mobile settings switches. |
+| [Switch](docs/widgets/switch.md) | Shipped | GTK switches; mobile settings switches. |
 | [Tab View](docs/widgets/tab-view.md) | Shipped | Tabbed pages in Motif, NeXTSTEP, Windows, Qt, and GTK. |
 | [Table View](docs/widgets/table-view.md) | Shipped | Report-style lists in Windows; table views in Qt, GTK, and the Mac. |
 | [Text](pushrod-docs/docs/widgets/text.md) | Shipped | String and text objects in GEM; labels in every toolkit. |

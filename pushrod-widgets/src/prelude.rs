@@ -54,6 +54,7 @@ pub use crate::spin_box::{SpinBox, SpinBoxParts};
 pub use crate::split_view::sizing::Pane;
 pub use crate::split_view::{SplitDirection, SplitView, SplitViewParts};
 pub use crate::status_bar::{StatusBar, StatusBarParts};
+pub use crate::switch::Switch;
 pub use crate::tab_view::{TabView, TabViewParts};
 pub use crate::table_view::{
     ColumnResized, SortChanged, TableColumn, TableModel, TableView, TableViewParts, VecTable,
