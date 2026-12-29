@@ -26,10 +26,12 @@ use crate::input::{InputContext, to_input_events, touch_device_type};
 use crate::painter::{Sdl3Painter, to_sdl_color, to_sdl_frect};
 use crate::scale::blit_rects;
 use crate::texture::TextureStore;
+use crate::tray::SdlTray;
 use crate::units::Unit;
 use crate::windows::Inbox;
 use pushrod::backend::{Backend, Waker};
 use pushrod::color::Color;
+use pushrod::desktop::Tray;
 use pushrod::engine::{Engine, EventLoop};
 use pushrod::error::Error;
 use pushrod::event::{EngineEvent, EventMask};
@@ -159,6 +161,9 @@ impl From<WindowSettings> for WindowOptions {
 /// when presented.  Modal backdrops darken and blur that frame on the GPU.  Text comes from the glyph atlas in the
 /// [`FontCache`].
 pub struct Sdl3Backend {
+    /// The tray icon, if the application shows one; declared before `context` so it is destroyed
+    /// while `SDL3` is running.
+    tray: Option<SdlTray>,
     /// The cursor being shown; declared before `context` so it is freed while `SDL3` is running.
     pointer: PointerCursor,
     /// The pointer the engine last asked for, shown again when the mouse comes back from another
@@ -526,6 +531,7 @@ impl Sdl3Backend {
         context.add_window(window_id);
 
         Ok(Self {
+            tray: None,
             pointer: PointerCursor::default(),
             pointer_request: None,
             scale,
@@ -1026,6 +1032,53 @@ impl Backend for Sdl3Backend {
         self.canvas.window_mut().raise();
     }
 
+    /// Shows the tray icon with `SDL3`'s tray API (`SDL_CreateTray`), or updates the one
+    /// showing.  The menu is the system's tray menu, as `SDL3` reports no left click on the icon.
+    ///
+    /// # Arguments
+    ///
+    /// * `tray` - What to show.
+    ///
+    /// # Returns
+    ///
+    /// `false` when the desktop has no tray.
+    fn show_tray(&mut self, tray: &Tray) -> bool {
+        let scale = self.scale_factor();
+
+        if let Some(shown) = &mut self.tray {
+            shown.update(tray, scale);
+            return true;
+        }
+
+        match SdlTray::create(tray, scale, self.context.waker.clone()) {
+            Ok(created) => {
+                self.tray = Some(created);
+                true
+            }
+            Err(error) => {
+                log::info!(
+                    target: crate::LOG_TARGET,
+                    "[backend::show_tray] This desktop has no system tray: {error}"
+                );
+                false
+            }
+        }
+    }
+
+    fn remove_tray(&mut self) {
+        self.tray = None;
+    }
+
+    fn set_window_visible(&mut self, visible: bool) {
+        let window = self.canvas.window_mut();
+
+        if visible {
+            window.show();
+        } else {
+            window.hide();
+        }
+    }
+
     /// Shows the pointer as an `SDL3` hardware cursor (see [`crate::cursor`]).  A cursor that
     /// cannot be created is reported through [`Backend::take_notices`], and the previous one
     /// stays.
@@ -1170,6 +1223,11 @@ impl Backend for Sdl3Backend {
 
         if let Some(preferences) = preferences {
             events.push(InputEvent::PreferencesChanged(preferences));
+        }
+
+        // The tray menu's callbacks ran while `SDL3` pumped the events above.
+        if let Some(tray) = &self.tray {
+            events.extend(tray.take_events());
         }
 
         events

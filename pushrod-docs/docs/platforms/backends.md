@@ -79,6 +79,7 @@ Nothing else changes. Only code that names a backend type needs an edit: `Sdl2Ba
 | `has_clipboard_text` | Checks without reading on Windows only | Checks without reading on Windows, macOS and Wayland |
 | [Native Open and Save dialogs](../widgets/file-chooser.md#native-chooser-on-windows-and-macos) (opt-in) | On Windows and macOS | None: Pushrod's file chooser is always used |
 | Dark or light appearance | Pushrod asks the platform | SDL3 reports it; Pushrod asks the platform for the other [preferences](../guides/system-preferences.md) |
+| [Tray icon](../guides/tray-and-notifications.md) | None: `Tray::is_supported()` is `false` | SDL3's tray API, with the system's tray menu built from the same items |
 
 Choose SDL2 for systems that ship it, including older ones. Choose SDL3 for new applications and for passwords on Wayland.
 
@@ -118,6 +119,8 @@ cargo run -p pushrod-showcase --no-default-features --features sdl3
 | `set_primary_selection_text(text)`, `primary_selection_text()` | The primary selection of X11 and Wayland, the second clipboard that a middle click pastes. The engine writes it when a text field finishes a selection and reads it only to answer a middle click, and only while `Engine::set_primary_selection` is on. Optional: the defaults do nothing and read `None`. The SDL backends use `SDL_SetPrimarySelectionText` and `SDL_GetPrimarySelectionText`; the headless backend records writes and reads in `primary_selection`, `primary_selection_writes` and `primary_selection_reads`. |
 | `caps_lock()` | Whether Caps Lock is on. The default says `false`. |
 | `open_url(url)` | Opens a URL in the default handler. |
+| `show_tray(tray)`, `remove_tray()` | Show, update, or take away the [tray icon](../guides/tray-and-notifications.md): the image `TrayIcon::image_for_scale` picks for the scale factor, the tooltip, and a menu built from `Tray::menu()`. `show_tray` answers whether the icon is showing; menu choices come back as `InputEvent::TrayItemChosen`, and clicks on the icon, where the system reports them, as `TrayClicked` and `TrayDoubleClicked`. The defaults show nothing and answer `false`. SDL3 uses its tray API; the headless backend records the tray when `tray_supported` is set. |
+| `set_window_visible(visible)` | Hides or shows the window, so a tray application keeps running with its window closed. Ignored by default; the SDL3 backend hides and shows the window, and the headless backend records `window_hidden`. |
 
 ## Input types
 
@@ -129,7 +132,7 @@ Input uses Pushrod's own types, so no SDL type appears in a public signature of 
 | `Modifiers` | `SHIFT`, `CTRL`, `ALT`, `GUI` (left and right keys are not distinguished), and `CAPS_LOCK` (the lock is on; set on key events) |
 | `MouseButton` | `Left`, `Middle`, `Right`, `Other(n)` |
 
-The backend converts what the windowing library reports into an `InputEvent` (`MouseDown`, `MouseUp`, `MouseMove`, `Wheel`, `KeyDown`, `KeyUp`, `Text`, `Resized`, `ScaleChanged`, `FocusChanged`, `Exposed`, `Quit`, `Wake`, `RenderTargetsReset`, `RenderDeviceReset`). Positions and sizes are in logical pixels.
+The backend converts what the windowing library reports into an `InputEvent` (`MouseDown`, `MouseUp`, `MouseMove`, `Wheel`, `KeyDown`, `KeyUp`, `Text`, `Resized`, `ScaleChanged`, `FocusChanged`, `Exposed`, `Quit`, `Wake`, `RenderTargetsReset`, `RenderDeviceReset`, and the tray icon's `TrayClicked`, `TrayDoubleClicked` and `TrayItemChosen`). Positions and sizes are in logical pixels.
 
 ## Testing without a display
 
@@ -166,7 +169,7 @@ Pointer events carry no modifier keys. A backend sends `InputEvent::ModifiersCha
 
 ## Rendering rules
 
-The SDL backends share one design: one GPU texture per widget, repainted only when the widget is invalidated, frames composed by blitting, and text from the glyph atlas (see [GPU text](../concepts/gpu-text.md)). A widget whose color is not opaque (the default for most widgets) leaves its texture transparent, so its parent shows behind it; the texture holds premultiplied alpha, which keeps text edges the same on any background. SDL2's software renderer cannot blend premultiplied textures, so there the pixels are converted after painting; SDL3's can. Pushrod uses no OS-native menus, dialogs, or controls, except the system's Open and Save dialogs when an application [asks for them](../widgets/file-chooser.md#native-chooser-on-windows-and-macos). On a high-DPI display each texture is rendered at physical resolution and the glyphs are rasterized at the scaled font size, so nothing is stretched; see [Window resize and high-DPI rendering](../concepts/window-resize-and-high-dpi-rendering.md).
+The SDL backends share one design: one GPU texture per widget, repainted only when the widget is invalidated, frames composed by blitting, and text from the glyph atlas (see [GPU text](../concepts/gpu-text.md)). A widget whose color is not opaque (the default for most widgets) leaves its texture transparent, so its parent shows behind it; the texture holds premultiplied alpha, which keeps text edges the same on any background. SDL2's software renderer cannot blend premultiplied textures, so there the pixels are converted after painting; SDL3's can. Pushrod uses no OS-native menus, dialogs, or controls, except the system's Open and Save dialogs when an application [asks for them](../widgets/file-chooser.md#native-chooser-on-windows-and-macos), and the tray icon's menu on SDL3, which lives outside the window where the system is in charge (see [Tray icon and notifications](../guides/tray-and-notifications.md)). On a high-DPI display each texture is rendered at physical resolution and the glyphs are rasterized at the scaled font size, so nothing is stretched; see [Window resize and high-DPI rendering](../concepts/window-resize-and-high-dpi-rendering.md).
 
 ## GPU resets
 
