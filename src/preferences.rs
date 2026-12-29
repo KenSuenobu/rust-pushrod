@@ -727,6 +727,15 @@ impl Painter for AdjustedPainter<'_> {
     fn clip(&mut self, bounds: Option<Rect>) {
         self.inner.clip(bounds);
     }
+
+    /// Returns the inner painter's native target.  What is drawn through it is not adjusted.
+    ///
+    /// # Returns
+    ///
+    /// The target, or `None`.
+    fn native_target(&mut self) -> Option<&mut dyn std::any::Any> {
+        self.inner.native_target()
+    }
 }
 
 #[cfg(test)]

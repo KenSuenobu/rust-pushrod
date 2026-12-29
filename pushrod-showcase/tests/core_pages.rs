@@ -33,7 +33,7 @@ use pushrod_widgets::text_field::TextField;
 
 /// Builds the shell headlessly and runs the first idle pass.
 fn start() -> (Engine<ShowcaseState>, ShowcaseState) {
-    let mut engine: Engine<ShowcaseState> = Engine::new(size(1100, 1800), 30);
+    let mut engine: Engine<ShowcaseState> = Engine::new(size(1100, 2000), 30);
     let mut state = shell::build(&mut engine, None);
 
     engine.run_idle(&mut state);
@@ -43,7 +43,7 @@ fn start() -> (Engine<ShowcaseState>, ShowcaseState) {
 
 /// Draws frames until the layout settles.
 fn settle(engine: &mut Engine<ShowcaseState>) {
-    let mut backend = HeadlessBackend::new(size(1100, 1800));
+    let mut backend = HeadlessBackend::new(size(1100, 2000));
 
     for _ in 0..3 {
         engine.widgets().draw_loop(&mut backend);
@@ -446,7 +446,7 @@ fn the_layers_page_counts_partial_redraws() {
     let root = open(&mut engine, &mut state, "Layers");
     let children = engine.widgets().children_of(root).to_vec();
     let buttons = children_of_type::<Button>(&mut engine, root);
-    let mut backend = HeadlessBackend::new(size(1100, 1800));
+    let mut backend = HeadlessBackend::new(size(1100, 2000));
 
     // A window that keeps its last frame, as the SDL backends do; its first frame is whole.
     backend.partial_redraw = true;

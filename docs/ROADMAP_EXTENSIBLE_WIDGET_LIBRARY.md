@@ -3805,7 +3805,11 @@ Notifications are drawn by the operating system, outside the window, so under th
 
 ### 10.10 (#790): SDL canvas: draw with the SDL renderer inside a widget
 
+**Status:** done (#790). `pushrod_sdl2::sdl_canvas::SdlCanvas` and `pushrod_sdl3::sdl_canvas::SdlCanvas`: `SdlCanvas::new(origin, size, |canvas, size, scale, data| ..)` / `with_data`, `on_event` (pointer, scroll, keyboard, text and focus input; makes the canvas focusable, so it is a Tab stop), `with_event_mask`, `continuous()` / `set_continuous` / `is_continuous`, `data` / `data_mut` / `set_data`. The closure gets the backend's `Canvas<Window>` with the widget's texture as its target (physical pixels, cleared to white), and the canvas puts back the renderer's draw color, blend mode, scale, viewport and clip afterward. It reaches the renderer through the new `Painter::native_target` (default `None`); a canvas always keeps a texture of its own. Continuous mode repaints and asks for the next tick on every `Event::Tick`; the first is asked for with `request_animation`. On the headless backend it draws a placeholder with its name, or "SDL canvas". Tests in `pushrod-sdl2/src/sdl_canvas.rs`, `pushrod-sdl2/tests/sdl_canvas.rs` and the SDL3 twins; the Showcase SDL Canvas page. Docs: `pushrod-docs/docs/guides/canvases.md`.
+
 **Problem Statement.** Existing SDL drawing code, and libraries that draw with the SDL renderer, should work inside a Pushrod window.
+
+*Ideas from:* Drawing areas that hand the application the native renderer: GTK's `GtkDrawingArea` and `GtkGLArea`, Qt's `QOpenGLWidget`, and render targets in SDL itself. Names, look, and behavior are Pushrod's own.
 
 **Solution / Scope.**
 
@@ -3825,6 +3829,14 @@ Notifications are drawn by the operating system, outside the window, so under th
 **Technical Stack.** Rust, Pushrod, SDL2 or SDL3
 
 **Documentation.** Add `pushrod-docs/docs/guides/canvases.md` ("Canvases: SDL, egui and 3D", in **Guides**).
+
+#### Look and behavior
+
+Each image shows the widget step by step, drawn in Pushrod's current style; blue notes name the event emitted. Mockups come from [`docs/mockups/generate.py`](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/mockups/generate.py): edit a frame there and re-run it to change the design, and update this section.
+
+**SDL drawing inside the widget, continuous redraw, focus, and the headless placeholder**
+
+![10.10 step set 1: SDL drawing inside the widget, continuous redraw, focus, and the headless placeholder](mockups/10.10-1.png)
 
 
 ### 10.11 (#791): pushrod-egui: egui inside a Pushrod widget

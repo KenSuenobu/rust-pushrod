@@ -38,6 +38,7 @@ use crate::error::Error;
 use crate::font::Font;
 use crate::geometry::{Point, Rect, Size};
 use crate::widget::{VisualState, Widget};
+use std::any::Any;
 use unicode_segmentation::UnicodeSegmentation;
 
 /// Horizontal alignment of text within its bounds.
@@ -461,6 +462,22 @@ pub trait Painter {
     ///
     /// * `bounds` - The rectangle to draw within, or `None` for no limit.
     fn clip(&mut self, bounds: Option<Rect>);
+
+    /// Returns the backend's own drawing target, for a `Widget` that draws with the backend's
+    /// native API instead of the `Painter` calls.  A backend crate's canvas `Widget` (such as
+    /// `pushrod_sdl2::sdl_canvas::SdlCanvas`) downcasts it to the type that backend documents;
+    /// any other `Widget` should draw through the `Painter`.
+    ///
+    /// The target already draws into this `Widget`'s surface, in physical pixels, clipped to it.
+    /// The default is `None`: a backend with no native target (the headless one), or a painter
+    /// that can't offer it safely.
+    ///
+    /// # Returns
+    ///
+    /// The backend's target, or `None`.
+    fn native_target(&mut self) -> Option<&mut dyn Any> {
+        None
+    }
 }
 
 /// Fills the whole drawing surface with a color.

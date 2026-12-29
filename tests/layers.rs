@@ -387,6 +387,47 @@ fn a_member_whose_painting_a_shared_texture_cannot_show_is_pinned_to_its_own() {
     assert!(cache.has_own_texture(eraser), "it stays pinned");
 }
 
+/// A `Widget` that asks its painter for the backend's native target, as a backend's canvas
+/// `Widget` does, and draws through the painter only.
+#[derive(Debug)]
+struct NativeDrawer {
+    core: WidgetCore,
+}
+
+impl Widget for NativeDrawer {
+    fn core(&self) -> &WidgetCore {
+        &self.core
+    }
+
+    fn core_mut(&mut self) -> &mut WidgetCore {
+        &mut self.core
+    }
+
+    fn paint(&self, p: &mut dyn Painter) {
+        p.fill(Color::WHITE);
+        let _ = p.native_target();
+    }
+}
+
+#[test]
+fn a_member_that_asks_for_the_native_target_is_pinned_to_its_own_texture() {
+    let mut cache = cache();
+    let mut backend = HeadlessBackend::new(size(200, 200));
+    let panel = cache.add_child(0, swatch(0, 0, 200, 200));
+    let mut drawer = NativeDrawer {
+        core: WidgetCore::new(point(10, 10), size(20, 20)),
+    };
+
+    drawer.set_cache_hint(CacheHint::Parent);
+
+    let drawer = cache.add_child(panel, Box::new(drawer));
+
+    settle(&mut cache, &mut backend);
+    assert!(cache.has_own_texture(drawer));
+    settle(&mut cache, &mut backend);
+    assert!(cache.has_own_texture(drawer), "it stays pinned");
+}
+
 #[test]
 fn a_merged_member_is_clipped_to_its_visible_part() {
     let mut cache = cache();

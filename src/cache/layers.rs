@@ -1182,4 +1182,15 @@ impl Painter for MergedPainter<'_> {
             self.inner.clip(Some(clip));
         }
     }
+
+    /// Marks the member as needing a texture of its own, and offers no native target: native
+    /// drawing would not be moved to the member's place in the host's texture.
+    ///
+    /// # Returns
+    ///
+    /// `None`.
+    fn native_target(&mut self) -> Option<&mut dyn std::any::Any> {
+        self.inexact = true;
+        None
+    }
 }

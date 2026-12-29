@@ -802,6 +802,16 @@ impl Painter for Sdl3Painter<'_> {
         self.canvas
             .set_clip_rect(bounds.map(|b| to_sdl_rect(to_physical(b, scale))));
     }
+
+    /// Returns the `SDL3` canvas this painter draws into: a `sdl3::render::Canvas<Window>`
+    /// targeting the `Widget`'s texture.  [`SdlCanvas`](crate::sdl_canvas::SdlCanvas) uses it.
+    ///
+    /// # Returns
+    ///
+    /// The canvas.
+    fn native_target(&mut self) -> Option<&mut dyn std::any::Any> {
+        Some(&mut *self.canvas)
+    }
 }
 
 #[cfg(test)]

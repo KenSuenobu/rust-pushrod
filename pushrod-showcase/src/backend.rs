@@ -16,9 +16,13 @@
 //! feature.
 
 #[cfg(all(feature = "sdl2", not(feature = "sdl3")))]
-pub use pushrod_sdl2::{Sdl2Backend as SdlBackend, WindowSettings, run};
+pub use pushrod_sdl2::{
+    Sdl2Backend as SdlBackend, WindowSettings, run, sdl_canvas::SdlCanvas, sdl2 as sdl,
+};
 #[cfg(feature = "sdl3")]
-pub use pushrod_sdl3::{Sdl3Backend as SdlBackend, WindowSettings, run};
+pub use pushrod_sdl3::{
+    Sdl3Backend as SdlBackend, WindowSettings, run, sdl_canvas::SdlCanvas, sdl3 as sdl,
+};
 
 #[cfg(not(any(feature = "sdl2", feature = "sdl3")))]
 compile_error!("turn on the `sdl2` or the `sdl3` feature");

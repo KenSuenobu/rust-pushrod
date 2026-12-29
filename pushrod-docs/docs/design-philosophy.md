@@ -156,6 +156,7 @@ of each widget's documentation page. Every new widget adds its row here when it 
 | [Progress Bar](./widgets/progress-bar.md) | Shipped | The HTML progress element; progress bars on every desktop system. |
 | [Radio Button](./widgets/radio-button.md) | Shipped | Radio button groups on every system. |
 | [Scroll Bar](./widgets/scroll-bar.md) | Shipped | Proportional scroll bars on AmigaOS, Motif, NeXTSTEP, and later the Mac. |
+| [SDL Canvas](./guides/canvases.md#sdl-canvas) | Shipped | Drawing areas that hand the application the native renderer: GTK's GtkDrawingArea and GtkGLArea, Qt's QOpenGLWidget, and render targets in SDL itself. |
 | [Separator](./widgets/separator.md) | Shipped | Separators in Qt, GTK, Windows, and the classic Mac. |
 | [Slider](./widgets/slider.md) | Shipped | Sliders on AmigaOS, Motif, NeXTSTEP, Qt, and GTK. |
 | [Spin Box](./widgets/spin-box.md) | Shipped | Spin buttons in Motif, Windows, Qt, and GTK; little arrows on the Mac; numeric fields on AmigaOS; inline calculations in WinUI's number box and in design and 3D tools' numeric fields. |
