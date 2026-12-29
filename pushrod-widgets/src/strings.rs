@@ -54,6 +54,8 @@ pub const FILE_CHOOSER_FILTER: &str = "pushrod.file_chooser.filter";
 pub const FILE_CHOOSER_NAME: &str = "pushrod.file_chooser.name";
 /// What a screen reader is told while a text field shows the Caps Lock indicator.
 pub const CAPS_LOCK_ON: &str = "pushrod.caps_lock_on";
+/// The message under a numeric field whose typed calculation cannot be used.
+pub const EXPRESSION_INVALID: &str = "pushrod.expression_invalid";
 /// The accessible name of a menu bar.
 pub const MENU_BAR: &str = "pushrod.menu_bar";
 /// The accessible name of a status bar.
@@ -163,7 +165,7 @@ mod tests {
     use super::*;
 
     /// Every key, in the order of the English file.
-    const KEYS: [&str; 13] = [
+    const KEYS: [&str; 14] = [
         OK,
         CANCEL,
         OPEN,
@@ -173,6 +175,7 @@ mod tests {
         FILE_CHOOSER_FILTER,
         FILE_CHOOSER_NAME,
         CAPS_LOCK_ON,
+        EXPRESSION_INVALID,
         MENU_BAR,
         STATUS_BAR,
         TOOLBAR,

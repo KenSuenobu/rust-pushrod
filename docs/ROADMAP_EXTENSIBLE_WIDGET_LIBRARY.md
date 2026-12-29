@@ -1811,6 +1811,8 @@ Each image shows the widget step by step, drawn in Pushrod's current style; blue
 
 **Solution / Scope.** Numeric text fields (2.6 (#32)) and the spin box (4.2 (#49)) get `accepts_expressions(true)`: on Return or focus loss, input such as `730/2`, `48+12`, or `(16+4)*3` is evaluated (+, -, *, /, parentheses, decimals) and replaced by the result, then range-checked as usual. Invalid input is marked like any invalid value. A small evaluator in the core, with no dependency.
 
+*Ideas from:* Inline calculations in WinUI's number box, and in design and 3D tools' numeric fields. Names are Pushrod's own.
+
 #### Look and behavior (proposed)
 
 Each image shows the widget step by step, drawn in Pushrod's current style; blue notes name the event emitted. Mockups come from [`docs/mockups/generate.py`](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/mockups/generate.py): edit a frame there and re-run it to change the design, and update this section.
