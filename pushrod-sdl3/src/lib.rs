@@ -92,6 +92,7 @@ mod input;
 pub mod ledger;
 pub mod painter;
 pub mod texture;
+mod tray;
 pub mod ttf_layout;
 mod units;
 mod windows;

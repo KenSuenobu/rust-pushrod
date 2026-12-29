@@ -283,6 +283,25 @@ pub enum InputEvent {
     /// follows and emits
     /// [`EngineEvent::PreferencesChanged`](crate::event::EngineEvent::PreferencesChanged).
     PreferencesChanged(crate::preferences::SystemPreferences),
+    /// The tray icon ([`Tray`](crate::desktop::Tray)) was clicked.  Only a backend that reports
+    /// clicks on the icon sends it; the engine emits
+    /// [`EngineEvent::TrayClicked`](crate::event::EngineEvent::TrayClicked).  `SDL3` (3.4) reports
+    /// none, so the `SDL3` backend shows the system's tray menu instead.
+    TrayClicked {
+        /// The button.
+        button: MouseButton,
+    },
+    /// The tray icon was double-clicked.  Only a backend that reports clicks on the icon sends
+    /// it; the engine emits
+    /// [`EngineEvent::TrayDoubleClicked`](crate::event::EngineEvent::TrayDoubleClicked).
+    TrayDoubleClicked,
+    /// An item of the tray icon's menu was chosen.  The engine triggers the registered action of
+    /// that name and emits [`Event::Triggered`](crate::event::Event::Triggered); a name no enabled
+    /// command of the tray's menu has is ignored.
+    TrayItemChosen {
+        /// The chosen command's action name.
+        action: String,
+    },
 }
 
 /// The kind of text a text editor takes, so the backend can treat passwords differently.
@@ -389,7 +408,10 @@ impl InputEvent {
             | InputEvent::FilesHovered { .. }
             | InputEvent::RenderTargetsReset
             | InputEvent::RenderDeviceReset
-            | InputEvent::PreferencesChanged(_) => None,
+            | InputEvent::PreferencesChanged(_)
+            | InputEvent::TrayClicked { .. }
+            | InputEvent::TrayDoubleClicked
+            | InputEvent::TrayItemChosen { .. } => None,
             InputEvent::MouseDown { .. } | InputEvent::MouseUp { .. } => {
                 Some(EventMask::POINTER_BUTTONS)
             }

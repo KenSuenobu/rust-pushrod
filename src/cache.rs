@@ -148,6 +148,12 @@ pub struct WidgetCache {
     clipboard_write: Option<String>,
     /// The URL a `Widget` asked to open, until the engine opens it (or a callback cancels it).
     open_url: Option<String>,
+    /// The tray icon the application set, which the engine's run loop shows.
+    tray: Option<crate::desktop::Tray>,
+    /// Whether the application removed the tray since the engine last told the backend.
+    tray_removed: bool,
+    /// The window visibility the application asked for, until the engine applies it.
+    window_visible: Option<bool>,
     primary_write: Option<String>,
     /// Whether Caps Lock is on, for [`EventCtx::caps_lock`].
     caps_lock: bool,
@@ -251,6 +257,9 @@ impl WidgetCache {
             primary_requests: Vec::new(),
             clipboard_write: None,
             open_url: None,
+            tray: None,
+            tray_removed: false,
+            window_visible: None,
             primary_write: None,
             caps_lock: false,
             primary_selection: false,
@@ -563,6 +572,60 @@ impl WidgetCache {
     /// * `url` - The URL to open.
     pub(crate) fn request_open_url(&mut self, url: String) {
         self.open_url = Some(url);
+    }
+
+    /// Sets the tray icon the engine's run loop shows, replacing any other.  It is given to the
+    /// backend on the next pass.
+    ///
+    /// # Arguments
+    ///
+    /// * `tray` - The tray.
+    pub(crate) fn set_tray(&mut self, tray: crate::desktop::Tray) {
+        tray.mark_changed();
+        self.tray = Some(tray);
+    }
+
+    /// Removes the tray icon; the backend takes it out of the system tray on the next pass.
+    pub(crate) fn remove_tray(&mut self) {
+        if self.tray.take().is_some() {
+            self.tray_removed = true;
+        }
+    }
+
+    /// Returns the tray icon the application set.
+    ///
+    /// # Returns
+    ///
+    /// The tray, or `None` if there is none.
+    pub(crate) fn tray(&self) -> Option<&crate::desktop::Tray> {
+        self.tray.as_ref()
+    }
+
+    /// Takes the flag set when the tray was removed.
+    ///
+    /// # Returns
+    ///
+    /// `true` once after [`WidgetCache::remove_tray`] removed a tray.
+    pub(crate) fn take_tray_removed(&mut self) -> bool {
+        std::mem::take(&mut self.tray_removed)
+    }
+
+    /// Asks for the window to be hidden or shown on the next pass.
+    ///
+    /// # Arguments
+    ///
+    /// * `visible` - `true` to show the window.
+    pub(crate) fn request_window_visible(&mut self, visible: bool) {
+        self.window_visible = Some(visible);
+    }
+
+    /// Takes the window visibility asked for since the last call.
+    ///
+    /// # Returns
+    ///
+    /// The visibility, or `None` if none was asked for.
+    pub(crate) fn take_window_visible(&mut self) -> Option<bool> {
+        self.window_visible.take()
     }
 
     /// Returns the cache policy of the backend the cache paints with.

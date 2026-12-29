@@ -46,6 +46,11 @@ flowchart TD
 | `ModalClosed { root, dismissed_by }` | A modal dialog closed because `dismissed_by` was chosen. Its root is hidden again and its `open_modal` callback has run. |
 | `FileChooserOpened { id }` | A [file chooser](../widgets/file-chooser.md) opened, Pushrod's own or the operating system's. `id` is the root of Pushrod's chooser, which stays hidden while a native dialog is shown. |
 | `FileChooserClosed { id }` | A file chooser closed, because a file was chosen or the user cancelled. Its completion closure has run, so the chooser `id` is usually gone from the window. |
+| `TrayUpdated { shown }` | The run loop gave the [tray icon](../guides/tray-and-notifications.md) to the backend: when `set_tray` set it, and after each change to its icon, tooltip or menu. `shown` is `false` on a backend or desktop without a tray. |
+| `TrayRemoved` | `remove_tray` took the tray icon out of the system tray. |
+| `TrayClicked { button }` | The tray icon was clicked, on a backend that reports clicks on it (SDL3 3.4 reports none). A chosen menu item follows as its action's own `Triggered`. |
+| `TrayDoubleClicked` | The tray icon was double-clicked, on a backend that reports it. |
+| `WindowVisibilityChanged { visible }` | `set_window_visible` hid or showed the window; a hidden window's application keeps running, reached through its tray icon. |
 | `MenuOpened { id, owner }` | A [menu](../widgets/menu-bar-and-menus.md) or other pop-up opened with `open_popup`, `open_modal_popup`, or `open_passive_popup`. It is drawn above every other widget and receives the keys, unless it is passive. `owner` is the widget that opened it (a menu bar, or the menu a submenu belongs to). |
 | `MenuClosed { id }` | A menu or other pop-up closed and is hidden again: an item was chosen, Escape was pressed, the mouse was pressed outside it (not for a modal pop-up), its owner was hidden, or `close_popup` was called. |
 | `PropertyChanged { id, name }` | A widget's property was changed by name with `set_widget_property`, or by a [property binding](./property-bindings.md), and the value really changed. See [Property introspection](../forms/property-introspection.md). |
