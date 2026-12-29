@@ -45,6 +45,10 @@
 //!   touch screen scrolls rather than selects (a tap still selects), and after a flick the rows
 //!   coast and slow down ([`TableView::set_kinetic`]); never while motion is reduced.
 //!
+//! * **Empty state:** while the model has no rows the table shows its placeholder below the
+//!   header, centered, in gray wrapped text ([`TableView::placeholder`]), or a widget of your own
+//!   ([`TableView::placeholder_widget`]).  The headers stay visible.
+//!
 //! It emits `SelectionChanged { id }` and `Activated { id }` like a list, and
 //! `ViewportChanged { id, offset }` (`offset.y` is the first visible row) when it scrolls.  It
 //! also posts two custom events, delivered to the application's `on_custom` and `on_event`
@@ -61,6 +65,7 @@
 //!   V -- SelectionChanged / Activated / ColumnResized --> A
 //! ```
 
+use crate::empty_state::{self, EmptyText};
 use crate::list_view::{
     DEFAULT_ROW_HEIGHT, FRAME, ModelChange, RowStyle, SelectionMode, WHEEL_ROWS,
 };
@@ -1135,6 +1140,10 @@ pub struct TableView {
     drag: Option<Drag>,
     /// Fractional and kinetic scrolling, in rows.
     smooth: SmoothScroll,
+    /// The text shown while the model has no rows.
+    placeholder: Option<String>,
+    /// A widget shown instead of the text, until the table is built.
+    placeholder_widget: Option<Box<dyn Widget>>,
 }
 
 impl fmt::Debug for TableView {
@@ -1207,7 +1216,7 @@ impl Widget for TableView {
     }
 
     /// Lists the widget's properties: the core properties, then `columns` (the titles, separated
-    /// by commas), `row_height`, and `header_height`.
+    /// by commas), `row_height`, `header_height`, and `placeholder`.
     ///
     /// # Returns
     ///
@@ -1222,10 +1231,15 @@ impl Widget for TableView {
             "header_height",
             i64::from(self.header_height),
         ));
+        list.push(Property::text(
+            "placeholder",
+            self.placeholder.clone().unwrap_or_default(),
+        ));
         list
     }
 
-    /// Sets a property by name; `columns`, `row_height`, `header_height`, or else a core property.
+    /// Sets a property by name; `columns`, `row_height`, `header_height`, `placeholder`, or else a core
+    /// property.
     /// Setting `columns` (see [`column_titles`]) replaces every column whose title differs: a
     /// column keeps its width and alignment while its place in the list stays.
     ///
@@ -1250,6 +1264,11 @@ impl Widget for TableView {
             }
             ("header_height", PropertyValue::Int(n)) if (1..=i64::from(u16::MAX)).contains(n) => {
                 track(self, |w| w.set_header_height(*n as u32))
+            }
+            ("placeholder", PropertyValue::Text(text)) => {
+                let text = (!text.is_empty()).then(|| text.clone());
+
+                track(self, |w| w.set_placeholder(text))
             }
             _ => set_core_property(self, name, value),
         }
@@ -1479,6 +1498,15 @@ impl Composite for TableView {
         }
 
         parts.add("scroll", ScrollBar::vertical());
+
+        // Last, so it is drawn over the (hidden) rows; shown only while the model is empty.
+        let mut empty = match self.placeholder_widget.take() {
+            Some(widget) => widget,
+            None => Box::new(EmptyText::new()),
+        };
+
+        empty.set_hidden(true);
+        parts.add_boxed(empty_state::PART, empty);
     }
 
     /// Returns the table's parts.
@@ -1600,6 +1628,12 @@ impl Composite for TableView {
         }
 
         self.update_scroll_bar(cache, parts.scroll);
+        empty_state::sync(
+            cache,
+            self.parts.get(empty_state::PART),
+            self.len == 0,
+            self.placeholder.as_deref(),
+        );
 
         let unreported = std::mem::take(&mut self.selection_unreported);
 
@@ -1660,6 +1694,15 @@ impl Composite for TableView {
             };
 
             placed.push((id, Rect::new(x, 0, DEFAULT_THICKNESS, frame.h)));
+        }
+
+        if let Some(id) = self.parts.get(empty_state::PART) {
+            let top = FRAME + self.header_height;
+
+            placed.push((
+                id,
+                Rect::new(left, top as i32, width, frame.h.saturating_sub(top + FRAME)),
+            ));
         }
 
         placed
@@ -1755,6 +1798,8 @@ impl TableView {
             sort: None,
             drag: None,
             smooth: SmoothScroll::default(),
+            placeholder: None,
+            placeholder_widget: None,
         };
 
         table.set_behavior(Behavior::FOCUSABLE);
@@ -2144,6 +2189,59 @@ impl TableView {
         self.selected.clear();
         self.cursor = None;
         self.anchor = None;
+        self.request_arrange_parts();
+    }
+
+    /// Sets the text shown below the header, centered in gray and wrapped, while the model has
+    /// no rows, such as "No files yet" or "No matches".  The headers stay visible.  Without text
+    /// (and without [`TableView::placeholder_widget`]) an empty table is blank.
+    ///
+    /// # Arguments
+    ///
+    /// * `text` - The text.
+    ///
+    /// # Returns
+    ///
+    /// The table, for chaining.
+    #[must_use]
+    pub fn placeholder(mut self, text: impl Into<String>) -> Self {
+        self.placeholder = Some(text.into()).filter(|t| !t.is_empty());
+        self
+    }
+
+    /// Sets a widget shown instead of the placeholder text while the model has no rows, for an
+    /// empty state with an icon or a button.  The table sizes it to fill the area below the
+    /// header.  Call it before the table is added to a window; it is not changed afterwards.
+    ///
+    /// # Arguments
+    ///
+    /// * `widget` - The widget.
+    ///
+    /// # Returns
+    ///
+    /// The table, for chaining.
+    #[must_use]
+    pub fn placeholder_widget(mut self, widget: impl Widget) -> Self {
+        self.placeholder_widget = Some(Box::new(widget));
+        self
+    }
+
+    /// Returns the text shown while the model has no rows.
+    ///
+    /// # Returns
+    ///
+    /// The text, or `None` if there is none.
+    pub fn get_placeholder(&self) -> Option<&str> {
+        self.placeholder.as_deref()
+    }
+
+    /// Changes the text shown while the model has no rows.
+    ///
+    /// # Arguments
+    ///
+    /// * `text` - The text, or `None` for none.
+    pub fn set_placeholder(&mut self, text: Option<String>) {
+        self.placeholder = text.filter(|t| !t.is_empty());
         self.request_arrange_parts();
     }
 

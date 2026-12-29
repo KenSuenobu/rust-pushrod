@@ -49,7 +49,7 @@ impl Page for ListViewPage {
 
         label(ui, root, 10, 10, 150, "Single");
         label(ui, root, 170, 10, 150, "Multiple (Ctrl-click)");
-        label(ui, root, 340, 10, 150, "Empty");
+        label(ui, root, 340, 10, 150, "Empty (placeholder)");
 
         let mut single = ListView::new(VecModel::new(FRUIT))
             .at(10, 34)
@@ -70,7 +70,8 @@ impl Page for ListViewPage {
             Box::new(
                 ListView::new(VecModel::new(Vec::<String>::new()))
                     .at(340, 34)
-                    .size(150, 110),
+                    .size(150, 110)
+                    .placeholder("No files yet"),
             ),
         );
 

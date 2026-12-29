@@ -221,6 +221,22 @@ pub fn picked() -> Engine<Picked> {
 }
 ```
 
+## Empty state
+
+While the model has no rows, the table shows its placeholder below the header, centered in gray and wrapped at the word. The headers stay visible, so the user still sees the columns:
+
+```rust
+use pushrod_widgets::table_view::{TableColumn, TableView, VecTable};
+
+let table = TableView::new(VecTable::new(Vec::<[&str; 1]>::new()))
+    .column(TableColumn::new("Name", 110))
+    .placeholder("No matches");
+
+assert_eq!(table.get_placeholder(), Some("No matches"));
+```
+
+`placeholder_widget(widget)` shows a widget of your own instead. `set_placeholder` and the `placeholder` [property](../forms/property-introspection.md) change the text later. See the [List View](list-view.md#empty-state) for the rules, which are the same.
+
 ## Methods
 
 | Method | Does |
