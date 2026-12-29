@@ -57,6 +57,7 @@ mod access;
 mod animate;
 mod design;
 mod direction;
+mod dirty;
 mod dnd;
 mod drawing;
 mod focus;
@@ -186,6 +187,9 @@ pub struct WidgetCache {
     /// The followed system preferences, the last reading, and what is applied; see
     /// [`WidgetCache::set_system_preferences`].
     preferences: preferences::PreferenceState,
+    /// The textures the last frame copied, and where, for the dirty rectangle of the next; `None`
+    /// when the next frame must be drawn whole (see the `dirty` module).
+    last_blits: Option<Vec<dirty::Blit>>,
 }
 
 impl std::fmt::Debug for WidgetCache {
@@ -269,6 +273,7 @@ impl WidgetCache {
             layers: layers::LayerState::default(),
             direction: crate::layout::LayoutDirection::FromLocale,
             preferences: preferences::PreferenceState::default(),
+            last_blits: None,
         }
     }
 
@@ -2118,7 +2123,7 @@ impl WidgetCache {
         }
     }
 
-    /// Repaints changed `Widget`s and redraws the window if anything changed.
+    /// Repaints changed `Widget`s and redraws the part of the window that changed.
     ///
     /// The textures of `Widget`s removed since the last frame ([`WidgetCache::remove`]) are
     /// destroyed first, with [`Backend::release_widget`].
@@ -2130,12 +2135,28 @@ impl WidgetCache {
     /// The visible `Widget`s are then split into layers, following each `Widget`'s
     /// [`CacheHint`]: a `Widget` with a texture of its own, followed by the `Widget`s painted
     /// into that texture.  Each texture with an invalidated `Widget` in it, or whose `Widget`s
-    /// changed or moved within it, is repainted.  If anything was repainted, a `Widget` was only
-    /// moved, shown or hidden ([`Invalidation::Composite`](crate::widget::Invalidation)), or a
-    /// full redraw was requested, the window is cleared and every texture is copied to the screen
-    /// in drawing order.  Copying cached textures is cheap; repainting only happens for the
-    /// textures that changed.  Finally the texture budget is enforced (see
-    /// [`WidgetCache::set_texture_budget`]).
+    /// changed or moved within it, is repainted.  Copying cached textures is cheap; repainting
+    /// only happens for the textures that changed.
+    ///
+    /// The frame is then composed from the cached textures, in drawing order:
+    ///
+    /// * **Dirty-rectangle redraw.**  When only some textures changed (repainted, or a `Widget`
+    ///   moved, shown or hidden: [`Invalidation::Composite`](crate::widget::Invalidation)), the
+    ///   union of the rectangles they covered on the last frame and cover now is the *dirty
+    ///   area*.  If the backend keeps its last frame
+    ///   ([`Backend::begin_partial_frame`] returns `true`), only that area is cleared and clipped
+    ///   to, and only the textures that intersect it are copied; the engine emits
+    ///   [`EngineEvent::PartialRedraw`].  A frame whose changes all lie outside the window draws
+    ///   nothing.
+    /// * **Full redraw.**  Otherwise the window is cleared and every texture is copied: on the
+    ///   first frame, after the window is exposed or resized, after a full redraw request (see
+    ///   [`WidgetCache::invalidate_all`]; layout changes, scrolling and changes to the tree make
+    ///   one too), when the stacking order of the textures changed, when a modal dialog's
+    ///   backdrop, the design overlay or the drag outline is drawn (and on the frame after), and
+    ///   whenever the backend cannot keep its last frame.
+    ///
+    /// Either way, all of it happens on the GPU, and the picture is the same.  Finally the
+    /// texture budget is enforced (see [`WidgetCache::set_texture_budget`]).
     ///
     /// # Arguments
     ///
@@ -2191,13 +2212,48 @@ impl WidgetCache {
 
         self.queue_backend_notices(backend);
 
+        let painted = std::mem::take(&mut self.layers.painted);
+
         if !redraw {
             return false;
         }
 
-        backend.begin_frame(Color::WHITE);
+        let blits: Vec<Vec<dirty::Blit>> = layers
+            .iter()
+            .map(|layer| self.layer_blits(&layer.ids))
+            .collect();
+        let copies: Vec<dirty::Blit> = blits.iter().flatten().copied().collect();
+        let overlays = self.draws_overlays(&layers);
+        let previous = self.last_blits.take();
+        let damage = match &previous {
+            Some(previous) if !self.needs_full_redraw && !overlays => {
+                dirty::damage(previous, &copies, &painted)
+            }
+            _ => dirty::Damage::Full,
+        };
+        let window = make_rect(point(0, 0), backend.window_size());
+        let area = match damage {
+            dirty::Damage::Full => None,
+            dirty::Damage::Area(area) => match area.intersection(&window) {
+                Some(area) => Some(area),
+                // Everything that changed is outside the window: it looks the same.
+                None => {
+                    self.last_blits = Some(copies);
+                    return false;
+                }
+            },
+            dirty::Damage::None => {
+                self.last_blits = Some(copies);
+                return false;
+            }
+        };
+        let area = area.filter(|&area| backend.begin_partial_frame(Color::WHITE, area));
 
-        for layer in layers {
+        if area.is_none() {
+            backend.begin_frame(Color::WHITE);
+        }
+
+        for (layer, blits) in layers.iter().zip(&blits) {
             if let Some(root) = layer.modal {
                 self.draw_modal_backdrop(root, backend);
             }
@@ -2206,40 +2262,42 @@ impl WidgetCache {
             // after it: pop-ups, later dialogs, and the `Widget`s that follow the form.
             match self.design_overlay_slot(&layer.ids) {
                 Some(slot) => {
-                    self.draw_layer(&layer.ids[..slot], backend);
+                    let split = blits.partition_point(|blit| blit.slot < slot);
+
+                    draw_blits(&blits[..split], area, backend);
                     self.draw_design_overlay(backend);
-                    self.draw_layer(&layer.ids[slot..], backend);
+                    draw_blits(&blits[split..], area, backend);
                 }
-                None => self.draw_layer(&layer.ids, backend),
+                None => draw_blits(blits, area, backend),
             }
         }
 
         self.draw_drag_outline(backend);
         self.needs_full_redraw = false;
 
+        // A frame with overlays leaves pixels no texture accounts for, so the next is whole too.
+        self.last_blits = (!overlays).then_some(copies);
+
+        if let Some(area) = area {
+            self.queue_event(Event::Engine(EngineEvent::PartialRedraw { area }));
+        }
+
         true
     }
+}
 
-    /// Copies the cached textures of one layer's `Widget`s into the frame, cropped to their
-    /// ancestors' bounds.  A `Widget` painted into an ancestor's texture is copied with it.
-    ///
-    /// # Arguments
-    ///
-    /// * `ids` - The layer's `Widget`s in drawing order.
-    /// * `backend` - The backend composing the frame.
-    fn draw_layer(&self, ids: &[WidgetId], backend: &mut dyn Backend) {
-        for &id in ids {
-            if !self.layers.plan.is_host(id) {
-                continue;
-            }
-
-            let Some(dest) = self.visible_rect(id) else {
-                continue;
-            };
-            let origin = self.absolute_origin(id);
-            let source = Rect::new(dest.x - origin.x, dest.y - origin.y, dest.w, dest.h);
-
-            backend.draw_widget(id, source, dest);
+/// Copies cached textures into the frame, in order.  With a dirty area, only the textures that
+/// intersect it are copied: the backend clips to it, and the rest of the frame is kept.
+///
+/// # Arguments
+///
+/// * `blits` - The copies, in drawing order.
+/// * `area` - The dirty area, or `None` to copy every texture.
+/// * `backend` - The backend composing the frame.
+fn draw_blits(blits: &[dirty::Blit], area: Option<Rect>, backend: &mut dyn Backend) {
+    for blit in blits {
+        if area.is_none_or(|area| area.intersection(&blit.dest).is_some()) {
+            backend.draw_widget(blit.id, blit.source, blit.dest);
         }
     }
 }

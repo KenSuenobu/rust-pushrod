@@ -449,6 +449,38 @@ pub trait Backend {
     /// * `clear` - The color to clear to.
     fn begin_frame(&mut self, clear: Color);
 
+    /// Starts a frame that redraws only part of the window, keeping the rest of the last frame
+    /// presented: the dirty-rectangle redraw of
+    /// [`WidgetCache::draw_loop`](crate::cache::WidgetCache::draw_loop).
+    ///
+    /// A backend that can do it keeps its last frame (such as in an offscreen target texture),
+    /// clips every draw to `area` until [`Backend::present`], which shows the whole frame again,
+    /// and clears `area` to `clear`.  The engine then copies, in drawing order, only the
+    /// `Widget` textures that intersect `area`, so the pixels inside `area` come out as a full
+    /// frame would draw them.  The clipping must happen on the GPU.
+    ///
+    /// It answers `false` when it has no last frame to keep (the first frame, after the window
+    /// was resized, or after the GPU lost its textures); the engine then calls
+    /// [`Backend::begin_frame`] and draws the whole frame.  The default answers `false`, for a
+    /// backend that does not keep its frames.
+    ///
+    /// # Arguments
+    ///
+    /// * `clear` - The color to clear `area` to.
+    /// * `area` - The part of the window to redraw, in logical window coordinates; never empty,
+    ///   and inside the window.  A high-DPI backend converts it with
+    ///   [`to_physical`](crate::geometry::to_physical).
+    ///
+    /// # Returns
+    ///
+    /// `true` if the frame was started and only `area` is redrawn; `false` if nothing was
+    /// started.
+    fn begin_partial_frame(&mut self, clear: Color, area: Rect) -> bool {
+        let _ = (clear, area);
+
+        false
+    }
+
     /// Copies part of a `Widget`'s cached texture into the frame; nothing happens if it has none.
     ///
     /// The parts of a `Widget` outside its ancestors' bounds are cropped away, so `source` and

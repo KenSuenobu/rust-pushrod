@@ -458,6 +458,8 @@ pub enum EngineEventKind {
     LayersChanged,
     /// See [`EngineEvent::TextureEvicted`].
     TextureEvicted,
+    /// See [`EngineEvent::PartialRedraw`].
+    PartialRedraw,
     /// See [`EngineEvent::WidgetRendered`].
     WidgetRendered,
     /// See [`EngineEvent::Started`].
@@ -1005,6 +1007,14 @@ pub enum EngineEvent {
         /// The size of the freed texture, in bytes.
         bytes: u64,
     },
+    /// A frame was redrawn only where it changed (see
+    /// [`WidgetCache::draw_loop`](crate::cache::WidgetCache::draw_loop)): the backend kept the
+    /// rest of the last frame, and only the cached textures that intersect `area` were copied.
+    /// Emitted once per such frame, after it is drawn.  A full redraw emits nothing.
+    PartialRedraw {
+        /// The part of the window redrawn, in logical window coordinates.
+        area: Rect,
+    },
     /// A `Widget` and its descendants were rendered to an [`Image`](crate::image::Image) with
     /// [`Engine::render_to_image`](crate::engine::Engine::render_to_image).
     WidgetRendered {
@@ -1354,6 +1364,7 @@ impl EngineEvent {
             EngineEvent::RenderReset { .. } => EngineEventKind::RenderReset,
             EngineEvent::LayersChanged { .. } => EngineEventKind::LayersChanged,
             EngineEvent::TextureEvicted { .. } => EngineEventKind::TextureEvicted,
+            EngineEvent::PartialRedraw { .. } => EngineEventKind::PartialRedraw,
             EngineEvent::WidgetRendered { .. } => EngineEventKind::WidgetRendered,
             EngineEvent::Started { .. } => EngineEventKind::Started,
             EngineEvent::CloseVetoed => EngineEventKind::CloseVetoed,

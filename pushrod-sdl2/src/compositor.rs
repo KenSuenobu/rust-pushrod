@@ -59,6 +59,37 @@ fn set_target(canvas: &mut Canvas<Window>, texture: Option<&Texture>) -> Result<
     }
 }
 
+/// Clips every draw to `rect` on the current render target, or stops clipping for `None`.
+///
+/// The `sdl2` crate panics when the renderer refuses a clip rectangle, so it is set
+/// directly and the refusal is returned instead.
+///
+/// # Arguments
+///
+/// * `canvas` - The window's canvas.
+/// * `rect` - The clip rectangle in physical pixels, or `None` for no clipping.
+///
+/// # Returns
+///
+/// `Ok(())` once the clip rectangle is set.
+///
+/// # Errors
+///
+/// Returns the `SDL2` message if the renderer refuses it.
+fn set_clip(canvas: &mut Canvas<Window>, rect: Option<sdl2::rect::Rect>) -> Result<(), String> {
+    let raw = rect.as_ref().map_or(std::ptr::null(), |r| r.raw());
+
+    // SAFETY: the renderer is alive for as long as `canvas`, and `raw` is null or points at
+    // `rect`, which outlives the call.
+    let result = unsafe { sdl2::sys::SDL_RenderSetClipRect(canvas.raw(), raw) };
+
+    if result == 0 {
+        Ok(())
+    } else {
+        Err(sdl2::get_error())
+    }
+}
+
 /// Creates a target texture that scales with linear filtering and copies without blending.
 ///
 /// # Arguments
@@ -138,9 +169,45 @@ impl Compositor {
         }
 
         set_target(canvas, self.frame.as_ref())?;
+        set_clip(canvas, None)?;
         self.active = true;
 
         Ok(())
+    }
+
+    /// Starts a frame that redraws only `area`: makes the last frame the render target again,
+    /// keeping its pixels, and clips every draw to `area` until [`finish`](Compositor::finish).
+    ///
+    /// # Arguments
+    ///
+    /// * `canvas` - The window's canvas.
+    /// * `area` - The part of the frame to redraw, in physical pixels.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(true)` once the frame is the target and clipped; `Ok(false)` when there is no last
+    /// frame to keep (none was drawn yet, the window was resized, or the GPU lost it), and the
+    /// whole frame must be drawn with [`begin`](Compositor::begin).
+    ///
+    /// # Errors
+    ///
+    /// Returns the `SDL2` message if the frame cannot be targeted or clipped.
+    pub(crate) fn begin_partial(
+        &mut self,
+        canvas: &mut Canvas<Window>,
+        area: sdl2::rect::Rect,
+    ) -> Result<bool, String> {
+        let size = canvas.output_size()?;
+
+        if self.frame.is_none() || self.size != size {
+            return Ok(false);
+        }
+
+        set_target(canvas, self.frame.as_ref())?;
+        set_clip(canvas, Some(area))?;
+        self.active = true;
+
+        Ok(true)
     }
 
     /// Softens and darkens everything in the frame so far.
@@ -245,6 +312,7 @@ impl Compositor {
         }
 
         self.active = false;
+        set_clip(canvas, None)?;
         set_target(canvas, None)?;
 
         match self.frame.as_ref() {

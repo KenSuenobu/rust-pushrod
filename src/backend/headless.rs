@@ -369,6 +369,13 @@ pub struct HeadlessBackend {
     pub draw_sources: Vec<(WidgetId, Rect)>,
     /// The number of frames presented.
     pub frames: usize,
+    /// Whether the pretend window keeps its last frame, so the engine may redraw only the part
+    /// that changed ([`Backend::begin_partial_frame`]).  `false` by default: every frame is drawn
+    /// whole.  Turn it on to test dirty-rectangle redraw.
+    pub partial_redraw: bool,
+    /// The area of every frame redrawn only in part, in order, while
+    /// [`partial_redraw`](HeadlessBackend::partial_redraw) is on.
+    pub partial_frames: Vec<Rect>,
     /// The last mask the engine set.
     pub mask: Option<EventMask>,
     /// Whether text input is currently on.
@@ -913,6 +920,25 @@ impl Backend for HeadlessBackend {
     ///
     /// * `_clear` - The clear color; ignored.
     fn begin_frame(&mut self, _clear: Color) {}
+
+    /// Starts a partial frame when [`HeadlessBackend::partial_redraw`] is on, and records its
+    /// area in [`HeadlessBackend::partial_frames`].
+    ///
+    /// # Arguments
+    ///
+    /// * `_clear` - The clear color; ignored.
+    /// * `area` - The part of the window redrawn.
+    ///
+    /// # Returns
+    ///
+    /// [`HeadlessBackend::partial_redraw`].
+    fn begin_partial_frame(&mut self, _clear: Color, area: Rect) -> bool {
+        if self.partial_redraw {
+            self.partial_frames.push(area);
+        }
+
+        self.partial_redraw
+    }
 
     /// Records the draw in [`HeadlessBackend::draws`] and [`HeadlessBackend::draw_sources`].
     ///

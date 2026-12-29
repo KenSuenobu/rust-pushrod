@@ -51,6 +51,8 @@ LABELS = {
     "event_dispatch_ns": ("Event dispatch (pointer event through the 148-widget gallery)", "ns/event"),
     "frame_interactive_us": ("Gallery frame under interaction (one slider changes, one click)", "µs/frame"),
     "frame_full_us": ("Gallery full redraw (every widget repainted and blitted)", "µs/frame"),
+    "frame_dirty_rect_us": ("Gallery frame, one slider changes, dirty-rectangle redraw (SDL2, software)", "µs/frame"),
+    "frame_full_blit_us": ("Gallery frame, one slider changes, full blit (SDL2, software)", "µs/frame"),
     "text_atlas_warmup_us": ("Text: first layout (font load and glyph atlas warm-up)", "µs"),
     "text_layout_cached_ns": ("Text: repeat layout of the same text", "ns"),
     "form_load_us": ("Form load (40 label and field rows, first frame)", "µs"),

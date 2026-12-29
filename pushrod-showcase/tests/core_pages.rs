@@ -18,7 +18,7 @@
 use pushrod::backend::headless::HeadlessBackend;
 use pushrod::composite::TypedParts;
 use pushrod::engine::Engine;
-use pushrod::geometry::{Point, point, size};
+use pushrod::geometry::{Point, Rect, point, size};
 use pushrod::input::{InputEvent, MouseButton};
 use pushrod::resource::{FormId, ImageId, StringId};
 use pushrod::widget::WidgetId;
@@ -438,6 +438,62 @@ fn the_layers_page_moves_and_hides_the_box_and_shows_the_textures() {
 
     assert!(readout.starts_with("Textures: "), "{readout}");
     assert!(readout.contains("KiB"), "{readout}");
+}
+
+#[test]
+fn the_layers_page_counts_partial_redraws() {
+    let (mut engine, mut state) = start();
+    let root = open(&mut engine, &mut state, "Layers");
+    let children = engine.widgets().children_of(root).to_vec();
+    let buttons = children_of_type::<Button>(&mut engine, root);
+    let mut backend = HeadlessBackend::new(size(1100, 1800));
+
+    // A window that keeps its last frame, as the SDL backends do; its first frame is whole.
+    backend.partial_redraw = true;
+
+    // Draw until the newly opened page has settled.
+    for _ in 0..10 {
+        if !engine.widgets().draw_loop(&mut backend) {
+            break;
+        }
+    }
+
+    backend.partial_frames.clear();
+
+    // Moving the box redraws only where it was and where it is.
+    let tray = children[1];
+    let moving = *engine.widgets().children_of(tray).last().unwrap();
+    let before = engine.widgets().visible_rect(moving).unwrap();
+
+    engine
+        .widgets()
+        .get_mut(moving)
+        .unwrap()
+        .set_origin(point(70, 78));
+
+    let after = engine.widgets().visible_rect(moving).unwrap();
+
+    assert!(engine.widgets().draw_loop(&mut backend));
+    assert_eq!(
+        backend.partial_frames,
+        vec![Rect::new(
+            before.x,
+            before.y,
+            (after.x + after.w as i32 - before.x) as u32,
+            before.h
+        )]
+    );
+
+    click_widget(&mut engine, &mut state, buttons[2]);
+
+    let readout = engine
+        .widgets()
+        .get_as::<Text>(children[7])
+        .unwrap()
+        .get_text();
+
+    assert!(readout.starts_with("Partial redraws: "), "{readout}");
+    assert!(readout.contains("Last: "), "{readout}");
 }
 
 #[test]

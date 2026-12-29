@@ -1,19 +1,21 @@
 //! Performance benchmarks (issue #115): event dispatch, frame time, text layout and atlas warm-up,
-//! form load time, and texture memory per widget.  The texture figures (issue #113) are taken
+//! form load time, texture memory per widget, and dirty-rectangle redraw against a full blit
+//! (issue #24).  The texture figures (issue #113) are taken
 //! once the gallery has settled, so `CacheHint::Auto` has folded the unchanging widgets into
 //! their parents' textures; `gallery_textures_own` is the same gallery with every widget on
 //! `CacheHint::Own`, for comparison.
 //!
 //! Run them from the repository root with `cargo bench -p pushrod-sdl2 --bench performance`.  The
 //! benchmarks use built-in timing (no extra dependency), run headless (the engine draws through
-//! `HeadlessBackend`; the text benchmark uses SDL's dummy video driver and the software
-//! renderer, so no display is needed), and print one JSON object of named numbers on the last
+//! `HeadlessBackend`; the text and dirty-rectangle benchmarks use SDL's dummy video driver and
+//! the software renderer, so no display is needed), and print one JSON object of named numbers on the last
 //! line of output.  `scripts/check_benchmarks.py` compares that object with the stored baseline,
 //! `benches/baseline.json`.  All sample data is fictional.
 
 use std::hint::black_box;
 use std::time::Instant;
 
+use pushrod::backend::Backend;
 use pushrod::backend::headless::HeadlessBackend;
 use pushrod::cache::{AUTO_SETTLE_PASSES, CacheHint};
 use pushrod::color::{Color, FontStyle};
@@ -24,6 +26,7 @@ use pushrod::input::{InputEvent, MouseButton};
 use pushrod::layout::{FormLayout, Margin};
 use pushrod::widget::{Widget, WidgetId};
 use pushrod_sdl2::font::FontCache;
+use pushrod_sdl2::{Sdl2Backend, WindowSettings};
 use pushrod_widgets::button::Button;
 use pushrod_widgets::check_box::CheckBox;
 use pushrod_widgets::frame::Frame;
@@ -191,6 +194,60 @@ fn frame_times() -> (f64, f64, usize) {
     (interactive, full, count)
 }
 
+/// Times a gallery frame drawn by the SDL2 backend after one slider changes: redrawn only where
+/// it changed (the dirty rectangle, issue #24), and the same change redrawn whole, every cached
+/// texture copied again.  Uses SDL's dummy video driver and the software renderer, so the
+/// copies cost what they cost on the CPU; on a GPU both are faster.
+///
+/// Returns microseconds per dirty-rectangle frame and per full-blit frame.
+fn dirty_rectangle_frames() -> (f64, f64) {
+    // SAFETY: set before SDL starts and before any other thread reads the environment.
+    unsafe {
+        std::env::set_var("SDL_VIDEODRIVER", "dummy");
+        std::env::set_var("SDL_RENDER_DRIVER", "software");
+    }
+
+    let mut engine: Engine<()> = Engine::new(size(WINDOW.0, WINDOW.1), 60);
+    let (sliders, _) = build_gallery(&mut engine);
+    let settings = WindowSettings::new("benchmark", size(WINDOW.0, WINDOW.1));
+    let mut backend = Sdl2Backend::new(&settings).expect("a window opens");
+
+    // Settled, as an application is after a moment: unchanging widgets share textures.
+    for _ in 0..=AUTO_SETTLE_PASSES {
+        engine.widgets().draw_loop(&mut backend);
+        backend.present();
+    }
+
+    let frames = 200;
+    let mut draw = |engine: &mut Engine<()>, i: usize, whole: bool| {
+        let slider = sliders[i % sliders.len()];
+
+        if let Some(widget) = engine.widgets().get_as_mut::<Slider>(slider) {
+            widget.set_value((i % 100) as f64);
+        }
+
+        if whole {
+            engine.widgets().invalidate_all();
+        }
+
+        assert!(engine.widgets().draw_loop(&mut backend), "a frame is drawn");
+        backend.present();
+        engine.widgets().take_pending_events();
+    };
+    let dirty = best_ns(frames, || {
+        for i in 0..frames as usize {
+            draw(&mut engine, i, false);
+        }
+    }) / 1_000.0;
+    let full = best_ns(frames, || {
+        for i in 0..frames as usize {
+            draw(&mut engine, i, true);
+        }
+    }) / 1_000.0;
+
+    (dirty, full)
+}
+
 /// Measures texture memory once the gallery has settled: every texture the widgets hold, at four
 /// bytes per physical pixel.
 ///
@@ -306,6 +363,7 @@ fn main() {
     let dispatch = event_dispatch();
     let (interactive, full, widgets) = frame_times();
     let (atlas_warmup, layout_cached) = text_layout();
+    let (dirty, full_blit) = dirty_rectangle_frames();
     let form = form_load();
     let (texture, textures) = texture_memory(None);
     let (_, textures_own) = texture_memory(Some(CacheHint::Own));
@@ -313,6 +371,8 @@ fn main() {
         ("event_dispatch_ns", dispatch),
         ("frame_interactive_us", interactive),
         ("frame_full_us", full),
+        ("frame_dirty_rect_us", dirty),
+        ("frame_full_blit_us", full_blit),
         ("text_atlas_warmup_us", atlas_warmup),
         ("text_layout_cached_ns", layout_cached),
         ("form_load_us", form),

@@ -685,7 +685,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 310 | ✅ [#292](https://github.com/KenSuenobu/rust-pushrod/issues/292) | 2.24 · `pushrod` | ? | S | Count badge on buttons, tabs, and rows |
 | 311 | ✅ [#293](https://github.com/KenSuenobu/rust-pushrod/issues/293) | 4.11 · `pushrod` | ? | S | Empty-state text for list, table, and other views |
 | 312 | ✅ [#294](https://github.com/KenSuenobu/rust-pushrod/issues/294) | 4.12 · `pushrod` | ? | S | Arithmetic in number fields |
-| 313 | ⬜ [#24](https://github.com/KenSuenobu/rust-pushrod/issues/24) | 1.9 · `pushrod` | ? | L | Dirty-rectangle redraw |
+| 313 | ✅ [#24](https://github.com/KenSuenobu/rust-pushrod/issues/24) | 1.9 · `pushrod` | ? | L | Dirty-rectangle redraw |
 | 314 | ✅ [#147](https://github.com/KenSuenobu/rust-pushrod/issues/147) | 11.6 · `pushrod` | ? | — | Chassis: Code editor find |
 | 315 | ✅ [#148](https://github.com/KenSuenobu/rust-pushrod/issues/148) | 11.7 · `pushrod` | ? | — | Chassis: Code editor auto-indent and bracket matching |
 | 316 | ✅ [#150](https://github.com/KenSuenobu/rust-pushrod/issues/150) | 11.9 · `pushrod` | ? | — | Chassis: Code editor documentation, example, and tests |
@@ -6454,9 +6454,9 @@ Pushrod issues not needed by Chassis, in roadmap order, including the future tra
 
 **Show on video:**
 
-- [ ] One changed widget copies only intersecting textures
-- [ ] Golden tests (7.2) pass
-- [ ] Benchmark in the PR
+- [x] One changed widget copies only intersecting textures
+- [x] Golden tests (7.2) pass
+- [x] Benchmark in the PR
 
 ### Step 314: Chassis: Code editor find
 

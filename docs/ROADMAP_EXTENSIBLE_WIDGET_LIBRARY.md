@@ -465,6 +465,8 @@ SDL2 ──(types disabled at source for masked classes)──> event pump
 
 ### 1.9 (#24): Dirty-rectangle redraw
 
+**Status:** done (#24). `WidgetCache::draw_loop` remembers where each cached texture was copied, and redraws only the union of the rectangles of textures repainted, moved, shown or hidden since the last frame: the new `Backend::begin_partial_frame` keeps the last frame, clips to the area on the GPU and clears it, and only intersecting textures are copied, emitting `EngineEvent::PartialRedraw`. Full blit on the first frame, expose, resize, any full redraw request, a stacking change, modal backdrops, the design overlay and the drag outline. `pushrod-sdl2` and `pushrod-sdl3` keep their offscreen frame texture; `HeadlessBackend::partial_redraw` opts in for tests. Benchmarks `frame_dirty_rect_us` and `frame_full_blit_us`. Tests in `tests/dirty_rectangles.rs`, `pushrod-sdl2/tests/dirty_rectangles.rs` and `pushrod-sdl3/tests/dirty_rectangles.rs`. Docs: `pushrod-docs/docs/concepts/dirty-rectangle-redraw.md`.
+
 **Problem Statement.** Any change re-blits every widget texture. That's correct and cheap for small forms but scales with widget count.
 
 **Solution / Scope.** Track the union of changed rectangles per frame; clip the canvas to it and copy only intersecting cached textures. Full blit on expose/resize. All on the GPU. Merge only if it beats a full blit on the gallery.
