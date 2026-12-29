@@ -163,7 +163,7 @@ of each widget's documentation page. Every new widget adds its row here when it 
 | [Switch](./widgets/switch.md) | Shipped | GTK switches; mobile settings switches. |
 | [Tab View](./widgets/tab-view.md) | Shipped | Tabbed pages in Motif, NeXTSTEP, Windows, Qt, and GTK. |
 | [Table View](./widgets/table-view.md) | Shipped | Report-style lists in Windows; table views in Qt, GTK, and the Mac. |
-| [Text](./widgets/text.md) | Shipped | String and text objects in GEM; labels in every toolkit. |
+| [Text](./widgets/text.md) | Shipped | String and text objects in GEM; labels in every toolkit; selectable labels in GTK, text interaction flags in Qt, selectable text in AppKit, SwiftUI, and egui. |
 | [Text Area](./widgets/text-area.md) | Shipped | Plain-text editors in Qt, GTK, the classic Mac, and Windows. |
 | [Text Field](./widgets/text-field.md) | Shipped | Template-and-validation fields in GEM; numeric fields on AmigaOS; validators and input masks in Qt; combined label+field controls in Haiku. |
 | [Toolbar](./widgets/toolbar.md) | Shipped | Toolbars in Windows, the Mac, Qt, and GTK. |

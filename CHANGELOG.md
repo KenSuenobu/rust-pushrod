@@ -22,6 +22,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#86] `Switch`: a sliding on/off toggle that click, drag, or Space changes, emitting `Toggled` [kenji]
 - [#89] `MessageBar`: a dismissible, non-modal banner with an icon, text, action buttons, and a close box that slides open and closed [kenji]
 - [#128] `Spinner`: a compact busy ring that animates only while running and visible, with a static hourglass in outline mode [kenji]
+- [#291] `Text::selectable` lets the user drag, double-click, triple-click, or Ctrl+A to select label text and Ctrl+C to copy it, emitting `SelectionChanged` [kenji]
 
 ## [1.2.0] - 2026-12-28
 

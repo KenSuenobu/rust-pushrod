@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! The Text page: justification, truncation, and wrapping.
+//! The Text page: justification, truncation, wrapping, and selectable text.
 
 use super::{label, page_root};
 use crate::page::{Group, Page};
@@ -39,11 +39,11 @@ impl Page for TextPage {
     }
 
     fn description(&self) -> &'static str {
-        "Static text: justification, truncation, and wrapping."
+        "Static text: justification, truncation, wrapping, and copyable text."
     }
 
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
-        let root = page_root(ui, size(520, 330));
+        let root = page_root(ui, size(520, 390));
 
         label(ui, root, 10, 10, 480, "Justify: left, center, right");
 
@@ -88,6 +88,22 @@ impl Page for TextPage {
         paragraph.set_wrap(Wrap::Word);
         paragraph.set_max_lines(Some(4));
         ui.widgets().add_child(root, Box::new(paragraph));
+
+        label(
+            ui,
+            root,
+            10,
+            330,
+            480,
+            "Selectable: drag, double-click, Ctrl+A, Ctrl+C",
+        );
+
+        let error = Text::new("Error SAVE_FAILED: the disk is full (code 28)")
+            .at(10, 354)
+            .size(400, 18)
+            .selectable(true);
+
+        ui.widgets().add_child(root, Box::new(error));
 
         root
     }
