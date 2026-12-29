@@ -33,6 +33,9 @@
 //! widget's own settings and [`Widget::set_style`](pushrod::widget::Widget::set_style) always win
 //! over the theme.
 //!
+//! A theme can also carry a [`Skin`]: pictures that replace the fill and border of a button, a
+//! check box, a field or a progress bar.  See the [`skin`](crate::skin) module.
+//!
 //! # When to set the theme
 //!
 //! Set it once, **before** the widgets are built: a widget copies its default colors and font from
@@ -60,6 +63,7 @@
 //! theme::set_theme(Theme::classic());
 //! ```
 
+use crate::skin::Skin;
 use pushrod::color::Color;
 use pushrod::font::Font;
 use std::cell::RefCell;
@@ -131,6 +135,11 @@ pub struct Theme {
     /// The font text is drawn in, where the application sets none.  Classic: [`Font::default`],
     /// the registry's default family at its default size.
     pub font: Font,
+
+    /// The pictures that replace what widgets paint: a button's face, a field's box, and so on,
+    /// each stretched as a nine-slice image.  Classic: empty, so every widget is painted the
+    /// classic way.  Like the colors, a widget copies the skin when it is created.
+    pub skin: Skin,
 }
 
 impl Theme {
@@ -170,6 +179,7 @@ impl Theme {
             visited_link: Color::RGB(110, 60, 150),
             border_width: 1,
             font: Font::default(),
+            skin: Skin::new(),
         }
     }
 }
@@ -245,6 +255,7 @@ mod tests {
         assert_eq!(classic.visited_link, crate::link_label::VISITED_COLOR);
         assert_eq!(classic.border_width, 1);
         assert_eq!(classic.font, Font::default());
+        assert!(classic.skin.is_empty());
         assert_eq!(Theme::default(), classic);
     }
 

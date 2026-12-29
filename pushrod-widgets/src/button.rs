@@ -38,6 +38,7 @@
 //! | `ACTIVATE_ON_PRESS` ([`Button::activate_on_press`]) | normal | on press, not on release | as above |
 //! | `DISMISSES_DIALOG` ([`Button::dismisses_dialog`]) | normal | as above, then asks to close | also `EngineEvent::DialogDismissRequested` |
 
+use crate::skin::{self, Skin, SkinPart};
 use crate::theme::theme;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role};
 use pushrod::color::Color;
@@ -91,6 +92,8 @@ pub fn default_button_bounds(face: Rect) -> Rect {
 /// button is selected emits `Clicked { id, button, count }`.
 #[derive(Debug)]
 pub struct Button {
+    /// The skin of the theme the widget was built under; see [`crate::skin`].
+    skin: Skin,
     core: WidgetCore,
     style: TextStyle,
     msg: String,
@@ -312,8 +315,21 @@ impl Widget for Button {
         let whole = self.get_size();
         let face = self.face();
         let style = self.style();
+        let ringed = face.x > 0;
+
+        if ringed {
+            p.erase_rect(Rect::new(0, 0, whole.w, whole.h));
+        }
+
+        // A skin's picture replaces the fill and the border of the face, and shows the press
+        // itself, so the text is not inverted over it.
+        let mut skin_state = self.state();
+
+        skin_state.set(VisualState::CHECKED, self.checked);
+
+        let skinned = skin::paint_part(p, self, &self.skin, SkinPart::Button, skin_state, face);
         let (background, foreground) = paint::pressed_colors(
-            self.state().contains(VisualState::PRESSED) || self.checked,
+            !skinned && (self.state().contains(VisualState::PRESSED) || self.checked),
             self.get_color(),
             self.style.font_color,
         );
@@ -324,10 +340,10 @@ impl Widget for Button {
         let border_color = style.border_color.unwrap_or(theme().border);
         let font = style.font.as_ref().unwrap_or(&self.style);
         let inset = self.border_width as u32 + 1;
-        let ringed = face.x > 0;
 
-        if ringed {
-            p.erase_rect(Rect::new(0, 0, whole.w, whole.h));
+        if skinned {
+            // Drawn already.
+        } else if ringed {
             // A face is opaque, like a plain button's, even with a transparent color.
             p.fill_rect(face, Color::RGB(background.r, background.g, background.b));
         } else {
@@ -347,7 +363,9 @@ impl Widget for Button {
             self.truncated.set(false);
         }
 
-        paint::border_rect(p, face, border_color, self.face_border());
+        if !skinned {
+            paint::border_rect(p, face, border_color, self.face_border());
+        }
 
         if ringed {
             paint::border(p, whole, border_color, DEFAULT_RING_WIDTH);
@@ -487,6 +505,7 @@ impl Button {
         core.add_controller(ClickController::new());
 
         let mut button = Self {
+            skin: theme().skin.clone(),
             core,
             style: TextStyle::new(theme().font.clone(), theme().text, TextJustify::Center),
             msg: label.into(),

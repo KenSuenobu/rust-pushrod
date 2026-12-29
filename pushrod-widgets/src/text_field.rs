@@ -97,6 +97,7 @@
 
 use crate::choice_button::fit;
 use crate::menu::{Menu, MenuItem, command_label};
+use crate::skin::{self, Skin, SkinPart};
 use crate::strings;
 use crate::theme::theme;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role, TextSelection};
@@ -309,6 +310,8 @@ struct Preedit {
 /// ```
 #[derive(Debug)]
 pub struct TextField {
+    /// The skin of the theme the widget was built under; see [`crate::skin`].
+    skin: Skin,
     core: WidgetCore,
     style: TextStyle,
     chars: Vec<char>,
@@ -685,7 +688,19 @@ impl Widget for TextField {
 
         let layout = self.layout(label_width);
 
-        p.fill_rect(layout.edit, style.background.unwrap_or(theme().background));
+        // A skin's picture replaces the fill and the border of the edit box.
+        let skinned = skin::paint_part(
+            p,
+            self,
+            &self.skin,
+            SkinPart::TextField,
+            self.state(),
+            layout.edit,
+        );
+
+        if !skinned {
+            p.fill_rect(layout.edit, style.background.unwrap_or(theme().background));
+        }
 
         if let Some(message) = &self.validation_message {
             // A two-pixel outline in the error color, and the message under the edit box.
@@ -716,7 +731,7 @@ impl Widget for TextField {
                 message,
                 Truncate::End,
             );
-        } else {
+        } else if !skinned {
             paint::border_rect(
                 p,
                 layout.edit,
@@ -1450,6 +1465,7 @@ impl TextField {
         );
 
         let mut field = Self {
+            skin: theme().skin.clone(),
             core,
             style: TextStyle::new(theme().font.clone(), theme().text, TextJustify::Left),
             chars: Vec::new(),

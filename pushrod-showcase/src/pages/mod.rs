@@ -62,6 +62,7 @@ mod right_to_left;
 mod row_and_column;
 mod scroll_bar;
 mod separator;
+mod skins;
 mod slider;
 mod spin_box;
 mod spinner;
@@ -140,6 +141,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(tooltip::TooltipPage);
     registry.register(badges::BadgesPage);
     registry.register(themes::ThemesPage);
+    registry.register(skins::SkinsPage);
 }
 
 /// Adds the root panel of a page.

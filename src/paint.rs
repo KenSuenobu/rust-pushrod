@@ -517,6 +517,200 @@ pub fn border_rect(p: &mut dyn Painter, bounds: Rect, color: Color, width: u8) {
     }
 }
 
+/// An image cut into nine parts by four margins, so it can be stretched to any size without
+/// distorting its corners: the picture of a button's face, a field's box, or a bar's track.
+///
+/// ```text
+///         left        right
+///        ┌────┬──────┬────┐
+///   top  │ 1  │  2   │ 3  │   1, 3, 7, 9: corners, drawn at their own size
+///        ├────┼──────┼────┤   2, 8: stretched sideways
+///        │ 4  │  5   │ 6  │   4, 6: stretched up and down
+///        ├────┼──────┼────┤   5: stretched both ways
+/// bottom │ 7  │  8   │ 9  │
+///        └────┴──────┴────┘
+/// ```
+///
+/// Draw it with [`nine_slice`].  Leave at least one pixel of the image between the margins, so
+/// the middle has something to stretch.
+///
+/// # Examples
+///
+/// ```rust
+/// use pushrod::paint::NineSlice;
+///
+/// let face = NineSlice::new("assets/button.png", 4);
+///
+/// assert_eq!((face.left, face.top, face.right, face.bottom), (4, 4, 4, 4));
+///
+/// let bar = NineSlice::new("assets/bar.png", 0).with_margins(6, 2, 6, 2);
+///
+/// assert_eq!((bar.left, bar.top), (6, 2));
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub struct NineSlice {
+    /// Path to the image file, or an [`image_data`](crate::image_data) key.
+    pub image: String,
+    /// The width of the left-hand column, in image pixels.
+    pub left: u32,
+    /// The height of the top row, in image pixels.
+    pub top: u32,
+    /// The width of the right-hand column, in image pixels.
+    pub right: u32,
+    /// The height of the bottom row, in image pixels.
+    pub bottom: u32,
+}
+
+impl NineSlice {
+    /// Creates a nine-slice image with the same margin on every side.
+    ///
+    /// # Arguments
+    ///
+    /// * `image` - Path to the image file, or an [`image_data`](crate::image_data) key.
+    /// * `margin` - The margin on every side, in image pixels: the size of each corner.
+    ///
+    /// # Returns
+    ///
+    /// The new `NineSlice`.
+    pub fn new(image: impl Into<String>, margin: u32) -> Self {
+        Self {
+            image: image.into(),
+            left: margin,
+            top: margin,
+            right: margin,
+            bottom: margin,
+        }
+    }
+
+    /// Sets a margin for each side, for an image whose corners are not square.
+    ///
+    /// # Arguments
+    ///
+    /// * `left` - The width of the left-hand column, in image pixels.
+    /// * `top` - The height of the top row, in image pixels.
+    /// * `right` - The width of the right-hand column, in image pixels.
+    /// * `bottom` - The height of the bottom row, in image pixels.
+    ///
+    /// # Returns
+    ///
+    /// The `NineSlice`, for chaining.
+    #[must_use]
+    pub fn with_margins(mut self, left: u32, top: u32, right: u32, bottom: u32) -> Self {
+        self.left = left;
+        self.top = top;
+        self.right = right;
+        self.bottom = bottom;
+        self
+    }
+}
+
+/// Shrinks two margins that share a length so that together they fit in it, keeping their
+/// proportion.
+///
+/// # Arguments
+///
+/// * `first` - The margin at the start (left or top).
+/// * `second` - The margin at the end (right or bottom).
+/// * `total` - The length they share.
+///
+/// # Returns
+///
+/// `(first, second)`, unchanged when they fit, and otherwise scaled to add up to `total`.
+fn fit_margins(first: u32, second: u32, total: u32) -> (u32, u32) {
+    let sum = u64::from(first) + u64::from(second);
+
+    if sum <= u64::from(total) {
+        return (first, second);
+    }
+
+    let first = (u64::from(first) * u64::from(total) / sum) as u32;
+
+    (first, total - first)
+}
+
+/// Draws a [`NineSlice`] image stretched to a rectangle: the corners at their own size, the edges
+/// stretched along their length, and the middle stretched both ways.
+///
+/// The image comes from the backend's shared image cache ([`Painter::image_part`]), so it is
+/// loaded and uploaded once however many `Widget`s draw it.  In a rectangle smaller than the
+/// margins, the corners shrink to fit.  Nothing is drawn unless the image can be loaded, so a
+/// caller can fall back to drawing the shape itself.
+///
+/// # Arguments
+///
+/// * `p` - The painter.
+/// * `slice` - The image and its margins.
+/// * `bounds` - The rectangle to cover.
+///
+/// # Returns
+///
+/// `Ok(())` once the image is drawn; an empty rectangle draws nothing.
+///
+/// # Errors
+///
+/// Returns [`Error::Image`] if the image cannot be loaded or drawn.
+pub fn nine_slice(p: &mut dyn Painter, slice: &NineSlice, bounds: Rect) -> Result<(), Error> {
+    let image = p.image_size(&slice.image)?;
+
+    if bounds.w == 0 || bounds.h == 0 {
+        return Ok(());
+    }
+
+    let (left, right) = fit_margins(slice.left, slice.right, image.w);
+    let (top, bottom) = fit_margins(slice.top, slice.bottom, image.h);
+    let (to_left, to_right) = fit_margins(left, right, bounds.w);
+    let (to_top, to_bottom) = fit_margins(top, bottom, bounds.h);
+
+    // Each band: where it starts and how long it is in the image, then in the rectangle.
+    let columns = [
+        (0, left, bounds.x, to_left),
+        (
+            left,
+            image.w - left - right,
+            bounds.x + to_left as i32,
+            bounds.w - to_left - to_right,
+        ),
+        (
+            image.w - right,
+            right,
+            bounds.x + (bounds.w - to_right) as i32,
+            to_right,
+        ),
+    ];
+    let rows = [
+        (0, top, bounds.y, to_top),
+        (
+            top,
+            image.h - top - bottom,
+            bounds.y + to_top as i32,
+            bounds.h - to_top - to_bottom,
+        ),
+        (
+            image.h - bottom,
+            bottom,
+            bounds.y + (bounds.h - to_bottom) as i32,
+            to_bottom,
+        ),
+    ];
+
+    for (from_y, from_h, y, h) in rows {
+        for (from_x, from_w, x, w) in columns {
+            if from_w == 0 || from_h == 0 || w == 0 || h == 0 {
+                continue;
+            }
+
+            p.image_part(
+                &slice.image,
+                Some(Rect::new(from_x as i32, from_y as i32, from_w, from_h)),
+                Rect::new(x, y, w, h),
+            )?;
+        }
+    }
+
+    Ok(())
+}
+
 /// The distance, in pixels, from a `Widget`'s edge to its default focus outline: one pixel of
 /// border, then a one-pixel gap.
 pub const FOCUS_INSET: u32 = 2;
@@ -1613,6 +1807,135 @@ mod tests {
                 PaintCall::Rect(Rect::new(1, 1, 8, 8), Color::BLUE),
             ]
         );
+    }
+
+    /// A recording painter that knows one 10 by 8 image, `face.png`.
+    fn with_face() -> RecordingPainter {
+        let mut p = RecordingPainter::default();
+
+        p.images.insert("face.png".to_string(), Size::new(10, 8));
+        p
+    }
+
+    /// The `(source, bounds)` of every image part drawn.
+    fn parts(p: &RecordingPainter) -> Vec<(Rect, Rect)> {
+        p.calls
+            .iter()
+            .filter_map(|call| match call {
+                PaintCall::ImagePart(path, Some(source), bounds) if path == "face.png" => {
+                    Some((*source, *bounds))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn nine_slice_keeps_the_corners_and_stretches_the_rest() {
+        let mut p = with_face();
+        let slice = NineSlice::new("face.png", 3).with_margins(3, 2, 4, 1);
+
+        nine_slice(&mut p, &slice, Rect::new(5, 6, 40, 20)).unwrap();
+
+        assert_eq!(
+            parts(&p),
+            vec![
+                (Rect::new(0, 0, 3, 2), Rect::new(5, 6, 3, 2)),
+                (Rect::new(3, 0, 3, 2), Rect::new(8, 6, 33, 2)),
+                (Rect::new(6, 0, 4, 2), Rect::new(41, 6, 4, 2)),
+                (Rect::new(0, 2, 3, 5), Rect::new(5, 8, 3, 17)),
+                (Rect::new(3, 2, 3, 5), Rect::new(8, 8, 33, 17)),
+                (Rect::new(6, 2, 4, 5), Rect::new(41, 8, 4, 17)),
+                (Rect::new(0, 7, 3, 1), Rect::new(5, 25, 3, 1)),
+                (Rect::new(3, 7, 3, 1), Rect::new(8, 25, 33, 1)),
+                (Rect::new(6, 7, 4, 1), Rect::new(41, 25, 4, 1)),
+            ]
+        );
+    }
+
+    #[test]
+    fn nine_slice_with_no_margins_stretches_the_whole_image() {
+        let mut p = with_face();
+
+        nine_slice(
+            &mut p,
+            &NineSlice::new("face.png", 0),
+            Rect::new(0, 0, 30, 30),
+        )
+        .unwrap();
+
+        assert_eq!(
+            parts(&p),
+            vec![(Rect::new(0, 0, 10, 8), Rect::new(0, 0, 30, 30))]
+        );
+    }
+
+    #[test]
+    fn nine_slice_shrinks_its_corners_in_a_small_rectangle() {
+        let mut p = with_face();
+
+        nine_slice(
+            &mut p,
+            &NineSlice::new("face.png", 3),
+            Rect::new(0, 0, 4, 4),
+        )
+        .unwrap();
+
+        // No room for a middle: the four corners share the rectangle.
+        assert_eq!(
+            parts(&p),
+            vec![
+                (Rect::new(0, 0, 3, 3), Rect::new(0, 0, 2, 2)),
+                (Rect::new(7, 0, 3, 3), Rect::new(2, 0, 2, 2)),
+                (Rect::new(0, 5, 3, 3), Rect::new(0, 2, 2, 2)),
+                (Rect::new(7, 5, 3, 3), Rect::new(2, 2, 2, 2)),
+            ]
+        );
+    }
+
+    #[test]
+    fn nine_slice_margins_larger_than_the_image_are_cut_to_it() {
+        let mut p = with_face();
+
+        nine_slice(
+            &mut p,
+            &NineSlice::new("face.png", 50),
+            Rect::new(0, 0, 20, 16),
+        )
+        .unwrap();
+
+        assert_eq!(
+            parts(&p),
+            vec![
+                (Rect::new(0, 0, 5, 4), Rect::new(0, 0, 5, 4)),
+                (Rect::new(5, 0, 5, 4), Rect::new(15, 0, 5, 4)),
+                (Rect::new(0, 4, 5, 4), Rect::new(0, 12, 5, 4)),
+                (Rect::new(5, 4, 5, 4), Rect::new(15, 12, 5, 4)),
+            ]
+        );
+    }
+
+    #[test]
+    fn nine_slice_draws_nothing_for_a_missing_image_or_an_empty_rectangle() {
+        let mut p = with_face();
+
+        assert!(matches!(
+            nine_slice(
+                &mut p,
+                &NineSlice::new("gone.png", 2),
+                Rect::new(0, 0, 9, 9)
+            ),
+            Err(Error::Image { .. })
+        ));
+        assert!(
+            nine_slice(
+                &mut p,
+                &NineSlice::new("face.png", 2),
+                Rect::new(0, 0, 0, 9)
+            )
+            .is_ok()
+        );
+        assert!(p.calls.is_empty());
     }
 
     #[test]

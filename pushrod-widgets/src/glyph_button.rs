@@ -30,6 +30,7 @@
 //! the application.
 
 use crate::button::is_activation_key;
+use crate::skin::{self, Skin, SkinPart};
 use crate::theme::theme;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role};
 use pushrod::color::Color;
@@ -119,6 +120,8 @@ impl Arrow {
 /// See the [module documentation](self) for its behavior.
 #[derive(Debug)]
 pub struct GlyphButton {
+    /// The skin of the theme the widget was built under; see [`crate::skin`].
+    skin: Skin,
     core: WidgetCore,
     style: TextStyle,
     glyph: char,
@@ -227,8 +230,17 @@ impl Widget for GlyphButton {
     fn paint(&self, p: &mut dyn Painter) {
         let size = self.get_size();
         let style = self.style();
+        // A skin's picture replaces the fill and the border, and shows the press itself.
+        let skinned = skin::paint_part(
+            p,
+            self,
+            &self.skin,
+            SkinPart::Button,
+            self.state(),
+            Rect::new(0, 0, size.w, size.h),
+        );
         let (background, foreground) = paint::pressed_colors(
-            self.state().contains(VisualState::PRESSED),
+            !skinned && self.state().contains(VisualState::PRESSED),
             self.get_color(),
             self.style.font_color,
         );
@@ -239,7 +251,9 @@ impl Widget for GlyphButton {
         let font = style.font.as_ref().unwrap_or(&self.style);
         let border = style.border_width.unwrap_or(theme().border_width);
 
-        paint::fill(p, background);
+        if !skinned {
+            paint::fill(p, background);
+        }
 
         // The built-in font has no arrows, so the arrow characters are drawn as shapes.
         match Arrow::from_glyph(self.glyph) {
@@ -256,12 +270,14 @@ impl Widget for GlyphButton {
             }
         }
 
-        paint::border(
-            p,
-            size,
-            style.border_color.unwrap_or(theme().border),
-            border,
-        );
+        if !skinned {
+            paint::border(
+                p,
+                size,
+                style.border_color.unwrap_or(theme().border),
+                border,
+            );
+        }
     }
 
     /// Feeds the click controller, times the repeat on `Tick`, and re-emits pointer events.
@@ -393,6 +409,7 @@ impl GlyphButton {
         core.add_controller(ClickController::new());
 
         let mut button = Self {
+            skin: theme().skin.clone(),
             core,
             style: TextStyle::new(theme().font.clone(), theme().text, TextJustify::Center),
             glyph,
