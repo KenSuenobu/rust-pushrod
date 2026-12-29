@@ -121,6 +121,7 @@ fn symbols(form: &str) -> &'static [(&'static [usize], &'static str)] {
             (&[8], "TREE"),
         ],
         "FlowLayoutPage" => &[(&[1], "WIDE"), (&[3], "NARROW"), (&[5], "WIDTH")],
+        "GridLayoutPage" => &[(&[1], "NARROW"), (&[3], "WIDE"), (&[5], "WIDTH")],
         "TextFieldPage" => &[
             (&[1], "NAME"),
             (&[2], "CITY"),

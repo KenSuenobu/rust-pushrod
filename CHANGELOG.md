@@ -18,6 +18,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 ### Added
 
 - [#99] Callbacks have handles: `Engine::disconnect`, `Ui::block`, `Ui::unblock`, and the scoped `Ui::blocked` [kenji]
+- [#119] Grid layout: cells with spans, row and column stretch, spacing, and alignment [kenji]
 
 ## [1.2.0] - 2026-12-28
 

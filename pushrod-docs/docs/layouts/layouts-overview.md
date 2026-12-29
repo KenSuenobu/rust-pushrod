@@ -16,6 +16,7 @@ Layouts are optional and extensible. A container without a layout behaves exactl
 | [Form Layout](./form-layout.md) | "Label: field" rows with labels aligned to the widest label, stretching fields, full-width rows, and labels above fields when narrow. |
 | [Flow](./flow.md) | Children in rows that wrap when the width runs out: tag lists, icon views, wrapping toolbars. |
 | [Stack](./stack.md) | Children in the same area, one shown at a time: wizard steps, settings pages. |
+| [Grid](./grid.md) | Cells in rows and columns, with spans, per-row and per-column minimum sizes and stretch, spacing, and cell alignment: calculator keypads, property sheets, dashboards. |
 
 ## The pieces
 

@@ -20,6 +20,7 @@ pub mod form_validation_page;
 pub mod frame_page;
 pub mod gestures_page;
 pub mod glyph_button_page;
+pub mod grid_layout_page;
 pub mod group_box_page;
 pub mod icon_page;
 pub mod image_button_page;

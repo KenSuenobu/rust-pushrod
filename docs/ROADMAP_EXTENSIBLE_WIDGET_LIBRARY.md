@@ -2056,6 +2056,8 @@ Like every widget, it can also receive application-defined custom events in `han
 
 ### 5.8 (#119): Grid layout
 
+**Status:** done (#119). `pushrod::layout::Grid` places children with `place(child, row, column, row_span, column_span)`, with `row_min`, `column_min`, `row_stretch`, `column_stretch`, `spacing` (`row_spacing`, `column_spacing`), `margins`, and `align` for every cell; rows and columns are sized from the cells' minimum and preferred sizes, spanning cells included. Docs: `pushrod-docs/docs/layouts/grid.md`; tests in `tests/grid_layout.rs`; Showcase: Grid Layout page; example: `calculator`.
+
 **Problem Statement.** Calculator keypads, property sheets, and dashboards need cells aligned in both directions.
 
 **Solution / Scope.** `Grid::place(child, row, col, row_span, col_span)` with per-row and per-column min sizes and stretch factors, spacing, and cell alignment.

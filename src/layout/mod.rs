@@ -30,6 +30,8 @@
 //!   the [`linear`] module.
 //! * [`Flow`] - rows that wrap when the width runs out; see the [`flow`] module.
 //! * [`FormLayout`] - aligned "Label: field" rows; see the [`form`] module.
+//! * [`Grid`] - cells in rows and columns, with spans, stretch, and alignment; see the [`grid`]
+//!   module.
 //! * [`Stack`] - children in the same area, one shown at a time; see the [`stack`] module.
 //! * [`Anchors`] - autoresizing for containers without a layout: a child keeps its margins or
 //!   stretches when the container is resized; see the [`anchors`] module.
@@ -80,6 +82,7 @@ pub mod anchors;
 pub mod direction;
 pub mod flow;
 pub mod form;
+pub mod grid;
 pub mod linear;
 pub mod stack;
 
@@ -87,6 +90,7 @@ pub use anchors::Anchors;
 pub use direction::LayoutDirection;
 pub use flow::Flow;
 pub use form::FormLayout;
+pub use grid::Grid;
 pub use linear::{Column, Row, Spacer};
 pub use stack::{Stack, StackSize};
 
