@@ -19,6 +19,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 - [#74] `pushrod_widgets::theme`: a `Theme` of colors, border width and font the standard widgets take their defaults from, with `Theme::classic()` drawing today's look [kenji]
 - [#75] Skins: `Theme::skin` draws buttons, check boxes, text fields and progress bars from nine-slice pictures per state (`pushrod_widgets::skin`, `paint::nine_slice`), falling back to classic painting [kenji]
+- [#481] `pushrod::desktop::tray`: a `Tray` icon with your picture, a tooltip, and a menu of actions that work while every window is closed, on `pushrod-sdl3` (`Application::open_tray`) [kenji]
 
 ## [1.2.1] - 2026-12-28
 

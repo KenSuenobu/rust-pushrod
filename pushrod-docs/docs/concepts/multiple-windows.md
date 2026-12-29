@@ -136,7 +136,7 @@ pub fn connect(main: &mut Engine<u32>, add: WidgetId, palette: &mut Engine<u32>,
 
 Closing a window asks only that window's `on_close_request` callbacks, and one `CloseDecision::Stay` keeps it open. See [Application lifecycle](./application-lifecycle.md#close-requests).
 
-The application ends when its last window closes. To keep it running with no window, call `app.set_quit_on_last_window_closed(false)`; it then ends with `ui.quit()`, or when the user quits it.
+The application ends when its last window closes. To keep it running with no window, call `app.set_quit_on_last_window_closed(false)`; it then ends with `ui.quit()`, or when the user quits it. A [tray icon](../guides/tray-and-notifications.md) lets the user reach it meanwhile.
 
 Quitting the whole application (**Cmd+Q** on macOS) asks every window, the newest first. The windows that answer `Close` close, and the application keeps running if one stays.
 

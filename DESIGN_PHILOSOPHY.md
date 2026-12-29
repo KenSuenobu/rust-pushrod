@@ -72,7 +72,7 @@ Each widget's exact look and behavior is specified in its own roadmap file under
   application looks and behaves the same on every system: controls, menus, dialogs, pointer
   shapes, and notifications such as toasts. **Outside the window, Pushrod works with the
   operating system** and supplies its own artwork where it can: the window frame, the taskbar or
-  dock icon, the clipboard, and, in the future, a tray icon and system notifications.
+  dock icon, the clipboard, the tray icon, and, in the future, system notifications.
   There is one exception, which an application must opt in to: on **Windows and macOS** it can show
   the system's own Open and Save dialogs instead of Pushrod's file chooser
   (`FileChooserStyle::NativeWhereAvailable`), because users expect their cloud and network

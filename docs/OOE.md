@@ -6516,13 +6516,15 @@ Pushrod issues not needed by Chassis, in roadmap order, including the future tra
 
 **Mockups:** [10.7-1.png](../mockups/10.7-1.png)
 
+**Status:** partly done. The menu drawn by Pushrod and `TrayClicked` wait for SDL 3.6; until then the system draws the menu. `is_supported()` is `false` on SDL2; on Linux it can't tell when the desktop hides status icons.
+
 **Show on video:**
 
-- [ ] The tray icon shows Pushrod's artwork at 1x and 2x and changes with `set_icon`
+- [x] The tray icon shows Pushrod's artwork at 1x and 2x and changes with `set_icon`
 - [ ] Left-click opens Pushrod's own menu next to the icon on platforms that report left clicks; elsewhere the OS menu shows the same items
 - [ ] Menu items run their actions; `TrayClicked` is emitted
 - [ ] `is_supported()` is false on the SDL2 backend and on desktops without a tray
-- [ ] A sample "sync tool" example runs with its window closed
+- [x] A sample "sync tool" example runs with its window closed
 
 ### Step 318: System notifications
 

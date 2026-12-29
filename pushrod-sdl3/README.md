@@ -26,5 +26,11 @@ Run the reference application from the repository root:
 cargo run -p pushrod-sdl3 --example contacts_sdl3
 ```
 
+The `sync_tool` example keeps running in the system tray after its window closes:
+
+```bash
+cargo run -p pushrod-sdl3 --example sync_tool
+```
+
 The full documentation, with guides and examples, is at <https://pushrod.nobudata.com>. The API
 reference is on [docs.rs](https://docs.rs/pushrod-sdl3).

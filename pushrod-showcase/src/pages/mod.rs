@@ -78,6 +78,7 @@ mod text_field;
 mod themes;
 mod toolbar;
 mod tooltip;
+mod tray_icon;
 
 /// Registers every page.  Adding a page is one line here.
 ///
@@ -142,6 +143,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(badges::BadgesPage);
     registry.register(themes::ThemesPage);
     registry.register(skins::SkinsPage);
+    registry.register(tray_icon::TrayIconPage::default());
 }
 
 /// Adds the root panel of a page.

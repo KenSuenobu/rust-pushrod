@@ -18,6 +18,7 @@
 
 use crate::backend::{Sdl2Backend, WindowSettings};
 use crate::windows::Sdl2Windows;
+use pushrod::desktop::tray::Tray;
 use pushrod::engine::Engine;
 use pushrod::error::Error;
 use pushrod::event::Event;
@@ -107,6 +108,27 @@ impl<S> Application<S> {
         settings: impl Into<WindowOptions>,
     ) -> Result<WindowId, Error> {
         self.windows.open_window(engine, settings)
+    }
+
+    /// Shows an icon with a menu in the system tray; see [`pushrod::desktop::tray`].
+    ///
+    /// `SDL2` has no tray, so this always fails and [`Tray::is_supported`] is `false`; it is
+    /// here so that an application builds with either backend.  Use `pushrod-sdl3` for a tray.
+    ///
+    /// # Arguments
+    ///
+    /// * `engine` - The tray's own engine, with the actions its menu names.
+    /// * `tray` - The icon and its menu.
+    ///
+    /// # Returns
+    ///
+    /// `Ok` once the icon shows.
+    ///
+    /// # Errors
+    ///
+    /// Always returns [`Error::Backend`].
+    pub fn open_tray(&mut self, engine: Engine<S>, tray: &Tray) -> Result<(), Error> {
+        self.windows.open_tray(engine, tray)
     }
 
     /// Asks a window to close, as if the user had: its

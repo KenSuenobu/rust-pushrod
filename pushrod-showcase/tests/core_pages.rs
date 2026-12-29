@@ -33,7 +33,7 @@ use pushrod_widgets::text_field::TextField;
 
 /// Builds the shell headlessly and runs the first idle pass.
 fn start() -> (Engine<ShowcaseState>, ShowcaseState) {
-    let mut engine: Engine<ShowcaseState> = Engine::new(size(1100, 1800), 30);
+    let mut engine: Engine<ShowcaseState> = Engine::new(size(1100, 2000), 30);
     let mut state = shell::build(&mut engine, None);
 
     engine.run_idle(&mut state);
@@ -43,7 +43,7 @@ fn start() -> (Engine<ShowcaseState>, ShowcaseState) {
 
 /// Draws frames until the layout settles.
 fn settle(engine: &mut Engine<ShowcaseState>) {
-    let mut backend = HeadlessBackend::new(size(1100, 1800));
+    let mut backend = HeadlessBackend::new(size(1100, 2000));
 
     for _ in 0..3 {
         engine.widgets().draw_loop(&mut backend);
@@ -446,7 +446,7 @@ fn the_layers_page_counts_partial_redraws() {
     let root = open(&mut engine, &mut state, "Layers");
     let children = engine.widgets().children_of(root).to_vec();
     let buttons = children_of_type::<Button>(&mut engine, root);
-    let mut backend = HeadlessBackend::new(size(1100, 1800));
+    let mut backend = HeadlessBackend::new(size(1100, 2000));
 
     // A window that keeps its last frame, as the SDL backends do; its first frame is whole.
     backend.partial_redraw = true;
@@ -1026,4 +1026,48 @@ fn the_skins_page_paints_one_column_classic_and_one_with_the_sample_skin() {
 
     // The page goes back to the classic theme, so the rest of the Showcase is unchanged.
     assert_eq!(*theme::theme(), Theme::classic());
+}
+
+#[test]
+fn the_tray_icon_page_says_when_there_is_no_tray() {
+    use pushrod::window::headless::HeadlessWindows;
+    use pushrod::window::{WindowOptions, WindowSet};
+
+    let (mut engine, mut state) = start();
+    let root = open(&mut engine, &mut state, "Tray Icon");
+    let show = children_of_type::<Button>(&mut engine, root)[0];
+    let position = center(&mut engine, show);
+
+    // The page asks its application for the tray, so the engine moves into one.
+    let area = size(1100, 2000);
+    let mut windows = WindowSet::new(HeadlessWindows::new(), state);
+    let id = windows
+        .open_window(engine, WindowOptions::new("Showcase", area))
+        .unwrap();
+    let button = MouseButton::Left;
+    let backend = windows.backend(id).unwrap();
+
+    backend.push_event(InputEvent::MouseDown {
+        position,
+        button,
+        clicks: 1,
+    });
+    backend.push_event(InputEvent::MouseUp {
+        position,
+        button,
+        clicks: 1,
+    });
+
+    for _ in 0..4 {
+        assert!(windows.step());
+    }
+
+    let engine = windows.engine(id).unwrap();
+    let line = children_of_type::<Text>(engine, root)
+        .into_iter()
+        .filter_map(|text| engine.widgets().get_as::<Text>(text).map(Text::get_text))
+        .find(|text| text.starts_with("Tray: "))
+        .unwrap();
+
+    assert!(line.contains("no system tray"), "{line}");
 }

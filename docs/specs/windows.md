@@ -101,7 +101,11 @@ let state = pushrod_sdl2::run(engine, WindowSettings::new("Inventory", size(640,
   callback, the window closes at once. `App::close_window` asks in the same way.
 - **The application ends when its last window closes**, unless the application says otherwise
   with `Application::set_quit_on_last_window_closed(false)`, for a program that keeps
-  running with no window (a tray icon, #481).
+  running with no window, such as one with a tray icon.
+- **The tray icon has an engine but no window.** It shares the application state, its timers and
+  `Sender` work while no window is open, and it is not listed among the windows. It **must not**
+  keep the application running by itself: when the rule above ends the application, the icon's
+  engine ends with it.
 - **`Ui::shutdown` closes the callback's window; `Ui::quit` ends the application.** With one
   window they do the same thing. With several, `shutdown` closes one window, after which the
   rule above applies, and `quit` closes every window at once, bypassing every close-request

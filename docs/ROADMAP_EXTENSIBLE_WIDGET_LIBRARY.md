@@ -3724,6 +3724,8 @@ Like every widget, it can also receive application-defined custom events in `han
 
 ### 10.7 (#481): Tray icon with Pushrod's own artwork and a Pushrod-drawn menu (SDL3)
 
+**Status:** partly done (#481 stays open). `pushrod::desktop::tray` has `Tray` (icon, tooltip, `MenuResource` menu, `set_icon`, `set_tooltip`, `close`, `is_supported`), opened with `Application::open_tray` or `App::open_tray`. The tray has an engine of its own without a window, so its actions, timers, and `Sender` work while every window is closed. `pushrod-sdl3` shows it with SDL's tray API and the system's menu; `pushrod-sdl2` reports it as unsupported. **Waiting for SDL 3.6:** the menu drawn by Pushrod, `TrayClicked`, and `TrayDoubleClicked`. SDL 3.4 has no callback for clicks on the icon; it arrives with `SDL_CreateTrayWithProperties` in 3.6.0. On Linux, `is_supported()` checks for the libraries, and can't tell when the desktop hides status icons. Tests in `tests/tray.rs`; example `pushrod-sdl3/examples/sync_tool.rs`; Showcase: the **Tray Icon** page. Docs: `pushrod-docs/docs/guides/tray-and-notifications.md`.
+
 **Problem Statement.** Applications that keep running in the background (sync tools, timers, monitors, chat) need a way to be reached while their window is closed: an icon in the system tray (the notification area on Windows, the menu bar extras on macOS, status icons on Linux). Pushrod has none.
 
 The tray lives outside the application's window, where the operating system is in charge. Under the design philosophy's boundary rule, Pushrod works with the OS there and supplies its own artwork where it can.

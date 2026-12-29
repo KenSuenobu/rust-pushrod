@@ -1030,12 +1030,12 @@ pub enum EngineEvent {
     /// so the window stays open.
     CloseVetoed,
     /// This engine's window opened in an application that owns its windows, such as
-    /// `pushrod_sdl2::Application`.  Emitted once, after [`EngineEvent::Started`] and before the
-    /// first frame.  [`Ui::window`](crate::engine::Ui::window) tells which window.  See the
+    /// `pushrod_sdl2::Application`, or its [tray icon](crate::desktop::tray) shows.  Emitted once,
+    /// after [`EngineEvent::Started`] and before the first frame.  [`Ui::window`](crate::engine::Ui::window) tells which window.  See the
     /// [`window`](crate::window) module.
     WindowOpened,
-    /// This engine's window closed in an application that owns its windows.  It is the last event
-    /// the engine delivers: the window is destroyed after it.
+    /// This engine's window closed in an application that owns its windows, or its tray icon was
+    /// taken away.  It is the last event the engine delivers: the window is destroyed after it.
     WindowClosed,
     /// The pointer's shape changed: it moved over a region that wants another shape, a drag
     /// moved over a target that accepts or refuses, or the application became busy or idle.
