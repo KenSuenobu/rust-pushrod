@@ -1487,6 +1487,8 @@ Like every widget, it can also receive application-defined custom events in `han
 - Works across wrapped lines
 - No caret or editing; off by default
 
+**Status:** done (#291). `Text::selectable(true)` selects by drag, double-click, triple-click, and Ctrl+A, copies with Ctrl+C, and emits `SelectionChanged`; `focusable(true)` adds it to the Tab order. The boxed label and link label do not yet inherit it.
+
 **Parallelism / Dependencies.** Parallelizable. Requires 1.27 (#290), 2.6 (#32), 9.9 (#101).
 
 **Technical Stack.** Rust

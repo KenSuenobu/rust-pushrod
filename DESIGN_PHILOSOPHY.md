@@ -179,7 +179,7 @@ widget adds its row here when it is added.
 | [Switch](docs/widgets/switch.md) | Shipped | GTK switches; mobile settings switches. |
 | [Tab View](docs/widgets/tab-view.md) | Shipped | Tabbed pages in Motif, NeXTSTEP, Windows, Qt, and GTK. |
 | [Table View](docs/widgets/table-view.md) | Shipped | Report-style lists in Windows; table views in Qt, GTK, and the Mac. |
-| [Text](pushrod-docs/docs/widgets/text.md) | Shipped | String and text objects in GEM; labels in every toolkit. |
+| [Text](pushrod-docs/docs/widgets/text.md) | Shipped | String and text objects in GEM; labels in every toolkit; selectable labels in GTK, text interaction flags in Qt, selectable text in AppKit, SwiftUI, and egui. |
 | [Text Area](docs/widgets/text-area.md) | Shipped | Plain-text editors in Qt, GTK, the classic Mac, and Windows. |
 | [Text Field](docs/widgets/text-field.md) | Shipped | Template-and-validation fields in GEM; numeric fields on AmigaOS; validators and input masks in Qt; combined label+field controls in Haiku. |
 | [Toolbar](docs/widgets/toolbar.md) | Shipped | Toolbars in Windows, the Mac, Qt, and GTK. |
