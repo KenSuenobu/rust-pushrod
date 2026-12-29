@@ -153,6 +153,26 @@ pub fn picked() -> Engine<Picked> {
 }
 ```
 
+## Empty state
+
+An empty list can look broken: the user cannot tell whether it is loading, filtered to nothing, or really empty. Give the list a placeholder, and it shows that text, centered in gray and wrapped at the word, whenever the model has no rows:
+
+```rust
+use pushrod_widgets::list_view::{ListView, VecModel};
+
+let list = ListView::new(VecModel::new(Vec::<String>::new()))
+    .size(150, 110)
+    .placeholder("No files yet");
+
+assert_eq!(list.get_placeholder(), Some("No files yet"));
+```
+
+![The Empty list of the List View page, showing "No files yet" in gray in the middle of the empty list](/img/screenshots/list-view-empty.png)
+
+- `placeholder(text)` sets it when the list is built, `set_placeholder(Some(text))` changes it later, and `set_placeholder(None)` removes it. It is also the `placeholder` [property](../forms/property-introspection.md).
+- `placeholder_widget(widget)` shows a widget of your own instead, such as a label with a button, filling the area of the rows. Set it before the list is added to a window.
+- The placeholder goes away as soon as the model has a row, and comes back when the last row is removed. With neither a text nor a widget, an empty list is blank.
+
 ## Methods
 
 | Method | Does |
@@ -277,6 +297,7 @@ A row with an icon starts its text six pixels after the icon. An image that cann
 
 - **The list needs the keyboard focus for keys.** A click on a row focuses it.
 - **The pool is sized when the list is created.** If the list will grow taller than its first height, reserve rows with `max_visible_rows`. A taller list than its pool shows only the pool's rows.
+- **The placeholder is not a row.** It cannot be selected and is not in the list's accessibility value.
 - **Rows are one line of text with a fixed height.** Longer text is shortened with an ellipsis.
 - **Model changes are read before the next frame.** Change a `VecModel` through `model_mut`, or call `apply_change` for a model that cannot report its own changes.
 - **Type-ahead is case-insensitive** and matches the start of the row's text.

@@ -64,6 +64,17 @@ impl Page for TableViewPage {
 
         remember(ui, table, "table_view.files");
 
+        ui.widgets().add_child(
+            root,
+            Box::new(
+                TableView::new(VecTable::new(Vec::<[&str; 1]>::new()))
+                    .at(380, 36)
+                    .size(130, 154)
+                    .column(TableColumn::new("Name", 110))
+                    .placeholder("No matches"),
+            ),
+        );
+
         label(
             ui,
             root,

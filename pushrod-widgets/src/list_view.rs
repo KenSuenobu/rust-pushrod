@@ -55,6 +55,10 @@
 //! * **Arrows:** the same callback can mark a row that opens something, such as the next column
 //!   of a browser, with a right-pointing triangle at its right edge ([`RowStyle::arrow`]).
 //!
+//! * **Empty state:** while the model has no rows the list shows its placeholder, centered, in
+//!   gray wrapped text ([`ListView::placeholder`]), or a widget of your own
+//!   ([`ListView::placeholder_widget`]); with neither, it stays blank.
+//!
 //! It emits `SelectionChanged { id }` when the selection changes (read it with
 //! [`ListView::selected_rows`]), `Activated { id }` for a double-click or Return, and
 //! `ViewportChanged { id, offset }` (`offset.y` is the first visible row) when the list scrolls.
@@ -68,6 +72,7 @@
 //!   V -- SelectionChanged / Activated --> A[application callbacks]
 //! ```
 
+use crate::empty_state::{self, EmptyText};
 use crate::scroll_bar::{DEFAULT_THICKNESS, ScrollBar};
 use crate::smooth_scroll::SmoothScroll;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role};
@@ -822,6 +827,10 @@ pub struct ListView {
     search_timeout: Duration,
     /// Fractional and kinetic scrolling, in rows.
     smooth: SmoothScroll,
+    /// The text shown while the model has no rows.
+    placeholder: Option<String>,
+    /// A widget shown instead of the text, until the list is built.
+    placeholder_widget: Option<Box<dyn Widget>>,
 }
 
 impl fmt::Debug for ListView {
@@ -873,7 +882,7 @@ impl Widget for ListView {
         false
     }
 
-    /// Lists the widget's properties: the core properties, then `row_height`.
+    /// Lists the widget's properties: the core properties, then `row_height` and `placeholder`.
     ///
     /// # Returns
     ///
@@ -882,10 +891,14 @@ impl Widget for ListView {
         let mut list = core_properties(self);
 
         list.push(Property::int("row_height", i64::from(self.row_height)));
+        list.push(Property::text(
+            "placeholder",
+            self.placeholder.clone().unwrap_or_default(),
+        ));
         list
     }
 
-    /// Sets a property by name; `row_height`, or else a core property.
+    /// Sets a property by name; `row_height`, `placeholder`, or else a core property.
     ///
     /// # Arguments
     ///
@@ -905,6 +918,14 @@ impl Widget for ListView {
             "row_height" => match value {
                 PropertyValue::Int(n) if (1..=i64::from(u16::MAX)).contains(n) => {
                     track(self, |w| w.set_row_height(*n as u32))
+                }
+                _ => set_core_property(self, name, value),
+            },
+            "placeholder" => match value {
+                PropertyValue::Text(text) => {
+                    let text = (!text.is_empty()).then(|| text.clone());
+
+                    track(self, |w| w.set_placeholder(text))
                 }
                 _ => set_core_property(self, name, value),
             },
@@ -1050,6 +1071,15 @@ impl Composite for ListView {
         }
 
         parts.add("scroll", ScrollBar::vertical());
+
+        // Last, so it is drawn over the (hidden) rows; shown only while the model is empty.
+        let mut empty = match self.placeholder_widget.take() {
+            Some(widget) => widget,
+            None => Box::new(EmptyText::new()),
+        };
+
+        empty.set_hidden(true);
+        parts.add_boxed(empty_state::PART, empty);
     }
 
     /// Returns the list's parts.
@@ -1144,6 +1174,12 @@ impl Composite for ListView {
         }
 
         self.update_scroll_bar(cache, parts.scroll);
+        empty_state::sync(
+            cache,
+            self.parts.get(empty_state::PART),
+            self.len == 0,
+            self.placeholder.as_deref(),
+        );
 
         let unreported = std::mem::take(&mut self.selection_unreported);
 
@@ -1204,6 +1240,18 @@ impl Composite for ListView {
             let x = frame.w.saturating_sub(DEFAULT_THICKNESS) as i32;
 
             placed.push((id, Rect::new(x, 0, DEFAULT_THICKNESS, frame.h)));
+        }
+
+        if let Some(id) = self.parts.get(empty_state::PART) {
+            placed.push((
+                id,
+                Rect::new(
+                    edge as i32,
+                    edge as i32,
+                    width,
+                    frame.h.saturating_sub(2 * edge),
+                ),
+            ));
         }
 
         placed
@@ -1293,6 +1341,8 @@ impl ListView {
             searched_at: None,
             search_timeout: TYPE_AHEAD_TIMEOUT,
             smooth: SmoothScroll::default(),
+            placeholder: None,
+            placeholder_widget: None,
         };
 
         list.set_behavior(Behavior::FOCUSABLE);
@@ -1452,6 +1502,59 @@ impl ListView {
     pub fn row_style(mut self, style: impl Fn(usize) -> RowStyle + 'static) -> Self {
         self.row_style = Some(Box::new(style));
         self
+    }
+
+    /// Sets the text shown, centered in gray and wrapped, while the model has no rows, such as
+    /// "No files yet" or "No matches".  Use it to tell an empty list from a broken one.  Without
+    /// text (and without [`ListView::placeholder_widget`]) an empty list is blank.
+    ///
+    /// # Arguments
+    ///
+    /// * `text` - The text.
+    ///
+    /// # Returns
+    ///
+    /// The list, for chaining.
+    #[must_use]
+    pub fn placeholder(mut self, text: impl Into<String>) -> Self {
+        self.placeholder = Some(text.into()).filter(|t| !t.is_empty());
+        self
+    }
+
+    /// Sets a widget shown instead of the placeholder text while the model has no rows, for an
+    /// empty state with an icon or a button.  The list sizes it to fill the rows' area.  Call it
+    /// before the list is added to a window; it is not changed afterwards.
+    ///
+    /// # Arguments
+    ///
+    /// * `widget` - The widget.
+    ///
+    /// # Returns
+    ///
+    /// The list, for chaining.
+    #[must_use]
+    pub fn placeholder_widget(mut self, widget: impl Widget) -> Self {
+        self.placeholder_widget = Some(Box::new(widget));
+        self
+    }
+
+    /// Returns the text shown while the model has no rows.
+    ///
+    /// # Returns
+    ///
+    /// The text, or `None` if there is none.
+    pub fn get_placeholder(&self) -> Option<&str> {
+        self.placeholder.as_deref()
+    }
+
+    /// Changes the text shown while the model has no rows.
+    ///
+    /// # Arguments
+    ///
+    /// * `text` - The text, or `None` for none.
+    pub fn set_placeholder(&mut self, text: Option<String>) {
+        self.placeholder = text.filter(|t| !t.is_empty());
+        self.request_arrange_parts();
     }
 
     /// Returns the number of rows in the model, as of the last time the list synchronized.

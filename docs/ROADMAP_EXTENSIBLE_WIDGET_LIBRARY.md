@@ -1783,6 +1783,8 @@ A small animated indicator for work of unknown length, for use inline or on butt
 
 **Solution / Scope.** List view and table view (and the views built on them) get `placeholder: Option<String>` and an optional placeholder widget: shown centered, in gray wrapped text (1.27 (#290)), whenever the data source has no rows; table headers stay visible. Typical text: "No files yet", "No matches". Views in other widget libraries use the same property name.
 
+*Ideas from:* Empty states in Ant Design and Material, placeholder pages in GTK and libadwaita, and empty-list messages in AppKit and WinUI. Names are Pushrod's own.
+
 #### Look and behavior (proposed)
 
 Each image shows the widget step by step, drawn in Pushrod's current style; blue notes name the event emitted. Mockups come from [`docs/mockups/generate.py`](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/mockups/generate.py): edit a frame there and re-run it to change the design, and update this section.
