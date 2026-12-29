@@ -52,6 +52,7 @@ pub use crate::scroll_bar::{ScrollBar, ScrollBarParts};
 pub use crate::separator::Separator;
 pub use crate::slider::Slider;
 pub use crate::spin_box::{SpinBox, SpinBoxParts};
+pub use crate::spinner::Spinner;
 pub use crate::split_view::sizing::Pane;
 pub use crate::split_view::{SplitDirection, SplitView, SplitViewParts};
 pub use crate::status_bar::{StatusBar, StatusBarParts};

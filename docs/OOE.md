@@ -680,7 +680,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 305 | ✅ [#119](https://github.com/KenSuenobu/rust-pushrod/issues/119) | 5.8 · `pushrod` | ? | M | Grid layout |
 | 306 | ✅ [#86](https://github.com/KenSuenobu/rust-pushrod/issues/86) | 2.17 · `pushrod` | ? | S | Switch (on/off slide toggle) |
 | 307 | ✅ [#89](https://github.com/KenSuenobu/rust-pushrod/issues/89) | 2.20 · `pushrod` | ? | S | Message bar (non-modal inline notice) |
-| 308 | ⬜ [#128](https://github.com/KenSuenobu/rust-pushrod/issues/128) | 4.10 · `pushrod` | ? | S | Busy spinner |
+| 308 | ✅ [#128](https://github.com/KenSuenobu/rust-pushrod/issues/128) | 4.10 · `pushrod` | ? | S | Busy spinner |
 | 309 | ⬜ [#291](https://github.com/KenSuenobu/rust-pushrod/issues/291) | 2.23 · `pushrod` | ? | M | Selectable label text |
 | 310 | ⬜ [#292](https://github.com/KenSuenobu/rust-pushrod/issues/292) | 2.24 · `pushrod` | ? | S | Count badge on buttons, tabs, and rows |
 | 311 | ⬜ [#293](https://github.com/KenSuenobu/rust-pushrod/issues/293) | 4.11 · `pushrod` | ? | S | Empty-state text for list, table, and other views |
@@ -6366,9 +6366,9 @@ Pushrod issues not needed by Chassis, in roadmap order, including the future tra
 
 **Show on video:**
 
-- [ ] Animates only while running and visible
-- [ ] Static fallback in outline mode
-- [ ] Fits inline with text and inside buttons
+- [x] Animates only while running and visible
+- [x] Static fallback in outline mode
+- [x] Fits inline with text and inside buttons
 
 ### Step 309: Selectable label text
 

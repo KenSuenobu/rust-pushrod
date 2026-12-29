@@ -102,6 +102,6 @@ stateDiagram-v2
 
 Inspired by: The HTML progress element; progress bars on every desktop system. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
 
-## Planned
+## See also
 
-A small inline spinner for work of unknown length is the [busy spinner issue](https://github.com/KenSuenobu/rust-pushrod/issues/128); see the [roadmap](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md).
+For a compact busy indicator that fits next to a label or inside a button, use the [Spinner](./spinner.md).

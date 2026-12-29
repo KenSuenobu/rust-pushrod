@@ -52,9 +52,9 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Animates only while running and visible
-- [ ] Static fallback in outline mode
-- [ ] Fits inline with text and inside buttons
+- [x] Animates only while running and visible
+- [x] Static fallback in outline mode
+- [x] Fits inline with text and inside buttons
 
 ## Depends on
 

@@ -25,7 +25,7 @@ use pushrod_showcase::shell::{self, ShowcaseState};
 use pushrod_showcase::web;
 
 /// A window tall enough to show every page button without scrolling the list.
-const TALL_H: u32 = 1700;
+const TALL_H: u32 = 1800;
 
 /// The pages that show a browser note, with the note each shows.
 const NOTED: [(&str, &str); 6] = [

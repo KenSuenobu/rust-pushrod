@@ -173,7 +173,7 @@ widget adds its row here when it is added.
 | [Separator](docs/widgets/separator.md) | Shipped | Separators in Qt, GTK, Windows, and the classic Mac. |
 | [Slider](docs/widgets/slider.md) | Shipped | Sliders on AmigaOS, Motif, NeXTSTEP, Qt, and GTK. |
 | [Spin Box](docs/widgets/spin-box.md) | Shipped | Spin buttons in Motif, Windows, Qt, and GTK; little arrows on the Mac; numeric fields on AmigaOS. |
-| [Spinner](docs/widgets/spinner.md) | Planned | Busy spinners on the Mac, in Qt and GTK, and the indeterminate HTML progress element. |
+| [Spinner](docs/widgets/spinner.md) | Shipped | Busy spinners on the Mac, in Qt and GTK, and the indeterminate HTML progress element. |
 | [Split View](docs/widgets/split-view.md) | Shipped | Split views on NeXTSTEP and the Mac, paned windows in Motif, splitters in Qt and GTK. |
 | [Status Bar](docs/widgets/status-bar.md) | Shipped | Status bars in Windows, Qt, and GTK. |
 | [Switch](docs/widgets/switch.md) | Shipped | GTK switches; mobile settings switches. |

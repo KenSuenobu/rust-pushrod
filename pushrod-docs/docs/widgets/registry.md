@@ -45,6 +45,7 @@ Every type also accepts `x`, `y`, `width`, `height`, `hidden`, and `color`.
 | `pushrod.image_button` | `image` (path), `text` (optional) |
 | `pushrod.link_label` | `text`, `target` (a URL, optional), `visited` |
 | `pushrod.progress_bar` | `max` (default 100), `value` |
+| `pushrod.spinner` | `running`, `hide_when_stopped` |
 | `pushrod.slider` | `min` (default 0), `max` (default 100), `step`, `value`, `vertical` |
 | `pushrod.separator` | `vertical` |
 | `pushrod.text_field` | none |
