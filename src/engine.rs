@@ -94,7 +94,7 @@ use crate::widget::{Widget, WidgetId};
 use crate::window::{App, AppLink, WindowId};
 use std::any::Any;
 use std::cell::RefCell;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
@@ -225,6 +225,18 @@ fn set_loop_mask(current: &mut EventMask, widgets: &mut WidgetCache, mask: Event
 /// IDs are unique within an [`Engine`] and are never reused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct CallbackId(pub u64);
+
+/// Which callbacks are silenced and which are waiting to be removed.
+///
+/// A [`Ui`] borrows it, because the registry itself is borrowed while callbacks run.
+#[derive(Debug, Default)]
+struct CallbackHandles {
+    /// Callbacks that are skipped until unblocked.
+    blocked: HashSet<CallbackId>,
+    /// Callbacks a running callback asked to remove; they are taken out once it returns, and
+    /// skipped until then.
+    disconnected: Vec<CallbackId>,
+}
 
 /// A callback stored in the registry; typed `on_*` methods wrap their closure into this form.
 type RegistryCallback<S> = Box<dyn FnMut(&mut S, &mut Ui<S>, &Event)>;
@@ -358,6 +370,7 @@ pub struct Ui<'a, S = ()> {
     title: &'a mut WindowTitle,
     layout_state: &'a mut StateStore,
     locale_chosen: &'a mut bool,
+    handles: &'a mut CallbackHandles,
     window: WindowId,
     app: Option<&'a AppLink<S>>,
 }
@@ -1397,6 +1410,113 @@ impl<'a, S> Ui<'a, S> {
         self.bindings.remove(self.widgets, id)
     }
 
+    /// Removes a callback, so that it never runs again.
+    ///
+    /// The callback is skipped from now on, even for the rest of the event being delivered, and
+    /// taken out of the registry once the running callbacks return.  Disconnecting a callback
+    /// that is already gone does nothing.  It queues [`EngineEvent::CallbackDisconnected`] when a
+    /// callback was removed.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The handle an `on_*` method returned.
+    pub fn disconnect(&mut self, id: CallbackId) {
+        if !self.handles.disconnected.contains(&id) {
+            self.handles.disconnected.push(id);
+        }
+    }
+
+    /// Silences a callback until [`Ui::unblock`] is called.  Events it would have received while
+    /// blocked are dropped, not saved for later.
+    ///
+    /// Use it, or [`Ui::blocked`], when code changes a `Widget` that has a change callback of its
+    /// own, to keep the callback from answering the code's own change.  It queues
+    /// [`EngineEvent::CallbackBlocked`] when the callback was not blocked already.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The handle an `on_*` method returned.
+    pub fn block(&mut self, id: CallbackId) {
+        if self.handles.blocked.insert(id) {
+            self.widgets
+                .queue_event(Event::Engine(EngineEvent::CallbackBlocked { callback: id }));
+        }
+    }
+
+    /// Lets a blocked callback run again.  Does nothing if it is not blocked.  It queues
+    /// [`EngineEvent::CallbackUnblocked`] when the callback was blocked.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The handle an `on_*` method returned.
+    pub fn unblock(&mut self, id: CallbackId) {
+        if self.handles.blocked.remove(&id) {
+            self.widgets
+                .queue_event(Event::Engine(EngineEvent::CallbackUnblocked {
+                    callback: id,
+                }));
+        }
+    }
+
+    /// Reports whether a callback is blocked.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The handle an `on_*` method returned.
+    ///
+    /// # Returns
+    ///
+    /// `true` while the callback is blocked.
+    pub fn is_blocked(&self, id: CallbackId) -> bool {
+        self.handles.blocked.contains(&id)
+    }
+
+    /// Runs `work` with a callback blocked, then puts the callback back as it was.
+    ///
+    /// The callback is unblocked afterwards even when `work` returns early (with `?` inside the
+    /// closure) or panics; a callback that was already blocked stays blocked.  Pass the `Ui` the
+    /// closure receives, not the outer one.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The handle an `on_*` method returned.
+    /// * `work` - Runs with the callback blocked.
+    ///
+    /// # Returns
+    ///
+    /// Whatever `work` returns.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    ///
+    /// let mut engine: Engine<u32> = Engine::new(size(320, 200), 30);
+    /// let handle = engine.on_click(0, |count, _ui| *count += 1);
+    ///
+    /// engine.on_idle(move |_count, ui| {
+    ///     // Set a value here without answering our own change.
+    ///     ui.blocked(handle, |ui| assert!(ui.is_blocked(handle)));
+    ///     assert!(!ui.is_blocked(handle));
+    /// });
+    /// ```
+    pub fn blocked<R>(&mut self, id: CallbackId, work: impl FnOnce(&mut Self) -> R) -> R {
+        let was_blocked = self.handles.blocked.contains(&id);
+        self.block(id);
+
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(&mut *self)));
+
+        if !was_blocked {
+            self.unblock(id);
+        }
+
+        match outcome {
+            Ok(value) => value,
+            Err(payload) => std::panic::resume_unwind(payload),
+        }
+    }
+
     /// Gives the keyboard focus to a `Widget`.  See [`WidgetCache::set_focus`].
     ///
     /// # Arguments
@@ -1748,6 +1868,7 @@ pub struct Engine<S = ()> {
     registry: Registry<S>,
     widget_registry: WidgetRegistry,
     next_callback_id: u64,
+    handles: CallbackHandles,
     event_callbacks: Vec<EventCallback<S>>,
     engine_callbacks: Vec<(Option<Vec<EngineEventKind>>, EngineEventCallback<S>)>,
     custom_callbacks: Vec<CustomCallback<S>>,
@@ -1893,6 +2014,7 @@ impl<S> Engine<S> {
             registry: HashMap::new(),
             widget_registry: WidgetRegistry::new(),
             next_callback_id: 0,
+            handles: CallbackHandles::default(),
             event_callbacks: Vec::new(),
             engine_callbacks: Vec::new(),
             custom_callbacks: Vec::new(),
@@ -2588,6 +2710,7 @@ impl<S> Engine<S> {
                 title: &mut self.title,
                 layout_state: &mut self.layout_state,
                 locale_chosen: &mut self.locale_chosen,
+                handles: &mut self.handles,
                 window: self.window,
                 app: self.app.as_ref(),
             };
@@ -2629,6 +2752,7 @@ impl<S> Engine<S> {
             title: &mut self.title,
             layout_state: &mut self.layout_state,
             locale_chosen: &mut self.locale_chosen,
+            handles: &mut self.handles,
             window: self.window,
             app: self.app.as_ref(),
         };
@@ -3680,6 +3804,77 @@ impl<S> Engine<S> {
             .or_default()
             .push((callback_id, callback));
         callback_id
+    }
+
+    /// Removes a callback registered with an `on_*` method, so that it never runs again.
+    ///
+    /// A callback that is running right now finishes first.  Disconnecting a callback that is
+    /// already gone does nothing.  Call [`Ui::disconnect`] from inside a callback.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The handle the `on_*` method returned.
+    ///
+    /// # Returns
+    ///
+    /// `true` if a callback was removed.  It also queues [`EngineEvent::CallbackDisconnected`].
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    ///
+    /// let mut engine: Engine<u32> = Engine::new(size(320, 200), 30);
+    /// let handle = engine.on_click(0, |clicks, _ui| *clicks += 1);
+    ///
+    /// assert!(engine.disconnect(handle));
+    /// assert!(!engine.disconnect(handle));
+    /// ```
+    pub fn disconnect(&mut self, id: CallbackId) -> bool {
+        let removed = self.remove_callback(id);
+
+        if removed {
+            self.widget_cache
+                .queue_event(Event::Engine(EngineEvent::CallbackDisconnected {
+                    callback: id,
+                }));
+        }
+
+        removed
+    }
+
+    /// Takes a callback out of the registry, and forgets that it was blocked.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the registry held the callback.
+    fn remove_callback(&mut self, id: CallbackId) -> bool {
+        let mut removed = false;
+
+        for callbacks in self.registry.values_mut() {
+            let before = callbacks.len();
+
+            callbacks.retain(|(callback, _)| *callback != id);
+            removed |= callbacks.len() != before;
+        }
+
+        self.registry.retain(|_, callbacks| !callbacks.is_empty());
+        self.handles.blocked.remove(&id);
+
+        removed
+    }
+
+    /// Removes the callbacks that running callbacks asked to disconnect through [`Ui::disconnect`].
+    fn apply_disconnects(&mut self) {
+        for id in std::mem::take(&mut self.handles.disconnected) {
+            if self.remove_callback(id) {
+                self.widget_cache
+                    .queue_event(Event::Engine(EngineEvent::CallbackDisconnected {
+                        callback: id,
+                    }));
+            }
+        }
     }
 
     /// Registers a callback that runs when a `Widget` is clicked.
@@ -5280,6 +5475,7 @@ impl<S> Engine<S> {
             title: &mut self.title,
             layout_state: &mut self.layout_state,
             locale_chosen: &mut self.locale_chosen,
+            handles: &mut self.handles,
             window: self.window,
             app: self.app.as_ref(),
         };
@@ -5502,6 +5698,7 @@ impl<S> Engine<S> {
                     title: &mut self.title,
                     layout_state: &mut self.layout_state,
                     locale_chosen: &mut self.locale_chosen,
+                    handles: &mut self.handles,
                     window: self.window,
                     app: self.app.as_ref(),
                 };
@@ -5541,6 +5738,7 @@ impl<S> Engine<S> {
                     title: &mut self.title,
                     layout_state: &mut self.layout_state,
                     locale_chosen: &mut self.locale_chosen,
+                    handles: &mut self.handles,
                     window: self.window,
                     app: self.app.as_ref(),
                 };
@@ -5608,6 +5806,7 @@ impl<S> Engine<S> {
             title: &mut self.title,
             layout_state: &mut self.layout_state,
             locale_chosen: &mut self.locale_chosen,
+            handles: &mut self.handles,
             window: self.window,
             app: self.app.as_ref(),
         }
@@ -6120,6 +6319,8 @@ impl<S> Engine<S> {
 
     /// Delivers a generated `Event` to the callbacks.
     fn fire(&mut self, event: &Event, state: &mut S) {
+        // Disconnects asked for by timer, idle and start callbacks.
+        self.apply_disconnects();
         self.run_modal_callback(event, state);
         self.run_action_hooks(event);
         self.run_undo_hooks(event, state);
@@ -6143,6 +6344,7 @@ impl<S> Engine<S> {
             title: &mut self.title,
             layout_state: &mut self.layout_state,
             locale_chosen: &mut self.locale_chosen,
+            handles: &mut self.handles,
             window: self.window,
             app: self.app.as_ref(),
         };
@@ -6175,7 +6377,13 @@ impl<S> Engine<S> {
         if let Some(id) = target
             && let Some(callbacks) = self.registry.get_mut(&(id, event.kind()))
         {
-            for (_, callback) in callbacks.iter_mut() {
+            for (callback_id, callback) in callbacks.iter_mut() {
+                if ui.handles.blocked.contains(callback_id)
+                    || ui.handles.disconnected.contains(callback_id)
+                {
+                    continue;
+                }
+
                 callback(state, &mut ui, event);
             }
         }
@@ -6210,6 +6418,8 @@ impl<S> Engine<S> {
                     .queue_event(Event::Engine(EngineEvent::EventFilterRemoved { filter }));
             }
         }
+
+        self.apply_disconnects();
     }
 
     /// Runs the application on a backend until the window is closed or a callback calls `shutdown`.

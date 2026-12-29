@@ -3319,6 +3319,8 @@ SystemEvent(id, sdl_event) ->  PointerPressed / PointerReleased / PointerMoved {
 
 **Solution / Scope.** All `on_*` methods return `CallbackId`; `engine.disconnect(id)`, `ui.block(id)`, `ui.unblock(id)`, and a scoped `ui.blocked(id, || ..)`.
 
+**Status:** done (#99). `Engine::disconnect`, `Ui::disconnect`, `Ui::block`, `Ui::unblock`, `Ui::is_blocked`, and `Ui::blocked(id, |ui| ..)` (the closure takes the `Ui`, so it can change widgets; the callback is restored on early return and on panic). Engine events: `CallbackDisconnected`, `CallbackBlocked`, `CallbackUnblocked`. Tests: `pushrod-widgets/tests/callback_handles.rs`.
+
 **Acceptance Criteria.**
 
 - Disconnect removes; block suppresses until unblock

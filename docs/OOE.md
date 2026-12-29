@@ -676,7 +676,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 
 | # | Ticket | Code · area | Parallel | Effort | What and why |
 | --- | --- | --- | --- | --- | --- |
-| 304 | ⬜ [#99](https://github.com/KenSuenobu/rust-pushrod/issues/99) | 9.7 · `pushrod` | ? | M | Callback handles: disconnect, block, and unblock |
+| 304 | ✅ [#99](https://github.com/KenSuenobu/rust-pushrod/issues/99) | 9.7 · `pushrod` | ? | M | Callback handles: disconnect, block, and unblock |
 | 305 | ⬜ [#119](https://github.com/KenSuenobu/rust-pushrod/issues/119) | 5.8 · `pushrod` | ? | M | Grid layout |
 | 306 | ⬜ [#86](https://github.com/KenSuenobu/rust-pushrod/issues/86) | 2.17 · `pushrod` | ? | S | Switch (on/off slide toggle) |
 | 307 | ⬜ [#89](https://github.com/KenSuenobu/rust-pushrod/issues/89) | 2.20 · `pushrod` | ? | S | Message bar (non-modal inline notice) |
@@ -6298,8 +6298,8 @@ Pushrod issues not needed by Chassis, in roadmap order, including the future tra
 
 **Show on video:**
 
-- [ ] Disconnect removes; block suppresses until unblock
-- [ ] Scoped blocking restores state even on early return
+- [x] Disconnect removes; block suppresses until unblock
+- [x] Scoped blocking restores state even on early return
 
 ### Step 305: Grid layout
 
