@@ -278,3 +278,19 @@ fn turning_selectable_off_clears_the_selection() {
     cache.get_as_mut::<Text>(id).unwrap().set_selectable(false);
     assert_eq!(get(&cache, id).selected_text(), "");
 }
+
+#[test]
+fn changing_the_text_clears_the_selection() {
+    let (mut cache, id) = cache_with(Text::new("Disk full").selectable(true).size(200, 20));
+
+    cache.handle_event(down(after(1), TEXT_Y, 1));
+    cache.handle_event(up(after(1), TEXT_Y));
+    key(&mut cache, Key::Char('a'), Modifiers::CTRL);
+    assert_eq!(get(&cache, id).selected_text(), "Disk full");
+
+    cache
+        .get_as_mut::<Text>(id)
+        .unwrap()
+        .set_text("Other".to_string());
+    assert_eq!(get(&cache, id).selected_text(), "");
+}

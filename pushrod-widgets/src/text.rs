@@ -881,6 +881,8 @@ impl Text {
     /// * `msg` - The new text.
     pub fn set_text(&mut self, msg: String) {
         self.msg = msg;
+        self.selection = None;
+        self.dragging = false;
         self.request_layout();
         self.set_invalidated(true);
     }
@@ -944,6 +946,8 @@ impl Text {
     pub fn set_wrap(&mut self, wrap: Wrap) {
         if self.wrap != wrap {
             self.wrap = wrap;
+            self.selection = None;
+            self.dragging = false;
             self.request_layout();
             self.set_invalidated(true);
         }
