@@ -15,6 +15,8 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-28
+
 ### Fixed
 
 - [0] Chassis's assistant knows `set_action_shortcut`, which its API summary left out [kenji]

@@ -1,6 +1,6 @@
 [package]
 name = "pushrod-extra-showcase"
-version = "0.5.12"
+version = "0.5.13"
 description = "The Pushrod Extra Showcase: an interactive demo of every extra widget"
 publish = false
 edition.workspace = true
@@ -20,10 +20,10 @@ path = "src/main.rs"
 # The showcase shell (page list, page area, event log, property panel, source view) comes from
 # pushrod-showcase; the pages come from this crate.
 [dependencies]
-pushrod = { path = "..", version = "1.1.4" }
-pushrod-widgets = { path = "../pushrod-widgets", version = "1.1.4" }
-pushrod-extra-widgets = { path = "../pushrod-extra-widgets", version = "0.6.16" }
-pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.1.4" }
+pushrod = { path = "..", version = "1.2.0" }
+pushrod-widgets = { path = "../pushrod-widgets", version = "1.2.0" }
+pushrod-extra-widgets = { path = "../pushrod-extra-widgets", version = "0.6.17" }
+pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.2.0" }
 pushrod-showcase = { path = "../pushrod-showcase", version = "0.5.16" }
 # The Activity List page's job icons.
 pushrod-icons = { path = "../pushrod-icons", version = "0.1.0" }
