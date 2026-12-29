@@ -679,7 +679,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 304 | ✅ [#99](https://github.com/KenSuenobu/rust-pushrod/issues/99) | 9.7 · `pushrod` | ? | M | Callback handles: disconnect, block, and unblock |
 | 305 | ✅ [#119](https://github.com/KenSuenobu/rust-pushrod/issues/119) | 5.8 · `pushrod` | ? | M | Grid layout |
 | 306 | ✅ [#86](https://github.com/KenSuenobu/rust-pushrod/issues/86) | 2.17 · `pushrod` | ? | S | Switch (on/off slide toggle) |
-| 307 | ⬜ [#89](https://github.com/KenSuenobu/rust-pushrod/issues/89) | 2.20 · `pushrod` | ? | S | Message bar (non-modal inline notice) |
+| 307 | ✅ [#89](https://github.com/KenSuenobu/rust-pushrod/issues/89) | 2.20 · `pushrod` | ? | S | Message bar (non-modal inline notice) |
 | 308 | ⬜ [#128](https://github.com/KenSuenobu/rust-pushrod/issues/128) | 4.10 · `pushrod` | ? | S | Busy spinner |
 | 309 | ⬜ [#291](https://github.com/KenSuenobu/rust-pushrod/issues/291) | 2.23 · `pushrod` | ? | M | Selectable label text |
 | 310 | ⬜ [#292](https://github.com/KenSuenobu/rust-pushrod/issues/292) | 2.24 · `pushrod` | ? | S | Count badge on buttons, tabs, and rows |
@@ -6348,9 +6348,9 @@ Pushrod issues not needed by Chassis, in roadmap order, including the future tra
 
 **Show on video:**
 
-- [ ] Shows, hides, and dismisses
-- [ ] Action buttons fire callbacks
-- [ ] Parts are retrievable and modifiable as described
+- [x] Shows, hides, and dismisses
+- [x] Action buttons fire callbacks
+- [x] Parts are retrievable and modifiable as described
 
 ### Step 308: Busy spinner
 

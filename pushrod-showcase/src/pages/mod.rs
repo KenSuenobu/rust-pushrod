@@ -50,6 +50,7 @@ mod link_label;
 mod list_view;
 mod localization;
 mod menu;
+mod message_bar;
 mod panel;
 mod pointer_shapes;
 mod progress_bar;
@@ -103,6 +104,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(glyph_button::GlyphButtonPage);
     registry.register(slider::SliderPage);
     registry.register(switch::SwitchPage);
+    registry.register(message_bar::MessageBarPage);
     registry.register(spin_box::SpinBoxPage);
     registry.register(table_view::TableViewPage);
     registry.register(list_view::ListViewPage);
