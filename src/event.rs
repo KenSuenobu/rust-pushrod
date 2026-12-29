@@ -95,6 +95,7 @@ use crate::binding::BindingId;
 use crate::design::DesignChangeKind;
 use crate::dnd::DragPayload;
 use crate::drawing_mode::{DrawingMode, DrawingModeReason, DrawingModeState};
+use crate::engine::CallbackId;
 use crate::error::Error;
 use crate::filter::{FilterId, FilterTarget};
 use crate::geometry::{Point, Rect, Size, Vector};
@@ -489,6 +490,12 @@ pub enum EngineEventKind {
     BindingAdded,
     /// See [`EngineEvent::BindingRemoved`].
     BindingRemoved,
+    /// See [`EngineEvent::CallbackDisconnected`].
+    CallbackDisconnected,
+    /// See [`EngineEvent::CallbackBlocked`].
+    CallbackBlocked,
+    /// See [`EngineEvent::CallbackUnblocked`].
+    CallbackUnblocked,
     /// See [`EngineEvent::EventFilterAdded`].
     EventFilterAdded,
     /// See [`EngineEvent::EventFilterRemoved`].
@@ -1130,6 +1137,26 @@ pub enum EngineEvent {
         /// The binding.
         binding: BindingId,
     },
+    /// A callback was removed, with
+    /// [`Engine::disconnect`](crate::engine::Engine::disconnect) or
+    /// [`Ui::disconnect`](crate::engine::Ui::disconnect).
+    CallbackDisconnected {
+        /// The callback's handle.
+        callback: CallbackId,
+    },
+    /// A callback was silenced with [`Ui::block`](crate::engine::Ui::block).  Only a change of
+    /// state is reported: blocking a callback that is already blocked emits nothing.
+    CallbackBlocked {
+        /// The callback's handle.
+        callback: CallbackId,
+    },
+    /// A blocked callback was let run again, with
+    /// [`Ui::unblock`](crate::engine::Ui::unblock) or when
+    /// [`Ui::blocked`](crate::engine::Ui::blocked) finished.
+    CallbackUnblocked {
+        /// The callback's handle.
+        callback: CallbackId,
+    },
     /// An event filter was installed with
     /// [`Engine::add_event_filter`](crate::engine::Engine::add_event_filter).
     EventFilterAdded {
@@ -1347,6 +1374,9 @@ impl EngineEvent {
             EngineEvent::TouchRecognized { .. } => EngineEventKind::TouchRecognized,
             EngineEvent::BindingAdded { .. } => EngineEventKind::BindingAdded,
             EngineEvent::BindingRemoved { .. } => EngineEventKind::BindingRemoved,
+            EngineEvent::CallbackDisconnected { .. } => EngineEventKind::CallbackDisconnected,
+            EngineEvent::CallbackBlocked { .. } => EngineEventKind::CallbackBlocked,
+            EngineEvent::CallbackUnblocked { .. } => EngineEventKind::CallbackUnblocked,
             EngineEvent::EventFilterAdded { .. } => EngineEventKind::EventFilterAdded,
             EngineEvent::EventFilterRemoved { .. } => EngineEventKind::EventFilterRemoved,
             EngineEvent::EventFiltered { .. } => EngineEventKind::EventFiltered,
