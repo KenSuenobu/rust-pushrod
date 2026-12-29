@@ -12,20 +12,21 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! The Layers page: cache hints, the texture count and memory, and moving or hiding a widget
-//! without repainting it.
+//! The Layers page: cache hints, the texture count and memory, moving or hiding a widget
+//! without repainting it, and the dirty-rectangle redraw that copies only what changed.
 
 use super::{label, page_root};
 use crate::page::{Group, Page};
 use crate::shell::ShowcaseUi;
 use pushrod::cache::{CacheHint, WidgetCache};
 use pushrod::color::Color;
-use pushrod::event::Event;
-use pushrod::geometry::{point, size};
+use pushrod::event::{EngineEvent, Event};
+use pushrod::geometry::{Rect, point, size};
 use pushrod::widget::{Widget, WidgetId};
 use pushrod_widgets::button::Button;
 use pushrod_widgets::panel::Panel;
 use pushrod_widgets::text::Text;
+use std::cell::Cell;
 
 /// The index of the tray among the page's children.
 const TRAY: usize = 1;
@@ -48,8 +49,37 @@ const STEP: i32 = 60;
 /// The widest the box's travel across the tray goes, in pixels.
 const TRAVEL: i32 = 420;
 
+/// The index of the redraw readout among the page's children.
+const REDRAWS: usize = 7;
+
+thread_local! {
+    /// How many frames were redrawn only in part, and the last one's area, from the
+    /// [`EngineEvent::PartialRedraw`] events seen so far.
+    static PARTIAL_REDRAWS: Cell<(usize, Option<Rect>)> = const { Cell::new((0, None)) };
+}
+
 /// Layers: which widgets keep a texture of their own, and what that costs.
 pub struct LayersPage;
+
+/// Describes the frames redrawn only in part.
+///
+/// # Arguments
+///
+/// * `count` - How many frames were redrawn in part.
+/// * `last` - The last one's area, or `None` before the first.
+///
+/// # Returns
+///
+/// The readout text, such as `Partial redraws: 3    Last: 100 x 24 at (10, 154)`.
+fn redraw_readout(count: usize, last: Option<Rect>) -> String {
+    match last {
+        Some(area) => format!(
+            "Partial redraws: {count}    Last: {} x {} at ({}, {})",
+            area.w, area.h, area.x, area.y
+        ),
+        None => format!("Partial redraws: {count}"),
+    }
+}
 
 /// Describes the textures the window's widgets hold.
 ///
@@ -82,7 +112,7 @@ impl Page for LayersPage {
     }
 
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
-        let root = page_root(ui, size(520, 260));
+        let root = page_root(ui, size(520, 284));
 
         label(
             ui,
@@ -145,11 +175,19 @@ impl Page for LayersPage {
             500,
             "Moving or hiding the box copies textures again; nothing is repainted.",
         );
+        label(ui, root, 10, 238, 500, &redraw_readout(0, None));
 
         root
     }
 
     fn handle_event(&self, ui: &mut ShowcaseUi<'_>, root: WidgetId, event: &Event) {
+        // Counted on every frame, but shown only when a button is pressed, so showing it never
+        // causes another redraw to count.
+        if let Event::Engine(EngineEvent::PartialRedraw { area }) = event {
+            PARTIAL_REDRAWS.with(|seen| seen.set((seen.get().0 + 1, Some(*area))));
+            return;
+        }
+
         let Event::Clicked { id, .. } = event else {
             return;
         };
@@ -179,6 +217,14 @@ impl Page for LayersPage {
 
         if let Some(line) = ui.get_mut::<Text>(readout_id) {
             line.set_text(text);
+        }
+
+        let (count, last) = PARTIAL_REDRAWS.with(Cell::get);
+
+        if let Some(&redraws) = children.get(REDRAWS)
+            && let Some(line) = ui.get_mut::<Text>(redraws)
+        {
+            line.set_text(redraw_readout(count, last));
         }
     }
 

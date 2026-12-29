@@ -1268,6 +1268,36 @@ impl Backend for Sdl2Backend {
         self.canvas.clear();
     }
 
+    /// Keeps the offscreen frame of the last pass, clips it to `area` on the GPU, and clears
+    /// `area`.  Answers `false` when there is no frame to keep (the first frame, a resized
+    /// window, a GPU reset), or when the frame cannot be targeted; that error is reported
+    /// through [`Backend::take_notices`].  `area` is converted to physical pixels.
+    fn begin_partial_frame(&mut self, clear: Color, area: Rect) -> bool {
+        let physical = to_physical(area, self.scale);
+
+        match self
+            .compositor
+            .begin_partial(&mut self.canvas, to_sdl_rect(physical))
+        {
+            Ok(true) => {}
+            Ok(false) => return false,
+            Err(message) => {
+                self.report(Error::texture(message));
+                return false;
+            }
+        }
+
+        // Clearing ignores the clip rectangle, so the area is filled instead.
+        self.canvas.set_blend_mode(BlendMode::None);
+        self.canvas.set_draw_color(to_sdl_color(clear));
+
+        if let Err(message) = self.canvas.fill_rect(to_sdl_rect(physical)) {
+            self.report(Error::texture(message));
+        }
+
+        true
+    }
+
     /// A failed copy is reported through [`Backend::take_notices`] and the `Widget` is skipped.
     /// Both rectangles are converted to physical pixels.
     fn draw_widget(&mut self, id: WidgetId, source: Rect, dest: Rect) {

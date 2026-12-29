@@ -134,7 +134,7 @@ A handler is `pub fn on_<widget>_<event>(state: &mut AppState, ui: &mut Ui<'_, A
 - `fn focused_text_input_purpose(&self) -> TextInputPurpose`: Returns the kind of text the focused text editor takes (see `Widget::text_input_purpose`).
 - `fn focused_text_input_rect(&self) -> Option<Rect>`: Returns where the focused text editor's caret is, in window coordinates, for the platform's candidate window.
 - `fn composing(&self) -> Option<WidgetId>`: Returns the `Widget` an input method is composing text for.
-- `fn draw_loop(&mut self, backend: &mut dyn Backend) -> bool`: Repaints changed `Widget`s and redraws the window if anything changed.
+- `fn draw_loop(&mut self, backend: &mut dyn Backend) -> bool`: Repaints changed `Widget`s and redraws the part of the window that changed.
 
 ## `pushrod_widgets::button::Button`
 

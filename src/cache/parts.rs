@@ -405,6 +405,7 @@ impl WidgetCache {
             })
             .collect();
         let placed = placements.len();
+        let mut changed = false;
 
         for (id, rect) in placements {
             if let Some(part) = self.get_mut(id) {
@@ -413,15 +414,22 @@ impl WidgetCache {
 
                 if part.get_origin() != origin {
                     part.set_origin(origin);
+                    changed = true;
                 }
 
                 if part.get_size() != size {
                     part.set_size(size);
+                    changed = true;
                 }
             }
         }
 
-        self.needs_full_redraw = true;
+        // Arranging parts that all stay where they are changes nothing on the screen, so it
+        // leaves the frame to the dirty rectangle (see `WidgetCache::draw_loop`).
+        if changed {
+            self.needs_full_redraw = true;
+        }
+
         self.queue_event(Event::Engine(EngineEvent::PartsArranged {
             id: composite,
             placed,

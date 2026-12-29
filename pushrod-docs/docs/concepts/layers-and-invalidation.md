@@ -123,3 +123,5 @@ To keep frames cheap:
 - Give a widget that changes on most frames (a clock, a meter, a caret blinking in a large editor) `CacheHint::Own`, so it never repaints what is around it.
 - Move and hide widgets rather than repainting them: both only copy textures.
 - Lower the budget with `set_texture_budget` on memory-poor systems with many hidden pages.
+
+When only some textures change, the frame is redrawn only where they are: see [Dirty-rectangle redraw](dirty-rectangle-redraw.md).

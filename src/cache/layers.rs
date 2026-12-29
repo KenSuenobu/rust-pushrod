@@ -189,6 +189,9 @@ pub(super) struct LayerState {
     textures: HashMap<WidgetId, TextureEntry>,
     /// The most bytes of texture to keep, or `None` for no limit.
     budget: Option<u64>,
+    /// The hosts repainted since [`WidgetCache::draw_loop`] last took them, for the dirty
+    /// rectangle (see the `dirty` module).
+    pub(super) painted: HashSet<WidgetId>,
 }
 
 impl Default for LayerState {
@@ -205,6 +208,7 @@ impl Default for LayerState {
             plan: Plan::default(),
             textures: HashMap::new(),
             budget: Some(DEFAULT_TEXTURE_BUDGET),
+            painted: HashSet::new(),
         }
     }
 }
@@ -742,6 +746,7 @@ impl WidgetCache {
 
         let physical = to_physical_size(size, backend.scale_factor());
 
+        self.layers.painted.insert(host);
         self.layers.textures.insert(
             host,
             TextureEntry {

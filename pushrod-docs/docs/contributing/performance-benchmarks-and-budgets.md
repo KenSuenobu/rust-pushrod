@@ -13,8 +13,8 @@ toolkit feels slow.
 
 The benchmarks are
 [`pushrod-sdl2/benches/performance.rs`](https://github.com/KenSuenobu/rust-pushrod/blob/main/pushrod-sdl2/benches/performance.rs).
-They run headless: the engine draws through `HeadlessBackend`, and the text benchmark uses SDL's
-dummy video driver with the software renderer, so no display is needed. Timing is built in (the best
+They run headless: the engine draws through `HeadlessBackend`, and the text and dirty-rectangle
+benchmarks use SDL's dummy video driver with the software renderer, so no display is needed. Timing is built in (the best
 of five runs), so there is no extra dependency.
 
 | Name | What it measures |
@@ -22,6 +22,8 @@ of five runs), so there is no extra dependency.
 | `event_dispatch_ns` | One pointer event routed through a 148-widget gallery-like tree |
 | `frame_interactive_us` | One frame under interaction: a slider changes, a click arrives, the frame is drawn |
 | `frame_full_us` | A full redraw: every widget repainted and blitted |
+| `frame_dirty_rect_us` | One gallery frame through the SDL2 backend as a slider changes, redrawn only where it changed (see [Dirty-rectangle redraw](../concepts/dirty-rectangle-redraw.md)) |
+| `frame_full_blit_us` | The same frame with every cached texture copied again, for comparison |
 | `text_atlas_warmup_us` | The first text layout: font load and glyph atlas warm-up |
 | `text_layout_cached_ns` | A repeat layout of the same text |
 | `form_load_us` | A form of 40 label and field rows, built and drawn once |
