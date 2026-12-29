@@ -15,6 +15,8 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-28
+
 ### Added
 
 - [#99] Callbacks have handles: `Engine::disconnect`, `Ui::block`, `Ui::unblock`, and the scoped `Ui::blocked` [kenji]

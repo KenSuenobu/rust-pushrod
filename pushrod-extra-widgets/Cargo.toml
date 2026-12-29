@@ -21,9 +21,9 @@ path = "src/lib.rs"
 
 # Only the public APIs of the core and the standard widgets; never a backend.
 [dependencies]
-pushrod = { path = "..", version = "1.2.0" }
+pushrod = { path = "..", version = "1.2.1" }
 log = "0.4.21"
-pushrod-widgets = { path = "../pushrod-widgets", version = "1.2.0" }
+pushrod-widgets = { path = "../pushrod-widgets", version = "1.2.1" }
 # Today's date in the computer's time zone, which the standard library doesn't tell.
 chrono = { version = "0.4.41", default-features = false, features = ["clock"] }
 pulldown-cmark = { version = "0.13.6", default-features = false }
