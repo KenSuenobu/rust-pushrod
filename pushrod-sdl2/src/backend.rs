@@ -23,6 +23,7 @@ use crate::cursor::PointerCursor;
 use crate::font::{FontCache, FontNotice};
 use crate::image_cache::{ImageCache, ImageLimits};
 use crate::input::{InputContext, to_input_events, touch_device_type};
+use crate::mesh::MeshTextures;
 use crate::painter::{Sdl2Painter, to_sdl_color, to_sdl_rect};
 use crate::scale::{blit_rects, window_scale};
 use crate::texture::TextureStore;
@@ -160,6 +161,8 @@ pub struct Sdl2Backend {
     pointer_request: Option<PointerRequest>,
     // Declared before `canvas` so the cached textures are freed while the renderer lives.
     images: ImageCache,
+    /// The textures `Widget`s draw meshes with; declared before `canvas` for the same reason.
+    meshes: MeshTextures,
     compositor: Compositor,
     canvas: Canvas<Window>,
     /// The window's `SDL2` ID.
@@ -478,6 +481,7 @@ impl Sdl2Backend {
             clipboard_writes: 0,
             canvas,
             images,
+            meshes: MeshTextures::default(),
             compositor: Compositor::default(),
             textures: HashMap::new(),
             premultiplied,
@@ -686,7 +690,8 @@ impl Sdl2Backend {
     }
 
     /// Returns how many GPU textures the backend holds: one per painted `Widget`, the frame and
-    /// its blur chain, the glyph atlas pages, and the cached images.  A test compares it before
+    /// its blur chain, the glyph atlas pages, the cached images, and the mesh textures drawn so
+    /// far.  A test compares it before
     /// and after a GPU reset to check that nothing leaks.
     ///
     /// The same as [`Backend::live_textures`].
@@ -705,13 +710,15 @@ impl Sdl2Backend {
             + self.compositor.texture_count()
             + self.fonts.texture_count()
             + self.images.texture_count()
+            + self.meshes.texture_count()
     }
 
     /// Forgets every GPU resource after a device reset (`SDL_RENDER_DEVICE_RESET`), *without*
     /// destroying any: the device has already freed them, and with `unsafe_textures` destroying
     /// them again would be a double free.  The `Widget` textures, the compositor's frame, the
-    /// glyph atlas and the images are created again as they are next needed; the engine
-    /// repaints every `Widget` when it receives [`InputEvent::RenderDeviceReset`].
+    /// glyph atlas, the images and the mesh textures' GPU copies are created again as they are
+    /// next needed; the engine repaints every `Widget` when it receives
+    /// [`InputEvent::RenderDeviceReset`].
     fn forget_gpu_resources(&mut self) {
         for store in self.textures.values_mut() {
             store.forget();
@@ -721,6 +728,7 @@ impl Sdl2Backend {
         self.compositor.forget();
         self.fonts.forget_textures();
         self.images.forget_textures();
+        self.meshes.forget_textures();
     }
 
     /// Returns the font cache the backend draws text with.
@@ -1110,6 +1118,7 @@ impl Backend for Sdl2Backend {
         };
         let fonts = &mut self.fonts;
         let images = &mut self.images;
+        let meshes = &mut self.meshes;
         let mut painted = Vec::new();
         let mut see_through = false;
         let premultiplied = self.premultiplied;
@@ -1120,6 +1129,7 @@ impl Backend for Sdl2Backend {
             .with_texture_canvas(&mut texture, |texture_canvas| {
                 let mut painter = Sdl2Painter::new(texture_canvas, fonts)
                     .with_images(images)
+                    .with_mesh_textures(meshes)
                     .with_scale(scale)
                     .layered();
 
@@ -1204,6 +1214,7 @@ impl Backend for Sdl2Backend {
         .map_err(|e| Error::texture(e.to_string()))?;
         let fonts = &mut self.fonts;
         let images = &mut self.images;
+        let meshes = &mut self.meshes;
         let mut errors = Vec::new();
         let mut see_through = false;
         let mut pixels = Err(String::from("the picture was not drawn"));
@@ -1216,6 +1227,7 @@ impl Backend for Sdl2Backend {
 
                 let mut painter = Sdl2Painter::new(texture_canvas, fonts)
                     .with_images(images)
+                    .with_mesh_textures(meshes)
                     .with_scale(scale)
                     .layered();
 

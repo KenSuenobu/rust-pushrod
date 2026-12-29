@@ -90,6 +90,7 @@ pub mod font;
 pub mod image_cache;
 mod input;
 pub mod ledger;
+mod mesh;
 pub mod painter;
 pub mod texture;
 pub mod ttf_layout;

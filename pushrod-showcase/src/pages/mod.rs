@@ -51,6 +51,7 @@ mod link_label;
 mod list_view;
 mod localization;
 mod menu;
+mod mesh;
 mod message_bar;
 mod panel;
 mod pointer_shapes;
@@ -88,6 +89,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(focus::FocusPage);
     registry.register(layers::LayersPage);
     registry.register(pointer_shapes::PointerShapesPage);
+    registry.register(mesh::MeshPage);
     registry.register(dialogs::DialogsPage);
     registry.register(localization::LocalizationPage);
     registry.register(gestures::GesturesPage);

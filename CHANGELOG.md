@@ -15,6 +15,10 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+### Added
+
+- [#789] `Painter::draw_mesh`: colored, textured triangles on SDL2, SDL3 and headless [kenji]
+
 ## [1.2.1] - 2026-12-28
 
 ### Added

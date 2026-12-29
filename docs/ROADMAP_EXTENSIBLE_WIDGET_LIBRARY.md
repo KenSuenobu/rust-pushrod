@@ -3779,6 +3779,8 @@ Notifications are drawn by the operating system, outside the window, so under th
 
 ### 10.9 (#789): Mesh primitive in the painter
 
+**Status:** done (#789). `Painter::draw_mesh(vertices, indices, texture)` draws `MeshVertex` triangles (position, straight-alpha color, texture coordinate) blended by alpha and clipped to the widget and the painter's clip; `create_mesh_texture`, `update_mesh_texture` and `free_mesh_texture` manage `MeshTexture`s, kept by the backend across paints (and remade from memory after a GPU device reset in `pushrod-sdl2` and `pushrod-sdl3`). SDL2 and SDL3 draw with `SDL_RenderGeometry`; the headless `RasterPainter` follows SDL's software renderer, and `RecordingPainter` records `PaintCall::Mesh`. Every method has a default, so other painters keep compiling. Golden tests `pushrod-sdl2/tests/mesh.rs` and `pushrod-sdl3/tests/mesh.rs` (1x and 2x, `mesh.png` and `mesh-2x.png`), widget-tree tests in `tests/mesh.rs`, a **Meshes** Showcase page, mockup `docs/mockups/10.9-1.png`. Docs: `pushrod-docs/docs/guides/canvases.md`.
+
 **Problem Statement.** Libraries such as egui produce triangle meshes. A mesh primitive lets them draw inside a Pushrod widget on every backend, including the headless one used in tests.
 
 **Solution / Scope.**

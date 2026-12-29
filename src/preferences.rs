@@ -65,7 +65,7 @@ use crate::appearance::StateStyle;
 use crate::color::Color;
 use crate::error::Error;
 use crate::geometry::{Point, Rect, Size};
-use crate::paint::{CachePolicy, Painter, TextStyle};
+use crate::paint::{CachePolicy, MeshTexture, MeshVertex, Painter, TextStyle};
 use bitflags::bitflags;
 
 bitflags! {
@@ -727,6 +727,82 @@ impl Painter for AdjustedPainter<'_> {
     fn clip(&mut self, bounds: Option<Rect>) {
         self.inner.clip(bounds);
     }
+
+    /// Draws a mesh as it is: like an image, it is another library's picture, so high contrast
+    /// leaves its colors alone.
+    ///
+    /// # Arguments
+    ///
+    /// * `vertices` - The corners.
+    /// * `indices` - Three per triangle.
+    /// * `texture` - The texture, or `None`.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once drawn.
+    ///
+    /// # Errors
+    ///
+    /// Returns the inner painter's error.
+    fn draw_mesh(
+        &mut self,
+        vertices: &[MeshVertex],
+        indices: &[u32],
+        texture: Option<MeshTexture>,
+    ) -> Result<(), Error> {
+        self.inner.draw_mesh(vertices, indices, texture)
+    }
+
+    /// Creates a mesh texture with the inner painter.
+    ///
+    /// # Arguments
+    ///
+    /// * `size` - Its size.
+    /// * `rgba` - Its pixels.
+    ///
+    /// # Returns
+    ///
+    /// The texture.
+    ///
+    /// # Errors
+    ///
+    /// Returns the inner painter's error.
+    fn create_mesh_texture(&mut self, size: Size, rgba: &[u8]) -> Result<MeshTexture, Error> {
+        self.inner.create_mesh_texture(size, rgba)
+    }
+
+    /// Replaces part of a mesh texture with the inner painter.
+    ///
+    /// # Arguments
+    ///
+    /// * `texture` - The texture.
+    /// * `area` - The part to replace, in texels.
+    /// * `rgba` - The new pixels.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once replaced.
+    ///
+    /// # Errors
+    ///
+    /// Returns the inner painter's error.
+    fn update_mesh_texture(
+        &mut self,
+        texture: MeshTexture,
+        area: Rect,
+        rgba: &[u8],
+    ) -> Result<(), Error> {
+        self.inner.update_mesh_texture(texture, area, rgba)
+    }
+
+    /// Frees a mesh texture with the inner painter.
+    ///
+    /// # Arguments
+    ///
+    /// * `texture` - The texture.
+    fn free_mesh_texture(&mut self, texture: MeshTexture) {
+        self.inner.free_mesh_texture(texture);
+    }
 }
 
 #[cfg(test)]
@@ -880,6 +956,44 @@ mod tests {
                 PaintCall::Rect(Rect::new(0, 0, 4, 4), Color::WHITE),
                 PaintCall::Dither(Rect::new(0, 0, 2, 2), Color::WHITE, Color::BLACK),
                 PaintCall::Text(Rect::new(0, 0, 50, 20), "Hi".to_string(), Color::BLACK),
+            ]
+        );
+    }
+
+    #[test]
+    fn high_contrast_draws_meshes_and_their_textures_as_they_are() {
+        let mut p = RecordingPainter::default();
+        let adjust = PaintAdjust {
+            high_contrast: true,
+            text_scale_percent: 100,
+        };
+        let corner = MeshVertex::new(
+            crate::geometry::vector(1.0, 2.0),
+            Color::RGB(90, 90, 90),
+            crate::geometry::vector(0.0, 0.0),
+        );
+
+        adjust.run(&mut p, |p| {
+            let texture = p
+                .create_mesh_texture(Size::new(1, 1), &[1, 2, 3, 4])
+                .unwrap();
+
+            p.update_mesh_texture(texture, Rect::new(0, 0, 1, 1), &[5, 6, 7, 8])
+                .unwrap();
+            p.draw_mesh(&[corner; 3], &[0, 1, 2], Some(texture))
+                .unwrap();
+            p.free_mesh_texture(texture);
+        });
+
+        let texture = MeshTexture::from_id(1);
+
+        assert_eq!(
+            p.calls,
+            vec![
+                PaintCall::CreateMeshTexture(texture, Size::new(1, 1)),
+                PaintCall::UpdateMeshTexture(texture, Rect::new(0, 0, 1, 1)),
+                PaintCall::Mesh(3, 3, Some(texture)),
+                PaintCall::FreeMeshTexture(texture),
             ]
         );
     }

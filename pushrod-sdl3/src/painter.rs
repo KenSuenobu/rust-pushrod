@@ -28,6 +28,7 @@
 use crate::alpha::premultiply;
 use crate::font::FontCache;
 use crate::image_cache::{ImageCache, packed_pixels};
+use crate::mesh::MeshTextures;
 use crate::scale::{diagonal_offsets, dither_cells, outline_bars, scaled_font_size, straight_line};
 use pushrod::color::{Color, FontStyle};
 use pushrod::error::Error;
@@ -35,11 +36,11 @@ use pushrod::geometry::{
     Point, Rect, Size, sanitize_scale, stroke_width, to_logical_length, to_physical,
     to_physical_point,
 };
-use pushrod::paint::{self, CachePolicy, Painter, TextStyle};
-use sdl3::pixels::Color as SdlColor;
+use pushrod::paint::{self, CachePolicy, MeshTexture, MeshVertex, Painter, TextStyle};
 use sdl3::pixels::PixelFormat;
+use sdl3::pixels::{Color as SdlColor, FColor};
 use sdl3::rect::Rect as SdlRect;
-use sdl3::render::{BlendMode, Canvas, FPoint, FRect};
+use sdl3::render::{BlendMode, Canvas, FPoint, FRect, Vertex, VertexIndices};
 use sdl3::ttf::FontStyle as SdlFontStyle;
 use sdl3::video::Window;
 
@@ -54,6 +55,27 @@ use sdl3::video::Window;
 /// The `SDL3` color.
 pub fn to_sdl_color(c: Color) -> SdlColor {
     SdlColor::RGBA(c.r, c.g, c.b, c.a)
+}
+
+/// Converts a Pushrod [`Color`] to the floating-point color `SDL3` gives mesh corners, each
+/// channel from `0.0` to `1.0`.
+///
+/// # Arguments
+///
+/// * `c` - The color.
+///
+/// # Returns
+///
+/// The `SDL3` color.
+fn to_sdl_fcolor(c: Color) -> FColor {
+    let channel = |v: u8| f32::from(v) / 255.0;
+
+    FColor {
+        r: channel(c.r),
+        g: channel(c.g),
+        b: channel(c.b),
+        a: channel(c.a),
+    }
 }
 
 /// Converts a Pushrod [`Rect`] to an `SDL3` rectangle of whole pixels, used for clipping and
@@ -109,11 +131,17 @@ pub fn to_sdl_font_style(s: FontStyle) -> SdlFontStyle {
     SdlFontStyle::from_bits_truncate(s.bits() as _)
 }
 
+/// The farthest a mesh corner may be from the surface, in physical pixels, before it is pulled
+/// in: the same limit as the headless rasterizer's.
+const MESH_FAR: f32 = 16_777_216.0;
+
 /// The `SDL3` [`Painter`], drawing into a canvas (usually targeting a `Widget`'s texture).
 pub struct Sdl3Painter<'a> {
     canvas: &'a mut Canvas<Window>,
     fonts: &'a mut FontCache,
     images: Option<&'a mut ImageCache>,
+    /// The window's mesh textures; without them every mesh call that names a texture fails.
+    meshes: Option<&'a mut MeshTextures>,
     errors: Vec<Error>,
     /// Physical pixels per logical pixel.
     scale: f32,
@@ -159,6 +187,7 @@ impl<'a> Sdl3Painter<'a> {
             canvas,
             fonts,
             images: None,
+            meshes: None,
             errors: Vec::new(),
             scale: 1.0,
             see_through: false,
@@ -307,6 +336,37 @@ impl<'a> Sdl3Painter<'a> {
     pub fn with_images(mut self, images: &'a mut ImageCache) -> Self {
         self.images = Some(images);
         self
+    }
+
+    /// Gives the painter the window's mesh textures, which [`Painter::create_mesh_texture`] and
+    /// the other mesh calls use.  Without them those calls fail with [`Error::Texture`].
+    ///
+    /// # Arguments
+    ///
+    /// * `meshes` - The textures, kept by the backend across paints.
+    ///
+    /// # Returns
+    ///
+    /// The painter, for chaining.
+    #[must_use]
+    pub(crate) fn with_mesh_textures(mut self, meshes: &'a mut MeshTextures) -> Self {
+        self.meshes = Some(meshes);
+        self
+    }
+
+    /// Returns the window's mesh textures.
+    ///
+    /// # Returns
+    ///
+    /// The textures.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Texture`] if the painter was given none.
+    fn mesh_textures(&mut self) -> Result<&mut MeshTextures, Error> {
+        self.meshes
+            .as_deref_mut()
+            .ok_or_else(|| Error::texture("this painter has no mesh textures"))
     }
 
     /// Removes and returns the drawing failures since the last call.
@@ -801,6 +861,122 @@ impl Painter for Sdl3Painter<'_> {
 
         self.canvas
             .set_clip_rect(bounds.map(|b| to_sdl_rect(to_physical(b, scale))));
+    }
+
+    /// Draws a mesh with `SDL_RenderGeometry`, its positions scaled to physical pixels, blended
+    /// by alpha, and limited by the clip.
+    ///
+    /// # Arguments
+    ///
+    /// * `vertices` - The corners.
+    /// * `indices` - Three per triangle.
+    /// * `texture` - The texture, or `None`.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once drawn.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Texture`] for a mesh that cannot be drawn, an unknown texture, or a failure in
+    /// `SDL3`.
+    fn draw_mesh(
+        &mut self,
+        vertices: &[MeshVertex],
+        indices: &[u32],
+        texture: Option<MeshTexture>,
+    ) -> Result<(), Error> {
+        crate::mesh::check_mesh(vertices, indices)?;
+
+        if indices.is_empty() {
+            return Ok(());
+        }
+
+        let scale = self.scale;
+        // Pulled in from far away, as the headless rasterizer does, so `SDL` never casts a value
+        // beyond an `int`.
+        let far = |value: f32| (value * scale).clamp(-MESH_FAR, MESH_FAR);
+        let corners: Vec<Vertex> = vertices
+            .iter()
+            .map(|v| Vertex {
+                position: FPoint::new(far(v.position.x), far(v.position.y)),
+                color: to_sdl_fcolor(v.color),
+                tex_coord: FPoint::new(v.uv.x, v.uv.y),
+            })
+            .collect();
+        let gpu = match (texture, self.meshes.as_deref_mut()) {
+            (Some(texture), Some(meshes)) => Some(meshes.gpu(self.canvas, texture)?),
+            (Some(_), None) => return Err(Error::texture("this painter has no mesh textures")),
+            (None, _) => None,
+        };
+        let before = self.canvas.blend_mode();
+
+        self.canvas.set_blend_mode(BlendMode::Blend);
+
+        let result = self
+            .canvas
+            .render_geometry(&corners, gpu, VertexIndices::U32(indices));
+
+        self.canvas.set_blend_mode(before);
+
+        result.map_err(|error| Error::texture(error.to_string()))
+    }
+
+    /// Keeps a new mesh texture with the window's mesh textures.
+    ///
+    /// # Arguments
+    ///
+    /// * `size` - Its size.
+    /// * `rgba` - Its pixels.
+    ///
+    /// # Returns
+    ///
+    /// The texture.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Texture`] for an empty size, the wrong number of bytes, or a painter with no
+    /// mesh textures.
+    fn create_mesh_texture(&mut self, size: Size, rgba: &[u8]) -> Result<MeshTexture, Error> {
+        self.mesh_textures()?.create(size, rgba)
+    }
+
+    /// Replaces part of a mesh texture, in memory and on the GPU.
+    ///
+    /// # Arguments
+    ///
+    /// * `texture` - The texture.
+    /// * `area` - The part to replace.
+    /// * `rgba` - The new pixels.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once replaced.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Texture`] for an unknown texture, an area outside it, the wrong number of
+    /// bytes, a painter with no mesh textures, or a failure in `SDL3`.
+    fn update_mesh_texture(
+        &mut self,
+        texture: MeshTexture,
+        area: Rect,
+        rgba: &[u8],
+    ) -> Result<(), Error> {
+        self.mesh_textures()?.update(texture, area, rgba)
+    }
+
+    /// Frees a mesh texture and its GPU copy.
+    ///
+    /// # Arguments
+    ///
+    /// * `texture` - The texture.
+    fn free_mesh_texture(&mut self, texture: MeshTexture) {
+        if let Some(meshes) = self.meshes.as_deref_mut() {
+            // SAFETY: the painter borrows the canvas, so the renderer that made the GPU copy is
+            // alive.
+            unsafe { meshes.free(texture) };
+        }
     }
 }
 

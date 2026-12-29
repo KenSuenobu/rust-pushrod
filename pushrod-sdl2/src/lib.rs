@@ -88,6 +88,7 @@ pub mod font;
 pub mod image_cache;
 mod input;
 pub mod ledger;
+mod mesh;
 mod native_dialogs;
 pub mod painter;
 pub mod preferences;
