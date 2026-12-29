@@ -497,6 +497,16 @@ pub static PAGES: &[PageInfo] = &[
         setup
     ),
     page!(
+        grid_layout_page,
+        grid_layout_page_wiring,
+        GRID_LAYOUT_PAGE,
+        "Grid Layout",
+        Layouts,
+        [],
+        "A keypad in rows and columns; drag the slider to stretch the columns.",
+        setup
+    ),
+    page!(
         right_to_left_layout_page,
         right_to_left_layout_page_wiring,
         RIGHT_TO_LEFT_LAYOUT_PAGE,

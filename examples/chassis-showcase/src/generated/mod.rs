@@ -20,6 +20,7 @@ pub mod form_validation_page_wiring;
 pub mod frame_page_wiring;
 pub mod gestures_page_wiring;
 pub mod glyph_button_page_wiring;
+pub mod grid_layout_page_wiring;
 pub mod group_box_page_wiring;
 pub mod icon_page_wiring;
 pub mod ids;

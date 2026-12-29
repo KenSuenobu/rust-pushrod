@@ -199,6 +199,38 @@ fn the_flow_layout_wraps_its_tags_and_reflows_when_narrowed() {
 }
 
 #[test]
+fn the_grid_layout_spans_the_zero_key_and_stretches_when_widened() {
+    use ids::grid_layout_page as w;
+
+    let (mut engine, mut state) = start();
+
+    open(&mut engine, &mut state, "Grid Layout");
+
+    let widths = |engine: &mut Engine<AppState>, panel| {
+        let keys = engine.widgets().children_of(panel).to_vec();
+
+        keys.iter()
+            .map(|id| engine.widgets().get(*id).unwrap().get_size().w)
+            .collect::<Vec<u32>>()
+    };
+    let narrow = widths(&mut engine, widget(&state, w::NARROW));
+    let wide = widths(&mut engine, widget(&state, w::WIDE));
+
+    // The display spans the four columns; child 13 is the 0 key, two columns wide.
+    assert_eq!(narrow[0], 196, "a 220 pixel keypad less its margins");
+    assert_eq!(narrow[13], narrow[1] + narrow[2] + 6, "as in the mockup");
+    assert!(wide[1] > narrow[1], "the wide keypad's columns stretch");
+
+    // Press the far left of the slider's track: the wide keypad narrows to 220 pixels.
+    let origin = engine.widgets().absolute_origin(widget(&state, w::WIDTH));
+
+    click_at(&mut engine, &mut state, point(origin.x + 1, origin.y + 12));
+    settle(&mut engine);
+
+    assert_eq!(widths(&mut engine, widget(&state, w::WIDE)), narrow);
+}
+
+#[test]
 fn the_form_layout_reflows_when_the_form_is_narrowed() {
     use ids::form_layout_page as w;
 

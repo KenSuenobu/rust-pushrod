@@ -336,7 +336,7 @@ pub(super) struct Share {
 /// # Returns
 ///
 /// One length per child.
-fn distribute(room: u32, shares: &[Share]) -> Vec<u32> {
+pub(super) fn distribute(room: u32, shares: &[Share]) -> Vec<u32> {
     let mut lengths: Vec<u32> = shares.iter().map(|s| s.preferred).collect();
     let wanted: u64 = lengths.iter().map(|&l| l as u64).sum();
     let room = room as u64;

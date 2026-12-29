@@ -39,6 +39,7 @@ mod form_validation;
 mod frame;
 mod gestures;
 mod glyph_button;
+mod grid;
 mod group_box;
 mod icon_widget;
 mod image_button;
@@ -114,6 +115,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(row_and_column::RowAndColumnPage);
     registry.register(form_layout::FormLayoutPage);
     registry.register(flow::FlowPage);
+    registry.register(grid::GridPage);
     registry.register(right_to_left::RightToLeftPage);
     registry.register(resource_form::ResourceFormPage);
     registry.register(form_validation::FormValidationPage);

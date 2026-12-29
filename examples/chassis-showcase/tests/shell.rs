@@ -200,8 +200,9 @@ fn the_resource_file_names_no_file_of_the_computer_it_was_made_on() {
                 value: FormValue::Text(text),
             } = property
             {
+                // A lone "/" is a label, such as a calculator's divide key, not a file.
                 assert!(
-                    !Path::new(text).is_absolute(),
+                    text == "/" || !Path::new(text).is_absolute(),
                     "{name} of a {} holds the path {text}",
                     object.type_name
                 );

@@ -33,7 +33,7 @@ use pushrod_widgets::text_field::TextField;
 
 /// Builds the shell headlessly and runs the first idle pass.
 fn start() -> (Engine<ShowcaseState>, ShowcaseState) {
-    let mut engine: Engine<ShowcaseState> = Engine::new(size(1100, 1600), 30);
+    let mut engine: Engine<ShowcaseState> = Engine::new(size(1100, 1800), 30);
     let mut state = shell::build(&mut engine, None);
 
     engine.run_idle(&mut state);
@@ -43,7 +43,7 @@ fn start() -> (Engine<ShowcaseState>, ShowcaseState) {
 
 /// Draws frames until the layout settles.
 fn settle(engine: &mut Engine<ShowcaseState>) {
-    let mut backend = HeadlessBackend::new(size(1100, 1600));
+    let mut backend = HeadlessBackend::new(size(1100, 1800));
 
     for _ in 0..3 {
         engine.widgets().draw_loop(&mut backend);
@@ -231,6 +231,35 @@ fn the_flow_layout_wraps_its_tags_and_reflows_when_narrowed() {
     settle(&mut engine);
 
     assert_eq!(rows(&mut engine), 3, "a narrow panel wraps onto more rows");
+}
+
+#[test]
+fn the_grid_layout_spans_the_zero_key_and_stretches_when_widened() {
+    let (mut engine, mut state) = start();
+    let root = open(&mut engine, &mut state, "Grid Layout");
+    let slider = children_of_type::<Slider>(&mut engine, root)[0];
+    let panels = children_of_type::<Panel>(&mut engine, root);
+    let keys = |engine: &mut Engine<ShowcaseState>, panel| {
+        let keys = children_of_type::<Button>(engine, panel);
+
+        keys.iter()
+            .map(|id| engine.widgets().get(*id).unwrap().get_size().w)
+            .collect::<Vec<u32>>()
+    };
+    let narrow = keys(&mut engine, panels[0]);
+    let wide = keys(&mut engine, panels[1]);
+
+    // Key 12 is the 0 key: two columns and the gap between them.
+    assert_eq!(narrow[12], narrow[0] + narrow[1] + 6, "as in the mockup");
+    assert!(wide[0] > narrow[0], "the wide keypad's columns stretch");
+
+    // Press the far left of the slider's track: the wide keypad narrows to 220 pixels.
+    let origin = engine.widgets().absolute_origin(slider);
+
+    click_at(&mut engine, &mut state, point(origin.x + 1, origin.y + 12));
+    settle(&mut engine);
+
+    assert_eq!(keys(&mut engine, panels[1]), narrow);
 }
 
 #[test]
