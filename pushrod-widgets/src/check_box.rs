@@ -33,6 +33,7 @@
 //! are).
 
 use crate::indicator;
+use crate::skin::{self, Skin, SkinPart};
 use crate::theme::theme;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role, Toggled};
 use pushrod::color::Color;
@@ -65,6 +66,8 @@ const HIGH_CONTRAST_MARK_INSET: u32 = 4;
 /// See the [module documentation](self) for its behavior.
 #[derive(Debug)]
 pub struct CheckBox {
+    /// The skin of the theme the widget was built under; see [`crate::skin`].
+    skin: Skin,
     core: WidgetCore,
     style: TextStyle,
     label: String,
@@ -223,17 +226,32 @@ impl Widget for CheckBox {
 
         paint::fill(p, style.background.unwrap_or(self.get_color()));
 
-        // Inside the box: white, or black while pressed, with the mark in the opposite color.
-        let (inside, mark) =
-            paint::pressed_colors(self.is_pressed(), theme().background, theme().border);
-
-        p.fill_rect(square, inside);
-        paint::border_rect(
+        // A skin's picture replaces the box, and shows the press itself.
+        let skinned = skin::paint_part(
             p,
+            self,
+            &self.skin,
+            SkinPart::CheckBox,
+            self.state(),
             square,
-            frame,
-            style.border_width.unwrap_or(theme().border_width),
         );
+
+        // Inside the box: white, or black while pressed, with the mark in the opposite color.
+        let (inside, mark) = paint::pressed_colors(
+            !skinned && self.is_pressed(),
+            theme().background,
+            theme().border,
+        );
+
+        if !skinned {
+            p.fill_rect(square, inside);
+            paint::border_rect(
+                p,
+                square,
+                frame,
+                style.border_width.unwrap_or(theme().border_width),
+            );
+        }
 
         // The mark stays while pressed, inverted (white on black) like the box.
         if self.is_high_contrast() && self.checked && !self.indeterminate {
@@ -382,6 +400,7 @@ impl CheckBox {
         core.add_controller(ClickController::new());
 
         let mut check_box = Self {
+            skin: theme().skin.clone(),
             core,
             style: TextStyle::new(theme().font.clone(), theme().text, TextJustify::Left),
             label: label.into(),

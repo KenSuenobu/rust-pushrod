@@ -104,6 +104,7 @@ mod sealed {
     impl<S> Sealed for Ui<'_, S> {}
 }
 pub mod separator;
+pub mod skin;
 pub mod slider;
 mod smooth_scroll;
 pub mod spin_box;

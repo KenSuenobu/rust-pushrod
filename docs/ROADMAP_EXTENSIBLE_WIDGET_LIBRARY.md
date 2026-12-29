@@ -3109,6 +3109,8 @@ Placeholder: an optional theme layer for pushrod-widgets. Not scheduled; differe
 
 ### 8.2 (#75): Skins: image-based widget rendering (future)
 
+**Status:** done (#75). `pushrod::paint` has `NineSlice` (an image and four margins) and `nine_slice`, which draws it stretched to a rectangle through `Painter::image_part`, so the backend keeps one GPU texture per image. `pushrod_widgets::skin` has `Skin` (a picture per `SkinPart` and `SkinState`), carried by `Theme::skin`; a widget copies it from the theme when built. Parts: `Button` (`Button`, `GlyphButton`, `ImageButton`), `CheckBox`, `TextField`, `ProgressTrack` and `ProgressFill`; states: `Normal`, `Focused`, `Checked`, `Pressed`, `Disabled` (no hovered state: the core repaints on hover only when the style changes). A part or state without a picture, a picture that cannot be loaded, high contrast, and a background set with `Widget::set_style` all fall back to classic painting; the classic theme's skin is empty. Tests in `pushrod-widgets/tests/skin.rs`; Showcase: the **Skins** page, with the sample skin "Pebble" (`assets/skin/`, drawn by `scripts/generate_skin_images.py`). Docs: `pushrod-docs/docs/concepts/skins.md`.
+
 **Problem Statement.** Skins are a long-term goal.
 
 **Solution / Scope.** When scheduled: nine-slice GPU textures per widget kind and state, falling back to classic painting.

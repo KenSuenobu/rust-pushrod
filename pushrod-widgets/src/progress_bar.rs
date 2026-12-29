@@ -39,6 +39,7 @@
 //! The bar emits no events and takes no input; set it with [`ProgressBar::set_value`], often from
 //! a custom event.
 
+use crate::skin::{self, Skin, SkinPart};
 use crate::theme::theme;
 use pushrod::accessibility::{AccessInfo, NumericValue, Role};
 use pushrod::color::Color;
@@ -83,6 +84,8 @@ const STRIPE: i32 = 4;
 /// ```
 #[derive(Debug)]
 pub struct ProgressBar {
+    /// The skin of the theme the widget was built under; see [`crate::skin`].
+    skin: Skin,
     core: WidgetCore,
     max: f64,
     value: Option<f64>,
@@ -209,8 +212,18 @@ impl Widget for ProgressBar {
         let frame = style.border_color.unwrap_or(theme().border);
         let ink = style.foreground.unwrap_or(theme().text);
 
-        paint::fill(p, style.background.unwrap_or(theme().background));
-        paint::border(p, bounds, frame, 1);
+        // A skin's picture replaces the fill and the border of the track.
+        if !skin::paint_part(
+            p,
+            self,
+            &self.skin,
+            SkinPart::ProgressTrack,
+            self.state(),
+            Rect::new(0, 0, bounds.w, bounds.h),
+        ) {
+            paint::fill(p, style.background.unwrap_or(theme().background));
+            paint::border(p, bounds, frame, 1);
+        }
 
         if bounds.w <= INSET * 2 || bounds.h <= INSET * 2 {
             return;
@@ -228,7 +241,7 @@ impl Widget for ProgressBar {
                 let width = (inner.w as f64 * fraction).round() as u32;
 
                 if width > 0 {
-                    p.fill_rect(Rect::new(inner.x, inner.y, width, inner.h), ink);
+                    self.paint_bar(p, Rect::new(inner.x, inner.y, width, inner.h), ink);
                 }
             }
             None if self.draws_outline() => Self::paint_stripes(p, inner, ink),
@@ -236,7 +249,7 @@ impl Widget for ProgressBar {
                 let block = BLOCK.min(inner.w);
                 let x = inner.x + ((inner.w - block) as f64 * self.sweep_position()).round() as i32;
 
-                p.fill_rect(Rect::new(x, inner.y, block, inner.h), ink);
+                self.paint_bar(p, Rect::new(x, inner.y, block, inner.h), ink);
             }
         }
     }
@@ -308,6 +321,7 @@ impl ProgressBar {
         core.set_event_mask(EventMask::TIMER | EventMask::ENGINE);
 
         Self {
+            skin: theme().skin.clone(),
             core,
             max,
             value: Some(0.0),
@@ -519,6 +533,21 @@ impl ProgressBar {
 
         self.phase = Duration::from_nanos((total % cycle.as_nanos()) as u64);
         self.set_invalidated(true);
+    }
+
+    /// Draws the bar (the filled part, or the busy block): the skin's picture, or else a solid
+    /// rectangle in `color`.
+    fn paint_bar(&self, p: &mut dyn Painter, bar: Rect, color: Color) {
+        if !skin::paint_part(
+            p,
+            self,
+            &self.skin,
+            SkinPart::ProgressFill,
+            self.state(),
+            bar,
+        ) {
+            p.fill_rect(bar, color);
+        }
     }
 
     /// Draws black vertical stripes (the static busy look) across `inner`.

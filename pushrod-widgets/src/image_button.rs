@@ -46,6 +46,7 @@
 //! setters reaches the parts on the next frame.
 
 use crate::button::is_activation_key;
+use crate::skin::{self, Skin, SkinPart};
 use crate::theme::theme;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role};
 use pushrod::cache::WidgetCache;
@@ -234,6 +235,8 @@ pub fn layout(position: ImagePosition, area: Size, image: Size, label: Size) -> 
 /// ```
 #[derive(Debug)]
 pub struct ImageButton {
+    /// The skin of the theme the widget was built under; see [`crate::skin`].
+    skin: Skin,
     core: WidgetCore,
     style: TextStyle,
     label: String,
@@ -405,6 +408,22 @@ impl Widget for ImageButton {
         let area = self.get_size();
         let style = self.style();
         let down = self.selected || self.checked;
+        // A skin's picture replaces the fill and the border, and shows the press itself, so the
+        // picture and the label are not inverted over it.
+        let mut skin_state = self.state();
+
+        skin_state.set(VisualState::PRESSED, self.selected);
+        skin_state.set(VisualState::CHECKED, self.checked);
+
+        let skinned = skin::paint_part(
+            p,
+            self,
+            &self.skin,
+            SkinPart::Button,
+            skin_state,
+            Rect::new(0, 0, area.w, area.h),
+        );
+        let down = down && !skinned;
         let (background, foreground) =
             paint::pressed_colors(down, self.get_color(), self.style.font_color);
         let (background, foreground) = (
@@ -422,7 +441,9 @@ impl Widget for ImageButton {
         };
         let (image_rect, label_rect) = layout(self.position, area, image, label);
 
-        paint::fill(p, background);
+        if !skinned {
+            paint::fill(p, background);
+        }
 
         if image_rect.w > 0 {
             // A picture that cannot be loaded leaves a gap; the label still draws.  A monochrome
@@ -434,12 +455,14 @@ impl Widget for ImageButton {
             paint::text_with_mnemonic(p, label_rect, font, foreground, &self.label, self.truncate);
         }
 
-        paint::border(
-            p,
-            area,
-            style.border_color.unwrap_or(theme().border),
-            style.border_width.unwrap_or(self.ring_width()),
-        );
+        if !skinned {
+            paint::border(
+                p,
+                area,
+                style.border_color.unwrap_or(theme().border),
+                style.border_width.unwrap_or(self.ring_width()),
+            );
+        }
 
         if let Some(badge) = &self.badge {
             paint::badge(
@@ -679,6 +702,7 @@ impl ImageButton {
         let (label, image) = (label.into(), image.into());
 
         let mut button = Self {
+            skin: theme().skin.clone(),
             core,
             style: TextStyle::new(theme().font.clone(), theme().text, TextJustify::Center),
             synced_label: label.clone(),

@@ -971,3 +971,59 @@ fn the_themes_page_builds_one_column_classic_and_one_in_a_custom_theme() {
     // The page goes back to the classic theme, so the rest of the Showcase is unchanged.
     assert_eq!(*theme::theme(), Theme::classic());
 }
+
+#[test]
+fn the_skins_page_paints_one_column_classic_and_one_with_the_sample_skin() {
+    use pushrod::backend::headless::{PaintCall, RecordingPainter};
+    use pushrod_widgets::check_box::CheckBox;
+    use pushrod_widgets::progress_bar::ProgressBar;
+    use pushrod_widgets::theme::{self, Theme};
+
+    let (mut engine, mut state) = start();
+    let root = open(&mut engine, &mut state, "Skins");
+    let columns = children_of_type::<Panel>(&mut engine, root);
+
+    assert_eq!(columns.len(), 2);
+
+    // How many nine-slice parts, and how many fills and outlines, a widget paints.
+    let painted = |engine: &mut Engine<ShowcaseState>, id: WidgetId| {
+        let mut p = RecordingPainter::default();
+
+        engine.widgets().get(id).unwrap().paint(&mut p);
+
+        let parts = p
+            .calls
+            .iter()
+            .filter(|call| matches!(call, PaintCall::ImagePart(..)))
+            .count();
+        let outlines = p
+            .calls
+            .iter()
+            .filter(|call| matches!(call, PaintCall::Rect(..)))
+            .count();
+
+        (parts, outlines)
+    };
+
+    let classic_button = children_of_type::<Button>(&mut engine, columns[0])[0];
+    let skinned_button = children_of_type::<Button>(&mut engine, columns[1])[0];
+
+    // The classic button draws its own border and no picture; the skinned one is nine parts
+    // of its picture and no border.
+    assert_eq!(painted(&mut engine, classic_button), (0, 1));
+    assert_eq!(painted(&mut engine, skinned_button), (9, 0));
+
+    let skinned_box = children_of_type::<CheckBox>(&mut engine, columns[1])[0];
+    let skinned_field = children_of_type::<TextField>(&mut engine, columns[1])[0];
+    let skinned_bar = children_of_type::<ProgressBar>(&mut engine, columns[1])[0];
+    let classic_bar = children_of_type::<ProgressBar>(&mut engine, columns[0])[0];
+
+    assert_eq!(painted(&mut engine, skinned_box).0, 9);
+    assert_eq!(painted(&mut engine, skinned_field).0, 9);
+    // The track and the bar are a picture each.
+    assert_eq!(painted(&mut engine, skinned_bar).0, 18);
+    assert_eq!(painted(&mut engine, classic_bar).0, 0);
+
+    // The page goes back to the classic theme, so the rest of the Showcase is unchanged.
+    assert_eq!(*theme::theme(), Theme::classic());
+}

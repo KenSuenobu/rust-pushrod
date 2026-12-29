@@ -40,6 +40,7 @@ flowchart LR
 | `link`, `visited_link` | A link before and after it is visited | Blue (30, 80, 170), purple (110, 60, 150) |
 | `border_width` | A frame's, group box's and boxed label's border, and a control's border where its style sets none | `1` |
 | `font` | Text, where the application sets no font | `Font::default()` |
+| `skin` | Pictures that replace the fill and border of buttons, check boxes, fields and progress bars; see [Skins](./skins.md) | Empty: everything is painted the classic way |
 
 The pressed and selected looks stay the core's inverted black and white (`paint::pressed_colors`), and the focus outline stays the core's, because the core is neutral.
 
