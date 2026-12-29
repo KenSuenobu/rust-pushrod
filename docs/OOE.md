@@ -690,7 +690,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 315 | ✅ [#148](https://github.com/KenSuenobu/rust-pushrod/issues/148) | 11.7 · `pushrod` | ? | — | Chassis: Code editor auto-indent and bracket matching |
 | 316 | ✅ [#150](https://github.com/KenSuenobu/rust-pushrod/issues/150) | 11.9 · `pushrod` | ? | — | Chassis: Code editor documentation, example, and tests |
 | 317 | ⬜ [#481](https://github.com/KenSuenobu/rust-pushrod/issues/481) | 10.7 · `pushrod` | ? | L | Tray icon with Pushrod's own artwork and a Pushrod-drawn menu (SDL3) |
-| 318 | ⬜ [#482](https://github.com/KenSuenobu/rust-pushrod/issues/482) | 10.8 · `pushrod` | ? | L | System notifications: one notify call that uses a toast when the window is visible and the system's notification when it isn't |
+| 318 | ✅ [#482](https://github.com/KenSuenobu/rust-pushrod/issues/482) | 10.8 · `pushrod` | ? | L | System notifications: one notify call that uses a toast when the window is visible and the system's notification when it isn't |
 | 334 | ⬜ [#789](https://github.com/KenSuenobu/rust-pushrod/issues/789) | 10.9 · `pushrod` | Y | M | Mesh primitive in the painter |
 | 335 | ⬜ [#790](https://github.com/KenSuenobu/rust-pushrod/issues/790) | 10.10 · `pushrod` | Y | M | SDL canvas: draw with the SDL renderer inside a widget |
 | 336 | ⬜ [#791](https://github.com/KenSuenobu/rust-pushrod/issues/791) | 10.11 · `pushrod` | Y | L | pushrod-egui: egui inside a Pushrod widget |
@@ -6538,11 +6538,11 @@ Pushrod issues not needed by Chassis, in roadmap order, including the future tra
 
 **Show on video:**
 
-- [ ] With the window visible, `ui.notify` shows a toast
-- [ ] With the window hidden or minimized, a system notification appears on Linux, macOS, and Windows
-- [ ] Clicking it raises the window and emits `NotificationActivated`
-- [ ] A setting forces toasts only or system notifications only
-- [ ] Without the `notifications` feature, `notify` falls back to toasts
+- [x] With the window visible, `ui.notify` shows a toast
+- [x] With the window hidden or minimized, a system notification appears on Linux, macOS, and Windows
+- [x] Clicking it raises the window and emits `NotificationActivated`
+- [x] A setting forces toasts only or system notifications only
+- [x] Without the `notifications` feature, `notify` falls back to toasts
 
 #### Canvases for other libraries and 3D (Epic 10, added 2026-12-20)
 

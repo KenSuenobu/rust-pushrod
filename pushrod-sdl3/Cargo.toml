@@ -21,6 +21,8 @@ path = "src/lib.rs"
 pushrod = { path = "..", version = "1.2.1" }
 log = "0.4.21"
 imagesize = "0.15.0"
+# The system's notifications, with the `notifications` feature.
+notify-rust = { version = "4.19", optional = true }
 
 [dependencies.sdl3]
 version = "0.23"
@@ -46,6 +48,9 @@ parley = ["pushrod/parley"]
 locale = ["pushrod/locale"]
 # Convert accessibility updates to AccessKit trees.
 accesskit = ["pushrod/accesskit"]
+# Send the operating system's notifications from `ui.notify` while the window is in the
+# background.  Without it, every notification is a toast.
+notifications = ["dep:notify-rust"]
 
 # docs.rs documents the optional Parley text engine too (not `bundled`, which needs CMake).
 [package.metadata.docs.rs]

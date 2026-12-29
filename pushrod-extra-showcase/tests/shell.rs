@@ -629,8 +629,8 @@ fn ctrl_shift_p_opens_the_palette_and_return_runs_a_command() {
 
     key(&mut engine, &mut state, Key::Char('p'), shift);
     // The six sample commands, the showcase's "Toggle drawers", the Undo and Redo actions the
-    // Showcase shell adds, the toasts' own Undo and "Go to Notification", and the find bars'
-    // Find and Replace.
+    // Showcase shell adds, the toasts' own Undo, "Go to Notification", and "Notify in 5 s", and
+    // the find bars' Find and Replace.
     assert!(engine.widgets().is_popup_open(id));
     assert_eq!(
         engine
@@ -639,7 +639,7 @@ fn ctrl_shift_p_opens_the_palette_and_return_runs_a_command() {
             .unwrap()
             .rows()
             .len(),
-        13
+        14
     );
 
     engine.dispatch(InputEvent::Text("sa".into()), &mut state);
@@ -3398,7 +3398,8 @@ fn the_toasts_page_shows_a_toast_and_undoes_and_reports_it() {
         .find(|&id| cache.get_as::<ToastHost>(id).is_some())
         .unwrap();
 
-    assert_eq!(buttons.len(), 5);
+    // Five toast buttons, then Notify.
+    assert_eq!(buttons.len(), 6);
     click(&mut engine, &mut state, buttons[1]);
     finish_animations(&mut engine, &mut state);
 

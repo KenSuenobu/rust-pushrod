@@ -9,6 +9,7 @@
 use pushrod::backend::headless::RecordingPainter;
 use pushrod::backend::{Backend, Waker};
 use pushrod::color::Color;
+use pushrod::desktop::notify::{Notification, NotificationId};
 use pushrod::engine::Engine;
 use pushrod::event::{EngineEvent, EventMask};
 use pushrod::file_dialog::FileDialog;
@@ -179,6 +180,13 @@ fn the_defaults_of_the_optional_methods_are_safe() {
             .show_file_dialog(&FileDialog::new(false, "."))
             .is_err(),
         "a backend without a native file dialog says so"
+    );
+    assert!(!backend.has_system_notifications());
+    assert!(
+        backend
+            .send_notification(NotificationId(1), &Notification::from("Done"), &[])
+            .is_err(),
+        "a backend without system notifications says so"
     );
     assert!(
         backend

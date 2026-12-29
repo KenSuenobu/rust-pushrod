@@ -13,9 +13,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! The Toasts page: a button for each kind of toast, as in the roadmap mockup, and a line
-//! reporting the last toast that closed.  The `ToastHost` belongs to the window (see
-//! [`crate::build`]), so toasts stay when another page opens, as in an application.
+//! The Toasts page: a button for each kind of toast, as in the roadmap mockup, a button that
+//! sends a notification after a pause (`ui.notify`: a toast while the window is in front, the
+//! system's notification while it isn't), and a line reporting the last toast that closed.  The
+//! `ToastHost` belongs to the window (see [`crate::build`]), so toasts stay when another page
+//! opens, as in an application.
 
 use std::sync::LazyLock;
 
@@ -37,6 +39,18 @@ static SOURCE: LazyLock<Option<String>> =
 
 /// The name of the action the "Contact deleted" toast offers; [`crate::build`] registers it.
 pub const UNDO: &str = "toasts.undo";
+
+/// The name of the action that sends a notification after [`NOTIFY_DELAY_SECONDS`];
+/// [`crate::build`] registers it.
+pub const NOTIFY: &str = "toasts.notify";
+
+/// How long the Notify button waits, so there is time to switch to another window.
+pub const NOTIFY_DELAY_SECONDS: u64 = 5;
+
+/// Posted [`NOTIFY_DELAY_SECONDS`] after the Notify button is clicked; [`crate::build`] answers
+/// it with `ui.notify`.
+#[derive(Debug, Clone, Copy)]
+pub struct NotifyNow;
 
 /// Each button's label, and the toast it shows.
 const BUTTONS: [(&str, &str, ToastKind); 5] = [
@@ -88,8 +102,8 @@ impl Page for ToastsPage {
         "Short-lived messages in the window's corner, with an optional action such as Undo."
     }
 
-    /// Builds the page: a button for each toast, what to try, and a line reporting the last
-    /// toast that closed.
+    /// Builds the page: a button for each toast, what to try, the Notify button, and a line
+    /// reporting the last toast that closed.
     ///
     /// # Arguments
     ///
@@ -99,7 +113,7 @@ impl Page for ToastsPage {
     ///
     /// The page's root.
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
-        let root = page_root(ui, size(560, 170));
+        let root = page_root(ui, size(560, 236));
 
         label(ui, root, 10, 10, 540, "Show a toast:");
 
@@ -124,8 +138,29 @@ impl Page for ToastsPage {
             label(ui, root, 10, y, 540, text);
         }
 
+        label(
+            ui,
+            root,
+            10,
+            124,
+            540,
+            "Send a notification, then switch to another window:",
+        );
+
+        let notify = Button::new("Notify in 5 s").at(10, 148).size(120, 26);
+
+        ui.widgets().add_child(root, Box::new(notify));
+
+        let system = if ui.has_system_notifications() {
+            "In front: a toast.  Behind: the system's notification."
+        } else {
+            "Always a toast here: run with --features notifications."
+        };
+
+        label(ui, root, 140, 152, 410, system);
+
         let mut status = Text::new("No toast has closed yet.")
-            .at(10, 134)
+            .at(10, 196)
             .size(540, 18);
 
         status.set_font_color(Color::GRAY);
@@ -134,7 +169,8 @@ impl Page for ToastsPage {
         root
     }
 
-    /// Shows a toast when one of the page's buttons is clicked, and reports each one that closes.
+    /// Shows a toast when one of the page's toast buttons is clicked, starts the notification's
+    /// pause when the Notify button is, and reports each toast that closes.
     ///
     /// # Arguments
     ///
@@ -149,6 +185,16 @@ impl Page for ToastsPage {
                 .iter()
                 .filter(|&&child| ui.get::<Button>(child).is_some())
                 .position(|child| child == id);
+
+            // The Notify button comes after the toast buttons.
+            if clicked == Some(BUTTONS.len()) {
+                if let Some(notify) = ui.actions().find_by_name(NOTIFY) {
+                    ui.trigger_action(notify);
+                }
+
+                return;
+            }
+
             let Some(&(name, text, kind)) = clicked.and_then(|index| BUTTONS.get(index)) else {
                 return;
             };

@@ -37,7 +37,9 @@ pub mod raster;
 pub mod scale;
 
 use crate::accessibility::AccessUpdate;
+use crate::action::ActionId;
 use crate::color::Color;
+use crate::desktop::notify::{Notification, NotificationId};
 use crate::error::Error;
 use crate::event::{EngineEvent, EventMask};
 use crate::file_dialog::FileDialog;
@@ -687,5 +689,54 @@ pub trait Backend {
         let _ = dialog;
 
         Err("this backend has no native file dialog".to_string())
+    }
+
+    /// Returns whether [`Backend::send_notification`] can send the operating system's
+    /// notifications.  The engine asks once, when a run loop starts.
+    ///
+    /// The default is `false`: every notification from
+    /// [`Ui::notify`](crate::engine::Ui::notify) is shown as a toast.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the backend sends them.
+    fn has_system_notifications(&self) -> bool {
+        false
+    }
+
+    /// Sends the operating system's notification, drawn by the system outside the window, with
+    /// the application's icon unless the notification names one.  The engine calls this only
+    /// when [`Backend::has_system_notifications`] is `true` and the notification's route (see
+    /// the [`notify`](crate::desktop::notify) module) sends it to the system.
+    ///
+    /// When the user clicks it, or one of its buttons, the backend raises the window and
+    /// delivers [`InputEvent::NotificationActivated`] with the same `id`.
+    ///
+    /// The default fails, for a backend without system notifications.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The notification's ID, to report back when it is clicked.
+    /// * `notification` - The title, body, and icon.  Its `actions` are already resolved into
+    ///   `buttons`.
+    /// * `buttons` - The buttons to offer, where the system shows them: each action's ID and
+    ///   label, without the mnemonic underscore.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once the system has the notification.
+    ///
+    /// # Errors
+    ///
+    /// Returns the reason it could not be sent; the engine logs it and shows a toast instead.
+    fn send_notification(
+        &mut self,
+        id: NotificationId,
+        notification: &Notification,
+        buttons: &[(ActionId, String)],
+    ) -> Result<(), String> {
+        let _ = (id, notification, buttons);
+
+        Err("this backend has no system notifications".to_string())
     }
 }

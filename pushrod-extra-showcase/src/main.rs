@@ -13,13 +13,15 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Opens the Pushrod Extra Showcase window: `cargo run -p pushrod-extra-showcase`.
+//! Opens the Pushrod Extra Showcase window: `cargo run -p pushrod-extra-showcase`.  Add
+//! `--features notifications` to run it on SDL3 with the system's notifications, which the
+//! Toasts page's Notify button sends while the window is in the background.
 
 use std::process::ExitCode;
 
 use pushrod::engine::Engine;
 use pushrod::geometry::size;
-use pushrod_sdl2::WindowSettings;
+use pushrod_showcase::backend::WindowSettings;
 use pushrod_showcase::settings;
 use pushrod_showcase::shell::{ShowcaseState, WINDOW_H, WINDOW_W};
 
@@ -37,7 +39,7 @@ fn main() -> ExitCode {
     let state =
         pushrod_extra_showcase::build(&mut engine, settings::path_for("pushrod-extra-showcase"));
 
-    match pushrod_sdl2::run(engine, window, state) {
+    match pushrod_showcase::backend::run(engine, window, state) {
         Ok(_) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{error}");

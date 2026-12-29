@@ -24,6 +24,15 @@ pushrod = { path = "..", version = "1.2.1" }
 pushrod-widgets = { path = "../pushrod-widgets", version = "1.2.1" }
 pushrod-extra-widgets = { path = "../pushrod-extra-widgets", version = "0.6.17" }
 pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.2.1" }
-pushrod-showcase = { path = "../pushrod-showcase", version = "0.5.17" }
+pushrod-showcase = { path = "../pushrod-showcase", version = "0.5.17", default-features = false }
 # The Activity List page's job icons.
 pushrod-icons = { path = "../pushrod-icons", version = "0.1.0" }
+
+# The backend the window runs on, through pushrod-showcase: SDL2 unless `sdl3` or
+# `notifications` is on.  `cargo run -p pushrod-extra-showcase --features notifications` runs on
+# SDL3 and sends the system's notifications from the Toasts page.
+[features]
+default = ["sdl2"]
+sdl2 = ["pushrod-showcase/sdl2"]
+sdl3 = ["pushrod-showcase/sdl3"]
+notifications = ["pushrod-showcase/notifications"]

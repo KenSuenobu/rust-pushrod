@@ -79,6 +79,7 @@ Nothing else changes. Only code that names a backend type needs an edit: `Sdl2Ba
 | `has_clipboard_text` | Checks without reading on Windows only | Checks without reading on Windows, macOS and Wayland |
 | [Native Open and Save dialogs](../widgets/file-chooser.md#native-chooser-on-windows-and-macos) (opt-in) | On Windows and macOS | None: Pushrod's file chooser is always used |
 | Dark or light appearance | Pushrod asks the platform | SDL3 reports it; Pushrod asks the platform for the other [preferences](../guides/system-preferences.md) |
+| [System notifications](../guides/tray-and-notifications.md) | None: every notification is a toast | With the `notifications` feature, on Linux, Windows and macOS |
 
 Choose SDL2 for systems that ship it, including older ones. Choose SDL3 for new applications and for passwords on Wayland.
 
@@ -118,6 +119,7 @@ cargo run -p pushrod-showcase --no-default-features --features sdl3
 | `set_primary_selection_text(text)`, `primary_selection_text()` | The primary selection of X11 and Wayland, the second clipboard that a middle click pastes. The engine writes it when a text field finishes a selection and reads it only to answer a middle click, and only while `Engine::set_primary_selection` is on. Optional: the defaults do nothing and read `None`. The SDL backends use `SDL_SetPrimarySelectionText` and `SDL_GetPrimarySelectionText`; the headless backend records writes and reads in `primary_selection`, `primary_selection_writes` and `primary_selection_reads`. |
 | `caps_lock()` | Whether Caps Lock is on. The default says `false`. |
 | `open_url(url)` | Opens a URL in the default handler. |
+| `has_system_notifications()`, `send_notification(id, notification, buttons)` | Sends the operating system's notification for [`ui.notify`](../guides/tray-and-notifications.md), and reports a click as `InputEvent::NotificationActivated`. None by default. |
 
 ## Input types
 

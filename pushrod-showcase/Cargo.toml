@@ -39,6 +39,8 @@ png = "0.18"
 default = ["sdl2"]
 sdl2 = ["dep:pushrod-sdl2"]
 sdl3 = ["dep:pushrod-sdl3"]
+# SDL3 with the system's notifications (`pushrod-sdl3`'s `notifications` feature).
+notifications = ["sdl3", "pushrod-sdl3/notifications"]
 # The experimental browser build: SDL2 through Emscripten, with the browser's notes on the pages
 # (`src/web.rs`).  Build it with `scripts/build_web_showcase.sh`, or
 # `cargo build -p pushrod-showcase --release --target wasm32-unknown-emscripten --no-default-features --features web`.

@@ -48,6 +48,7 @@
 //! | `parley` | Lays out text with Parley and rasterizes glyphs with swash. | Nothing extra |
 //! | `locale` | Formats numbers and dates for every locale with ICU4X. | Nothing extra |
 //! | `accesskit` | Converts accessibility updates to AccessKit trees. | Nothing extra |
+//! | `notifications` | Sends the operating system's notifications for `ui.notify` while the window is in the background ([`pushrod::desktop::notify`]); without it, every notification is a toast. | Nothing extra (at run time on Linux, a desktop notification server) |
 //!
 //! With `default-features = false` the system's `SDL3`, `SDL3_ttf`, and `SDL3_image` are used
 //! instead, loaded at run time.
@@ -90,6 +91,7 @@ pub mod font;
 pub mod image_cache;
 mod input;
 pub mod ledger;
+mod notify;
 pub mod painter;
 pub mod texture;
 pub mod ttf_layout;

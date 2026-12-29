@@ -35,10 +35,13 @@
 pub mod pages;
 
 use std::path::PathBuf;
+use std::time::Duration;
 
 use pushrod::action::{Action, Shortcut, ShortcutScope};
 use pushrod::color::Color;
+use pushrod::desktop::notify::Notification;
 use pushrod::engine::Engine;
+use pushrod::event::EventTarget;
 use pushrod::input::{Key, Modifiers};
 use pushrod::layout::LayoutParams;
 use pushrod::widget::{Widget, WidgetId};
@@ -734,8 +737,9 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
     state
 }
 
-/// Adds the window's toast host, the F8 shortcut that moves the focus to the newest toast, and
-/// the Undo action the Toasts page offers.  Toasts and the action are logged.
+/// Adds the window's toast host, the F8 shortcut that moves the focus to the newest toast, the
+/// Undo action the Toasts page offers, and the Notify action that sends a notification after a
+/// pause.  Toasts and the actions are logged.
 ///
 /// # Arguments
 ///
@@ -774,6 +778,26 @@ fn add_toasts(engine: &mut Engine<ShowcaseState>) {
         let mut entry = logged("ToastClosed", host, None);
 
         entry.payload = format!("toast: {}, reason: {reason:?}", id.0);
+        event_log::record(state, ui, entry, false);
+    });
+
+    // The pause runs on a thread, so the window stays responsive while it waits.
+    let notify = engine.add_action(Action::new("Notify in 5 s").named(pages::toasts::NOTIFY));
+    let sender = engine.sender();
+
+    engine.on_action(notify, move |_state, _ui| {
+        let sender = sender.clone();
+
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(pages::toasts::NOTIFY_DELAY_SECONDS));
+            sender.post(EventTarget::ApplicationOnly, pages::toasts::NotifyNow);
+        });
+    });
+    engine.on_custom::<pages::toasts::NotifyNow, _>(move |state, ui, _source, _| {
+        let id = ui.notify(Notification::new(TITLE, "Sync finished"));
+        let mut entry = logged("Notify", host, None);
+
+        entry.payload = format!("notification: {}", id.0);
         event_log::record(state, ui, entry, false);
     });
 }
