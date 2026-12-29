@@ -33,6 +33,7 @@
 //! | `pushrod.image_button` | `image` (path), `text` (optional) |
 //! | `pushrod.link_label` | `text`, `target` (a URL, optional), `visited` |
 //! | `pushrod.progress_bar` | `max` (default 100), `value` |
+//! | `pushrod.spinner` | `running`, `hide_when_stopped` |
 //! | `pushrod.slider` | `min` (default 0), `max` (default 100), `step`, `value`, `vertical` |
 //! | `pushrod.spin_box` | `min` (default 0), `max` (default 100), `step` (default 1), `decimals` (default 0), `value` |
 //! | `pushrod.separator` | `vertical` |
@@ -470,6 +471,13 @@ pub fn register(registry: &mut WidgetRegistry) {
 
         done(w)
     });
+    registry.register("pushrod.spinner", |p| {
+        done(
+            Spinner::new()
+                .running(p.get_bool("running").unwrap_or(false))
+                .hide_when_stopped(p.get_bool("hide_when_stopped").unwrap_or(false)),
+        )
+    });
     registry.register_with_events("pushrod.slider", SLIDER_EVENTS, |p| {
         let min = p.get_float("min").unwrap_or(0.0);
         let max = p.get_float("max").unwrap_or(100.0);
@@ -636,6 +644,7 @@ pub fn register_form_types(writer: &mut FormWriter) {
     writer.register_type::<ImageButton>("pushrod.image_button");
     writer.register_type::<LinkLabel>("pushrod.link_label");
     writer.register_type::<ProgressBar>("pushrod.progress_bar");
+    writer.register_type::<Spinner>("pushrod.spinner");
     writer.register_type::<Slider>("pushrod.slider");
     writer.register_type::<SpinBox>("pushrod.spin_box");
     writer.register_type::<Separator>("pushrod.separator");

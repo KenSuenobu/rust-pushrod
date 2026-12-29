@@ -157,7 +157,7 @@ of each widget's documentation page. Every new widget adds its row here when it 
 | [Separator](./widgets/separator.md) | Shipped | Separators in Qt, GTK, Windows, and the classic Mac. |
 | [Slider](./widgets/slider.md) | Shipped | Sliders on AmigaOS, Motif, NeXTSTEP, Qt, and GTK. |
 | [Spin Box](./widgets/spin-box.md) | Shipped | Spin buttons in Motif, Windows, Qt, and GTK; little arrows on the Mac; numeric fields on AmigaOS. |
-| [Spinner](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/widgets/spinner.md) | Planned | Busy spinners on the Mac, in Qt and GTK, and the indeterminate HTML progress element. |
+| [Spinner](./widgets/spinner.md) | Shipped | Busy spinners on the Mac, in Qt and GTK, and the indeterminate HTML progress element. |
 | [Split View](./widgets/split-view.md) | Shipped | Split views on NeXTSTEP and the Mac, paned windows in Motif, splitters in Qt and GTK. |
 | [Status Bar](./widgets/status-bar.md) | Shipped | Status bars in Windows, Qt, and GTK. |
 | [Switch](./widgets/switch.md) | Shipped | GTK switches; mobile settings switches. |

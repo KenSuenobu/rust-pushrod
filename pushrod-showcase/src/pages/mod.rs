@@ -63,6 +63,7 @@ mod scroll_bar;
 mod separator;
 mod slider;
 mod spin_box;
+mod spinner;
 mod split_view;
 mod status_bar;
 mod switch;
@@ -97,6 +98,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(context_menu::ContextMenuPage);
     registry.register(radio_button::RadioButtonPage);
     registry.register(progress_bar::ProgressBarPage);
+    registry.register(spinner::SpinnerPage);
     registry.register(separator::SeparatorPage);
     registry.register(group_box::GroupBoxPage);
     registry.register(boxed_label::BoxedLabelPage);
