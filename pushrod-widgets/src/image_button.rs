@@ -56,7 +56,7 @@ use pushrod::event::{EngineEvent, Event, EventCtx, EventMask, Propagation};
 use pushrod::font::Font;
 use pushrod::geometry::{Rect, Size, point, size};
 use pushrod::input::MouseButton;
-use pushrod::paint::{self, Painter, TextJustify, TextStyle, Truncate};
+use pushrod::paint::{self, Badge, BadgePlace, Painter, TextJustify, TextStyle, Truncate};
 use pushrod::properties::{
     Property, core_properties, expect_bool, expect_text, set_core_property, track,
 };
@@ -246,6 +246,7 @@ pub struct ImageButton {
     selected: bool,
     checked: bool,
     truncate: Truncate,
+    badge: Option<Badge>,
     parts: PartList,
 }
 
@@ -438,6 +439,18 @@ impl Widget for ImageButton {
             style.border_color.unwrap_or(Color::BLACK),
             style.border_width.unwrap_or(self.ring_width()),
         );
+
+        if let Some(badge) = &self.badge {
+            paint::badge(
+                p,
+                Rect::new(0, 0, area.w, area.h),
+                BadgePlace::Corner,
+                badge,
+                Badge::MAX,
+                &font.font,
+                false,
+            );
+        }
     }
 
     /// Feeds the button's [`ClickController`] and re-emits the pointer events.
@@ -678,6 +691,7 @@ impl ImageButton {
             selected: false,
             checked: false,
             truncate: Truncate::End,
+            badge: None,
             parts: PartList::new(),
         };
 
@@ -933,6 +947,42 @@ impl ImageButton {
     /// A copy of the label.
     pub fn get_text(&self) -> String {
         self.label.clone()
+    }
+
+    /// Puts a [`Badge`] on the button's top-right corner: an unread count, a dot, or a short
+    /// word.  A `Count(0)` hides it.
+    ///
+    /// # Arguments
+    ///
+    /// * `badge` - What to show.
+    ///
+    /// # Returns
+    ///
+    /// The button, with the badge.
+    pub fn badge(mut self, badge: Badge) -> Self {
+        self.badge = Some(badge);
+        self
+    }
+
+    /// Sets or removes the button's [`Badge`], and invalidates the button if it changed.
+    ///
+    /// # Arguments
+    ///
+    /// * `badge` - What to show, or `None` for no badge.
+    pub fn set_badge(&mut self, badge: Option<Badge>) {
+        if self.badge != badge {
+            self.badge = badge;
+            self.set_invalidated(true);
+        }
+    }
+
+    /// Returns the button's [`Badge`].
+    ///
+    /// # Returns
+    ///
+    /// The badge, or `None` if it has none.
+    pub fn get_badge(&self) -> Option<&Badge> {
+        self.badge.as_ref()
     }
 
     /// Sets how a label that doesn't fit is shortened, and invalidates the button.

@@ -1501,6 +1501,8 @@ Like every widget, it can also receive application-defined custom events in `han
 
 **Solution / Scope.** A shared `Badge` (`Count(n)`, `Dot`, or `Text`) that image buttons, toolbar buttons, tabs, and list rows can carry: a small filled box (flat, square corners) with inverted text at the top-right corner, or right-aligned in a row. Counts above `max` show as "99+"; zero hides the badge. One `paint::badge` helper draws it everywhere.
 
+*Ideas from:* Info badges in WinUI, badges in Material and Ant Design, and GTK and macOS sidebar counts. Names are Pushrod's own.
+
 #### Look and behavior (proposed)
 
 Each image shows the widget step by step, drawn in Pushrod's current style; blue notes name the event emitted. Mockups come from [`docs/mockups/generate.py`](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/mockups/generate.py): edit a frame there and re-run it to change the design, and update this section.

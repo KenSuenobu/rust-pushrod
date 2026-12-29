@@ -23,6 +23,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#89] `MessageBar`: a dismissible, non-modal banner with an icon, text, action buttons, and a close box that slides open and closed [kenji]
 - [#128] `Spinner`: a compact busy ring that animates only while running and visible, with a static hourglass in outline mode [kenji]
 - [#291] `Text::selectable` lets the user drag, double-click, triple-click, or Ctrl+A to select label text and Ctrl+C to copy it, emitting `SelectionChanged` [kenji]
+- [#292] `Badge` and `paint::badge`: a count, dot, or text marker on image buttons, buttons, tabs (`TabView::set_page_badge`), and list rows (`RowStyle::with_badge`), capped at 99+ and hidden at zero [kenji]
 
 ## [1.2.0] - 2026-12-28
 

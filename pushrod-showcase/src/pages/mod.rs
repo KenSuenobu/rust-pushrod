@@ -22,6 +22,7 @@ use pushrod::widget::WidgetId;
 use pushrod_widgets::text::Text;
 
 mod appearance;
+mod badges;
 mod boxed_label;
 mod button;
 mod check_box;
@@ -136,6 +137,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(split_view::SplitViewPage);
     registry.register(toolbar::ToolbarPage);
     registry.register(tooltip::TooltipPage);
+    registry.register(badges::BadgesPage);
 }
 
 /// Adds the root panel of a page.

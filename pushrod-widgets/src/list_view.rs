@@ -80,7 +80,7 @@ use pushrod::font::Font;
 use pushrod::geometry::{Point, Rect, Vector, point, size};
 use pushrod::input::gestures::KineticSettings;
 use pushrod::input::{Key, Modifiers, MouseButton};
-use pushrod::paint::{self, Painter, TextJustify, TextStyle, Truncate};
+use pushrod::paint::{self, Badge, BadgePlace, Painter, TextJustify, TextStyle, Truncate};
 use pushrod::properties::{Property, core_properties, set_core_property, track};
 use pushrod::registry::PropertyValue;
 use pushrod::resource::image_list;
@@ -373,6 +373,9 @@ pub struct RowStyle {
     /// the mark of a row that opens something, such as a folder in a column browser.  The text
     /// is cut short before it.
     pub arrow: bool,
+    /// A [`Badge`] drawn at the row's right edge, such as an unread count; inverted while the
+    /// row is selected.  A `Count(0)` hides it.  The text is cut short before it.
+    pub badge: Option<Badge>,
 }
 
 impl RowStyle {
@@ -457,6 +460,20 @@ impl RowStyle {
         self.arrow = true;
         self
     }
+
+    /// Puts a [`Badge`] at the row's right edge: an unread count, a dot, or a short word.
+    ///
+    /// # Arguments
+    ///
+    /// * `badge` - What to show.
+    ///
+    /// # Returns
+    ///
+    /// The style, with the field set.
+    pub fn with_badge(mut self, badge: Badge) -> Self {
+        self.badge = Some(badge);
+        self
+    }
 }
 
 /// A list view's parts.  Get it with [`TypedParts::typed_parts`].
@@ -484,6 +501,7 @@ pub struct ListRow {
     icon: Option<String>,
     indent: Option<u32>,
     arrow: bool,
+    badge: Option<Badge>,
 }
 
 impl ListRow {
@@ -509,6 +527,7 @@ impl ListRow {
             icon: None,
             indent: None,
             arrow: false,
+            badge: None,
         }
     }
 
@@ -558,6 +577,15 @@ impl ListRow {
         self.arrow
     }
 
+    /// Returns the badge shown at the row's right edge ([`RowStyle::badge`]).
+    ///
+    /// # Returns
+    ///
+    /// The badge, or `None` for none.
+    pub fn badge(&self) -> Option<&Badge> {
+        self.badge.as_ref()
+    }
+
     /// Points the row at a model row, repainting only if something visible changed.
     ///
     /// # Arguments
@@ -585,6 +613,7 @@ impl ListRow {
             || self.icon != style.icon
             || self.indent != style.indent
             || self.arrow != style.arrow
+            || self.badge != style.badge
             || self.font.font != font.font;
 
         self.index = Some(index);
@@ -596,6 +625,7 @@ impl ListRow {
         self.icon.clone_from(&style.icon);
         self.indent = style.indent;
         self.arrow = style.arrow;
+        self.badge.clone_from(&style.badge);
         self.font = font;
 
         if changed {
@@ -691,6 +721,32 @@ impl Widget for ListRow {
             }
 
             right += ARROW_MARGIN + ARROW_SIZE;
+        }
+
+        // The badge sits left of the arrow; the text stops short of it, on whichever side it is.
+        if let Some(badge) = &self.badge {
+            let area = Rect::new(
+                0,
+                0,
+                bounds.w.saturating_sub((right - ROW_PADDING) as u32),
+                bounds.h,
+            );
+
+            if let Some(at) = paint::badge(
+                p,
+                area,
+                BadgePlace::Row,
+                badge,
+                Badge::MAX,
+                &font.font,
+                self.selected,
+            ) {
+                if at.x > bounds.w as i32 / 2 {
+                    right = right.max(bounds.w as i32 - at.x + ROW_PADDING);
+                } else {
+                    left = left.max(at.x + at.w as i32 + ROW_PADDING);
+                }
+            }
         }
 
         paint::text(

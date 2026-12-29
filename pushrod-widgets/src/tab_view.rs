@@ -77,7 +77,7 @@ use pushrod::error::{Error, Result};
 use pushrod::event::{Event, EventCtx, EventMask, Propagation};
 use pushrod::geometry::{Rect, point, size};
 use pushrod::input::{Key, Modifiers};
-use pushrod::paint::{self, Painter};
+use pushrod::paint::{self, Badge, Painter};
 use pushrod::state::{Persist, WidgetState};
 use pushrod::widget::{Behavior, VisualState, Widget, WidgetCore, WidgetId};
 
@@ -881,6 +881,42 @@ impl TabView {
         }
 
         cache.arrange_parts(view)?;
+        Ok(())
+    }
+
+    /// Puts a [`Badge`] on a page's tab, such as an unread count or a dot, or removes it.
+    ///
+    /// # Arguments
+    ///
+    /// * `cache` - The cache holding the view.
+    /// * `view` - The view's ID.
+    /// * `index` - The page's index.
+    /// * `badge` - What to show on the tab's top-right corner, or `None` for no badge.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once the tab carries the badge.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownWidget`] if `view` does not exist; [`Error::Composite`] if it is not a
+    /// `TabView` or has no page `index`.
+    pub fn set_page_badge(
+        cache: &mut WidgetCache,
+        view: WidgetId,
+        index: usize,
+        badge: Option<Badge>,
+    ) -> Result<()> {
+        let tab = Self::checked(cache, view)?
+            .tabs()
+            .get(index)
+            .copied()
+            .ok_or_else(|| Error::composite(view, format!("has no page {index}")))?;
+
+        if let Some(button) = cache.get_as_mut::<Button>(tab) {
+            button.set_badge(badge);
+        }
+
         Ok(())
     }
 
