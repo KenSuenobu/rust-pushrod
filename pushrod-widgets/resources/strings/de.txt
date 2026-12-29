@@ -8,6 +8,7 @@ pushrod.file_chooser.folder = Ordner:
 pushrod.file_chooser.filter = Filter:
 pushrod.file_chooser.name = Name:
 pushrod.caps_lock_on = Feststelltaste ist aktiviert
+pushrod.expression_invalid = Keine gültige Rechnung
 pushrod.menu_bar = Menüleiste
 pushrod.status_bar = Statusleiste
 pushrod.toolbar = Symbolleiste

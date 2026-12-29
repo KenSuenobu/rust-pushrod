@@ -326,6 +326,10 @@ pub struct TextField {
     masked_copy: bool,
     mask: Option<Mask>,
     validator: Option<Box<dyn Validator>>,
+    /// Whether a calculation typed into a numeric field is worked out when editing finishes.
+    accepts_expressions: bool,
+    /// Whether the field shows the message for a calculation it could not use.
+    expression_error: bool,
     leading: Option<Accessory>,
     trailing: Option<Accessory>,
     focused: bool,
@@ -1075,6 +1079,7 @@ impl Widget for TextField {
                 self.preedit = None;
                 self.anchor = self.caret;
                 self.set_invalidated(true);
+                self.calculate(ctx);
                 ctx.emit(Event::EditingFinished { id: self.get_id() });
                 Propagation::Continue
             }
@@ -1452,6 +1457,8 @@ impl TextField {
             masked_copy: false,
             mask: None,
             validator: None,
+            accepts_expressions: false,
+            expression_error: false,
             leading: None,
             trailing: None,
             focused: false,
@@ -2001,6 +2008,72 @@ impl TextField {
         }
     }
 
+    /// Lets a numeric field take a calculation.  When editing finishes (Return, or the focus
+    /// leaves), text such as `730/2`, `48+12` or `(16+4)*3` is worked out (`+`, `-`, `*`, `/`,
+    /// parentheses and decimals; see [`pushrod::expr::evaluate`]) and replaced by the result,
+    /// and `ValueChanged` is emitted if the text changed.  The result must be a valid number of
+    /// the field's validator, range included, like a typed number; a calculation that cannot
+    /// be worked out, or whose result is out of range, is marked with an error outline and the
+    /// message `Not a valid calculation`, which goes away with the next edit.
+    ///
+    /// It only has an effect on a field with a numeric validator ([`IntegerField`],
+    /// [`NumberField`]).  It is off by default.
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - `true` to accept calculations.
+    ///
+    /// # Returns
+    ///
+    /// The field, for chaining.
+    #[must_use]
+    pub fn accepts_expressions(mut self, on: bool) -> Self {
+        self.accepts_expressions = on;
+        self
+    }
+
+    /// Works out a typed calculation, if the field takes them.  Text the validator already
+    /// accepts is left alone; empty text is not a calculation.
+    fn calculate(&mut self, ctx: &mut EventCtx) {
+        if !self.accepts_expressions || self.chars.iter().all(|c| c.is_whitespace()) {
+            return;
+        }
+
+        let Some(validator) = &self.validator else {
+            return;
+        };
+        let text = self.text();
+
+        if validator.validate(&text) == Validity::Valid {
+            return;
+        }
+
+        let locale = pushrod::locale::current();
+        let result = locale
+            .parse_number(&text)
+            .or_else(|| pushrod::expr::evaluate(&text))
+            .and_then(|value| validator.format_number(value, &locale))
+            .filter(|shown| validator.validate(shown) == Validity::Valid);
+
+        match result {
+            Some(shown) => {
+                self.set_text(&shown);
+                self.set_invalidated(true);
+
+                if self.expression_error {
+                    self.expression_error = false;
+                    self.set_validation_message(None);
+                }
+
+                ctx.emit(Event::ValueChanged { id: self.get_id() });
+            }
+            None => {
+                self.expression_error = true;
+                self.set_validation_message(Some(&strings::text(strings::EXPRESSION_INVALID)));
+            }
+        }
+    }
+
     /// Returns the text as a whole number, read with the current locale's grouping separator
     /// (`1,234` in `en-US`, `1.234` in `de-DE`).
     ///
@@ -2440,9 +2513,13 @@ impl TextField {
             return mask.validate(&text) != Validity::Invalid;
         }
 
-        self.validator
-            .as_ref()
-            .is_none_or(|validator| validator.validate(&text) != Validity::Invalid)
+        let allowed = self.accepts_expressions && text.chars().all(is_expression_char);
+
+        (allowed
+            || self
+                .validator
+                .as_ref()
+                .is_none_or(|validator| validator.validate(&text) != Validity::Invalid))
             && self
                 .max_length
                 .is_none_or(|limit| boundaries::cluster_count(candidate) <= limit)
@@ -2468,6 +2545,11 @@ impl TextField {
         self.restart_blink();
 
         if changed {
+            if self.expression_error {
+                self.expression_error = false;
+                self.set_validation_message(None);
+            }
+
             ctx.emit(Event::TextChanged { id: self.get_id() });
         }
 
@@ -2746,6 +2828,7 @@ impl TextField {
 
         match key {
             Key::Return | Key::KpEnter => {
+                self.calculate(ctx);
                 ctx.emit(Event::EditingFinished { id: self.get_id() });
                 Propagation::Continue
             }
@@ -2894,6 +2977,17 @@ impl Default for TextField {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// Whether a character can be part of a typed calculation: a digit, an operator, a parenthesis,
+/// a space, or a separator.
+pub(crate) fn is_expression_char(c: char) -> bool {
+    c.is_ascii_digit()
+        || c.is_whitespace()
+        || matches!(
+            c,
+            '+' | '-' | '\u{2212}' | '*' | '/' | '(' | ')' | '.' | ',' | '\'' | '\u{2019}'
+        )
 }
 
 /// A preset: a field that takes whole numbers from `min` to `max`.

@@ -11,6 +11,7 @@ pushrod.file_chooser.folder = Folder:
 pushrod.file_chooser.filter = Filter:
 pushrod.file_chooser.name = Name:
 pushrod.caps_lock_on = Caps Lock is on
+pushrod.expression_invalid = Not a valid calculation
 pushrod.menu_bar = Menu bar
 pushrod.status_bar = Status bar
 pushrod.toolbar = Toolbar

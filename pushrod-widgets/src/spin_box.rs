@@ -26,7 +26,9 @@
 //! * **Wheel:** scrolling over the spin box moves the value by one step per wheel step.
 //! * **Typing:** the field takes any text while it is edited.  When editing finishes (Return, or
 //!   the field loses the focus) the text is read as a number and **clamped** to the range; text
-//!   that is not a number is put back as the current value.
+//!   that is not a number is put back as the current value.  With
+//!   [`SpinBox::accepts_expressions`], a calculation such as `730/2` or `(16+4)*3` is worked out
+//!   first, and text that is not a calculation is marked as invalid instead of put back.
 //!
 //! It emits `ValueChanged { id }` each time the value actually changes; read the new value with
 //! [`SpinBox::get_value`].  Changing the value with [`SpinBox::set_value`] emits nothing.  Nothing
@@ -38,6 +40,7 @@
 //! change the value with the spin box, not the field's text.
 
 use crate::glyph_button::GlyphButton;
+use crate::strings;
 use crate::text_field::TextField;
 use pushrod::cache::WidgetCache;
 use pushrod::composite::{Composite, PartList, PartsBuilder, TypedParts};
@@ -98,6 +101,8 @@ enum Request {
     Steps(f64),
     /// Read the field's text, clamp it, and make it the value.
     Commit,
+    /// The field was edited: take the invalid-calculation mark off it.
+    Unmark,
 }
 
 /// A numeric field with up and down arrows, a range, and a step.
@@ -126,6 +131,9 @@ pub struct SpinBox {
     value: f64,
     step: f64,
     decimals: usize,
+    accepts_expressions: bool,
+    /// Whether the field shows the mark for a calculation that could not be used.
+    marked: bool,
     requests: Vec<Request>,
     /// Whether the field must be written again from the value (at the start, and after a change
     /// that did not come from the field).
@@ -383,6 +391,7 @@ impl Composite for SpinBox {
             (Some("up"), Event::Clicked { .. }) => self.ask(Request::Steps(1.0)),
             (Some("down"), Event::Clicked { .. }) => self.ask(Request::Steps(-1.0)),
             (Some("field"), Event::EditingFinished { .. }) => self.ask(Request::Commit),
+            (Some("field"), Event::TextChanged { .. }) if self.marked => self.ask(Request::Unmark),
             _ => {}
         }
     }
@@ -400,6 +409,7 @@ impl Composite for SpinBox {
             return;
         };
         let before = self.value;
+        let mut mark = None;
 
         for request in std::mem::take(&mut self.requests) {
             match request {
@@ -408,7 +418,13 @@ impl Composite for SpinBox {
                     self.stale = true;
                 }
                 Request::Commit => {
-                    let typed = cache.get_as::<TextField>(field).and_then(Self::read);
+                    let widget = cache.get_as::<TextField>(field);
+                    let text = widget.map(TextField::text).unwrap_or_default();
+                    let typed = widget.and_then(Self::read).or_else(|| {
+                        self.accepts_expressions
+                            .then(|| pushrod::expr::evaluate(&text))
+                            .flatten()
+                    });
 
                     if let Some(number) = typed {
                         let scale = 10f64.powi(self.decimals as i32);
@@ -416,9 +432,31 @@ impl Composite for SpinBox {
                         self.value = self.clamp((number * scale).round() / scale);
                     }
 
-                    // Either way the field shows the value again: clamped, or restored.
-                    self.stale = true;
+                    if self.accepts_expressions && typed.is_none() && !text.trim().is_empty() {
+                        // Keep what was typed, so the mark has something to point at.
+                        mark = Some(true);
+                    } else {
+                        // The field shows the value again: clamped, or restored.
+                        self.stale = true;
+                        mark = Some(false);
+                    }
                 }
+                Request::Unmark => mark = Some(false),
+            }
+        }
+
+        // Rewriting the field from the value (a step, `set_value`) replaces what was marked.
+        if self.stale && self.marked && mark != Some(true) {
+            mark = Some(false);
+        }
+
+        if let Some(on) = mark {
+            self.marked = on;
+
+            let message = on.then(|| strings::text(strings::EXPRESSION_INVALID));
+
+            if let Some(widget) = cache.get_as_mut::<TextField>(field) {
+                widget.set_validation_message(message.as_deref());
             }
         }
 
@@ -500,6 +538,8 @@ impl SpinBox {
             value: min,
             step: 1.0,
             decimals: 0,
+            accepts_expressions: false,
+            marked: false,
             requests: Vec::new(),
             stale: true,
         }
@@ -692,6 +732,26 @@ impl SpinBox {
         self.stale = true;
         self.set_invalidated(true);
         self.request_arrange_parts();
+    }
+
+    /// Lets the field take a calculation.  When editing finishes, text such as `730/2`,
+    /// `48+12` or `(16+4)*3` is worked out (see [`pushrod::expr::evaluate`]) and the result is
+    /// rounded to the decimals and clamped to the range like a typed number, then shown in the
+    /// field.  Text that is not a calculation is marked with an error outline and the message
+    /// `Not a valid calculation` instead of being put back; the mark goes away with the next
+    /// edit.  It is off by default.
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - `true` to accept calculations.
+    ///
+    /// # Returns
+    ///
+    /// The spin box, for chaining.
+    #[must_use]
+    pub fn accepts_expressions(mut self, on: bool) -> Self {
+        self.accepts_expressions = on;
+        self
     }
 
     /// Returns the value as the field shows it, with [`SpinBox::get_decimals`] digits after the

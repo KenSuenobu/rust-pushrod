@@ -127,6 +127,7 @@ The few strings Pushrod shows of its own come from a built-in table in `pushrod-
 | `pushrod.file_chooser.filter` | Filter: | The file chooser |
 | `pushrod.file_chooser.name` | Name: | The file chooser |
 | `pushrod.caps_lock_on` | Caps Lock is on | A password field's accessibility description |
+| `pushrod.expression_invalid` | Not a valid calculation | The message under a numeric field whose typed calculation cannot be used |
 | `pushrod.menu_bar` | Menu bar | The menu bar's accessible name |
 | `pushrod.status_bar` | Status bar | The status bar's accessible name |
 | `pushrod.toolbar` | Toolbar | The toolbar's accessible name |

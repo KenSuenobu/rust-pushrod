@@ -401,6 +401,20 @@ pub fn username() -> TextField {
 
 `IntegerValidator` and `NumberValidator` (behind `IntegerField` and `NumberField`) read numbers with the current locale's separators: `1,234.56` in `en-US`, `1.234,56` in `de-DE`. Grouping separators are optional while typing. When the locale changes, the field writes its number again for the new locale; a validator of your own does the same by implementing `Validator::format_number` and `Validator::rewrite`. See [Localization](../guides/localization.md).
 
+### Calculations
+
+`accepts_expressions(true)` on a numeric field (`IntegerField`, `NumberField`) lets the user type a calculation. On Return or when the field loses the focus, text such as `730/2`, `48+12`, or `(16+4)*3` (`+`, `-`, `*`, `/`, parentheses, decimals) is replaced by the result, written with the field's decimals, and `ValueChanged` is sent. The result must be a valid number of the field's validator, range included. A calculation that cannot be worked out, or whose result is out of range, is marked with an error outline and the message *Not a valid calculation*, which goes away with the next edit. It is off by default. The [Spin Box](spin-box.md#calculations) has the same option.
+
+```rust checked title="src/width_field.rs"
+use pushrod_widgets::text_field::IntegerField;
+use pushrod_widgets::text_field::TextField;
+
+/// A fictional "Width" field (0 to 2000) where `730/2` becomes `365`.
+pub fn width() -> TextField {
+    IntegerField::range(0, 2000).accepts_expressions(true).at(20, 20).size(120, 26)
+}
+```
+
 ## Paste is one edit
 
 A paste (Ctrl or Command with `V`) and an input method commit of more than one character both go through `insert_text`. The text is checked as a whole and lands as **one** edit:

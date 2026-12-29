@@ -25,6 +25,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#291] `Text::selectable` lets the user drag, double-click, triple-click, or Ctrl+A to select label text and Ctrl+C to copy it, emitting `SelectionChanged` [kenji]
 - [#292] `Badge` and `paint::badge`: a count, dot, or text marker on image buttons, buttons, tabs (`TabView::set_page_badge`), and list rows (`RowStyle::with_badge`), capped at 99+ and hidden at zero [kenji]
 - [#293] `ListView` and `TableView` `placeholder` text and `placeholder_widget`: a centered gray message shown while the model has no rows, headers kept [kenji]
+- [#294] `accepts_expressions` on numeric `TextField`s and `SpinBox`: a typed calculation such as `730/2` is worked out on Return or focus loss, using the new `pushrod::expr::evaluate` [kenji]
 
 ## [1.2.0] - 2026-12-28
 

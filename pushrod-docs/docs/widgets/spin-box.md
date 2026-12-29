@@ -60,6 +60,7 @@ pub fn listen() -> Engine<Settings> {
 | `value(n)` | `f64` | `min` | Starting value, clamped. |
 | `step(n)` | `f64` | `1` | How far one arrow press, key press, or wheel step moves the value. A value that is not positive and finite becomes `1`. |
 | `decimals(n)` | `usize` | `0` | Digits shown after the decimal point, at most 9. |
+| `accepts_expressions(on)` | `bool` | `false` | Work out a typed calculation when editing finishes. See [Calculations](#calculations). |
 
 ## Methods
 
@@ -123,6 +124,23 @@ The parts emit their own events too (`TextChanged` and `EditingFinished` from th
 | Wheel over the spin box | One step per wheel step. |
 | Typing, then Return or leaving the field | The text is read as a number and **clamped** to the range. Text that is not a number is replaced by the current value. |
 
+## Calculations
+
+With `accepts_expressions(true)`, the field takes a calculation. On Return or when the field loses the focus, text such as `730/2`, `48+12`, or `(16+4)*3` is worked out (`+`, `-`, `*`, `/`, parentheses, and decimals, with the usual precedence) and replaced by the result, which is then rounded to the decimals and clamped to the range like any typed number. `ValueChanged` is sent if the value changed.
+
+```rust checked title="src/width_box.rs"
+use pushrod_widgets::spin_box::SpinBox;
+
+/// A fictional "Width" box where `730/2` becomes `365`.
+pub fn width() -> SpinBox {
+    SpinBox::new(0.0, 2000.0).accepts_expressions(true).at(80, 20).size(90, 24).value(48.0)
+}
+```
+
+Text that is not a calculation (`3*`, `5/0`, `abc`) is not put back: the field is marked with an error outline and the message *Not a valid calculation*, and the value stays as it was. The mark goes away with the next edit. The option is off by default, and then text that is not a number is replaced by the current value as before.
+
+The same option is on [Text Field](text-field.md) numeric fields (`IntegerField`, `NumberField`), where a result that is out of range is marked rather than clamped. The evaluator behind both is `pushrod::expr::evaluate`.
+
 ## Notes
 
 - Values never leave the range: arrows stop at the ends without an event, and typing `99` into a `1` to `50` spin box shows `50` after Return.
@@ -134,8 +152,4 @@ The parts emit their own events too (`TextChanged` and `EditingFinished` from th
 
 ## Design credits
 
-Inspired by: Spin buttons in Motif, Windows, Qt, and GTK; little arrows on the Mac; numeric fields on AmigaOS. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
-
-## Planned
-
-Arithmetic in the field (`2*3`) is planned separately.
+Inspired by: Spin buttons in Motif, Windows, Qt, and GTK; little arrows on the Mac; numeric fields on AmigaOS; inline calculations in WinUI's number box and in design and 3D tools' numeric fields. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
