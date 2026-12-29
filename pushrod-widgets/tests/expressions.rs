@@ -265,6 +265,36 @@ fn a_spin_box_works_out_clamps_and_marks() {
 }
 
 #[test]
+fn a_step_clears_the_mark_on_a_spin_box() {
+    let (mut engine, id, parts) = spin_engine(SpinBox::new(0.0, 1000.0).accepts_expressions(true));
+    let mut count = 0;
+
+    commit(&mut engine, parts, "3*", &mut count);
+    assert!(
+        engine
+            .widgets()
+            .get_as::<TextField>(parts.field)
+            .unwrap()
+            .validation_message()
+            .is_some()
+    );
+
+    // The value is rewritten into the field, so what was marked is gone.
+    engine
+        .widgets()
+        .get_as_mut::<SpinBox>(id)
+        .unwrap()
+        .set_value(5.0);
+    draw(&mut engine);
+    engine.advance(Instant::now(), &mut count);
+
+    let field = engine.widgets().get_as::<TextField>(parts.field).unwrap();
+
+    assert_eq!(field.text(), "5");
+    assert!(field.validation_message().is_none());
+}
+
+#[test]
 fn a_spin_box_without_the_option_puts_a_calculation_back() {
     let (mut engine, id, parts) = spin_engine(SpinBox::new(0.0, 1000.0).value(7.0));
     let mut count = 0;

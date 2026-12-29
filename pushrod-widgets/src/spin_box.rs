@@ -445,6 +445,11 @@ impl Composite for SpinBox {
             }
         }
 
+        // Rewriting the field from the value (a step, `set_value`) replaces what was marked.
+        if self.stale && self.marked && mark != Some(true) {
+            mark = Some(false);
+        }
+
         if let Some(on) = mark {
             self.marked = on;
 
