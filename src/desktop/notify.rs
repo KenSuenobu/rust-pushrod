@@ -128,7 +128,7 @@ pub struct Notification {
     /// icon.  macOS always shows the application's icon.  Toasts show no icon.
     pub icon: Option<PathBuf>,
     /// Registered actions offered as buttons, where the system shows buttons (Linux desktops
-    /// do; macOS and Windows show none here).  A toast offers the first one.  Unknown and
+    /// and Windows do; macOS shows none here).  A toast offers the first one.  Unknown and
     /// disabled actions are left out.
     pub actions: Vec<ActionId>,
 }
