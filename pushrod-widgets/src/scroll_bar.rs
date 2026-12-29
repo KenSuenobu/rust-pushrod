@@ -49,6 +49,7 @@
 
 use crate::frame::Frame;
 use crate::glyph_button::GlyphButton;
+use crate::theme::theme;
 use pushrod::accessibility::{AccessActions, AccessInfo, NumericValue, Role};
 use pushrod::appearance::StateStyle;
 use pushrod::color::Color;
@@ -79,7 +80,8 @@ pub const DEFAULT_STEP: f64 = 0.05;
 /// The default page size (visible fraction of the content).
 pub const DEFAULT_PAGE_SIZE: f64 = 0.25;
 
-/// The thumb's color.
+/// The thumb's color in the classic theme.  The thumb is drawn in the current theme's
+/// [`divider`](crate::theme::Theme::divider) color.
 pub const THUMB_COLOR: Color = Color::RGB(200, 200, 200);
 
 /// The thumb's color while it is being dragged (its `PRESSED` style).
@@ -351,11 +353,11 @@ impl Composite for ScrollBar {
         };
 
         let mut track = Frame::new();
-        track.set_color(Color::WHITE);
+        track.set_color(theme().background);
         parts.add("track", track);
 
         let mut thumb = Frame::new();
-        thumb.set_color(THUMB_COLOR);
+        thumb.set_color(theme().divider);
         thumb.set_style(
             VisualState::PRESSED,
             StateStyle::default().with_background(THUMB_DRAGGED_COLOR),
@@ -364,7 +366,7 @@ impl Composite for ScrollBar {
 
         for (name, glyph) in [("up", back), ("down", forward)] {
             let mut arrow = GlyphButton::new(glyph).activate_on_press();
-            arrow.set_color(Color::WHITE);
+            arrow.set_color(theme().background);
             parts.add(name, arrow);
         }
     }

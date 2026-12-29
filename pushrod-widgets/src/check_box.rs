@@ -33,6 +33,7 @@
 //! are).
 
 use crate::indicator;
+use crate::theme::theme;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role, Toggled};
 use pushrod::color::Color;
 use pushrod::controllers::{ClickController, ControllerEvent};
@@ -215,7 +216,7 @@ impl Widget for CheckBox {
     fn paint(&self, p: &mut dyn Painter) {
         let size = self.get_size();
         let style = self.style();
-        let frame = style.border_color.unwrap_or(Color::BLACK);
+        let frame = style.border_color.unwrap_or(theme().border);
         let foreground = style.foreground.unwrap_or(self.style.font_color);
         let font = style.font.as_ref().unwrap_or(&self.style);
         let square = self.box_bounds(size);
@@ -223,10 +224,16 @@ impl Widget for CheckBox {
         paint::fill(p, style.background.unwrap_or(self.get_color()));
 
         // Inside the box: white, or black while pressed, with the mark in the opposite color.
-        let (inside, mark) = paint::pressed_colors(self.is_pressed(), Color::WHITE, Color::BLACK);
+        let (inside, mark) =
+            paint::pressed_colors(self.is_pressed(), theme().background, theme().border);
 
         p.fill_rect(square, inside);
-        paint::border_rect(p, square, frame, style.border_width.unwrap_or(1));
+        paint::border_rect(
+            p,
+            square,
+            frame,
+            style.border_width.unwrap_or(theme().border_width),
+        );
 
         // The mark stays while pressed, inverted (white on black) like the box.
         if self.is_high_contrast() && self.checked && !self.indeterminate {
@@ -376,7 +383,7 @@ impl CheckBox {
 
         let mut check_box = Self {
             core,
-            style: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Left),
+            style: TextStyle::new(theme().font.clone(), theme().text, TextJustify::Left),
             label: label.into(),
             label_width: Cell::new(0),
             checked: false,

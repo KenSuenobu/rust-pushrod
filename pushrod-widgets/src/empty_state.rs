@@ -17,9 +17,8 @@
 //! gray, wrapped text, or a widget the application supplies.  The view keeps it as a part named
 //! `placeholder`, hidden while there are rows.
 
+use crate::theme::theme;
 use pushrod::cache::WidgetCache;
-use pushrod::color::Color;
-use pushrod::font::Font;
 use pushrod::geometry::{point, size};
 use pushrod::paint::{self, Painter, TextJustify, TextStyle, Wrap};
 use pushrod::widget::{Widget, WidgetCore, WidgetId};
@@ -84,10 +83,22 @@ impl Widget for EmptyText {
             bounds.w.saturating_sub(2 * MARGIN),
             bounds.h,
         );
-        let style = TextStyle::new(Font::default(), Color::GRAY, TextJustify::Center);
+        let style = TextStyle::new(
+            theme().font.clone(),
+            theme().placeholder,
+            TextJustify::Center,
+        );
 
-        paint::fill(p, self.style().background.unwrap_or(Color::WHITE));
-        paint::paragraph(p, inner, &style, Color::GRAY, &self.text, Wrap::Word, None);
+        paint::fill(p, self.style().background.unwrap_or(theme().background));
+        paint::paragraph(
+            p,
+            inner,
+            &style,
+            theme().placeholder,
+            &self.text,
+            Wrap::Word,
+            None,
+        );
     }
 }
 

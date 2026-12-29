@@ -71,13 +71,13 @@ use crate::list_view::{
 };
 use crate::scroll_bar::{DEFAULT_THICKNESS, ScrollBar};
 use crate::smooth_scroll::SmoothScroll;
+use crate::theme::theme;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role};
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
 use pushrod::composite::{Composite, PartList, PartsBuilder, TypedParts};
 use pushrod::error::Result;
 use pushrod::event::{Event, EventCtx, EventMask, EventPhase, EventTarget, Propagation};
-use pushrod::font::Font;
 use pushrod::geometry::{Point, Rect, Vector, point, size};
 use pushrod::input::gestures::KineticSettings;
 use pushrod::input::{Key, Modifiers, MouseButton};
@@ -112,12 +112,6 @@ const GRIP_WIDTH: i32 = 5;
 
 /// The space between a cell's edge and its text, in pixels.
 const CELL_PADDING: i32 = 4;
-
-/// The color of the lines between the cells of a row.
-const GRID: Color = Color::RGB(210, 210, 210);
-
-/// The default header background.
-const HEADER_BACKGROUND: Color = Color::WHITE;
 
 /// Where a header's title starts, in pixels from the header cell's left edge.  The divider or
 /// frame just left of the cell makes this 6 pixels from the line the user sees.
@@ -636,7 +630,7 @@ impl HeaderCell {
             align: TextJustify::Left,
             sorted: None,
             bound_title: String::new(),
-            font: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Left),
+            font: TextStyle::new(theme().font.clone(), theme().text, TextJustify::Left),
         }
     }
 
@@ -730,7 +724,7 @@ impl Widget for HeaderCell {
         let style = self.style();
         let (background, foreground) = paint::pressed_colors(
             self.state().contains(VisualState::PRESSED),
-            style.background.unwrap_or(HEADER_BACKGROUND),
+            style.background.unwrap_or(theme().background),
             style.foreground.unwrap_or(self.font.font_color),
         );
         let mut font = style.font.clone().unwrap_or_else(|| self.font.clone());
@@ -759,8 +753,8 @@ impl Widget for HeaderCell {
             Truncate::End,
         );
 
-        p.line(point(right, 0), point(right, bottom), Color::BLACK);
-        p.line(point(0, bottom), point(right, bottom), Color::BLACK);
+        p.line(point(right, 0), point(right, bottom), theme().border);
+        p.line(point(0, bottom), point(right, bottom), theme().border);
 
         if let Some(ascending) = self.sorted {
             let top = (bounds.h as i32 - SORT_TRIANGLE) / 2;
@@ -875,7 +869,7 @@ impl TableRow {
             index: None,
             selected: false,
             cursor: false,
-            font: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Left),
+            font: TextStyle::new(theme().font.clone(), theme().text, TextJustify::Left),
             row_color: None,
             row_background: None,
             painters: Vec::new(),
@@ -1027,7 +1021,7 @@ impl Widget for TableRow {
                 style
                     .background
                     .or(self.row_background)
-                    .unwrap_or(Color::WHITE),
+                    .unwrap_or(theme().background),
                 style
                     .foreground
                     .or(self.row_color)
@@ -1059,7 +1053,11 @@ impl Widget for TableRow {
             }
 
             if !self.selected {
-                p.line(point(right, 0), point(right, bounds.h as i32 - 1), GRID);
+                p.line(
+                    point(right, 0),
+                    point(right, bounds.h as i32 - 1),
+                    theme().grid,
+                );
             }
         }
 
@@ -1283,7 +1281,7 @@ impl Widget for TableView {
     fn paint(&self, p: &mut dyn Painter) {
         let size = self.get_size();
 
-        paint::fill(p, self.style().background.unwrap_or(Color::WHITE));
+        paint::fill(p, self.style().background.unwrap_or(theme().background));
         // The header stays white beside the last column, even on a restyled table.
         p.fill_rect(
             Rect::new(
@@ -1292,7 +1290,7 @@ impl Widget for TableView {
                 size.w.saturating_sub(2 * FRAME),
                 self.header_height,
             ),
-            HEADER_BACKGROUND,
+            theme().background,
         );
 
         // The last pixel row of the header, which starts inside the frame.
@@ -1301,9 +1299,9 @@ impl Widget for TableView {
         p.line(
             point(0, bottom),
             point(size.w as i32 - 1, bottom),
-            Color::BLACK,
+            theme().border,
         );
-        paint::border(p, size, Color::BLACK, 1);
+        paint::border(p, size, theme().border, 1);
     }
 
     /// Describes the table for assistive technology: a group whose value is the selected rows,

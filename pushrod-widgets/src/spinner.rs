@@ -37,6 +37,7 @@
 //!
 //! The spinner emits no events and takes no input.
 
+use crate::theme::theme;
 use pushrod::accessibility::{AccessInfo, Role};
 use pushrod::color::Color;
 use pushrod::drawing_mode::{DrawingMode, DrawingModeState};
@@ -185,7 +186,7 @@ impl Widget for Spinner {
     /// * `p` - The painter, targeting the spinner.
     fn paint(&self, p: &mut dyn Painter) {
         let style = self.style();
-        let ink = style.foreground.unwrap_or(Color::BLACK);
+        let ink = style.foreground.unwrap_or(theme().text);
 
         paint::fill(p, style.background.unwrap_or(self.get_color()));
 
@@ -250,6 +251,10 @@ impl Widget for Spinner {
 
 impl Default for Spinner {
     /// Creates a stopped spinner; see [`Spinner::new`].
+    ///
+    /// # Returns
+    ///
+    /// The new `Spinner`.
     fn default() -> Self {
         Self::new()
     }

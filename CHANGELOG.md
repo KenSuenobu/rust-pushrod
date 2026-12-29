@@ -15,6 +15,10 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+### Added
+
+- [#74] `pushrod_widgets::theme`: a `Theme` of colors, border width and font the standard widgets take their defaults from, with `Theme::classic()` drawing today's look [kenji]
+
 ## [1.2.1] - 2026-12-28
 
 ### Added

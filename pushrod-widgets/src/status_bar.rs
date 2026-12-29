@@ -97,10 +97,10 @@
 //! assert_eq!(status.fields().len(), 1);
 //! ```
 
+use crate::theme::theme;
 use pushrod::accessibility::{AccessInfo, Role};
 use pushrod::action::Action;
 use pushrod::cache::WidgetCache;
-use pushrod::color::Color;
 use pushrod::composite::{Composite, PartList, PartsBuilder, TypedParts};
 use pushrod::error::{Error, Result};
 use pushrod::event::{Event, EventCtx, EventMask, Propagation};
@@ -216,7 +216,7 @@ impl Widget for StatusBar {
     /// * `p` - The painter for the status bar's texture.
     fn paint(&self, p: &mut dyn Painter) {
         let style = self.style();
-        let line = style.border_color.unwrap_or(Color::BLACK);
+        let line = style.border_color.unwrap_or(theme().border);
         let bottom = self.get_size().h.saturating_sub(BORDER + 1) as i32;
 
         paint::fill(p, style.background.unwrap_or(self.get_color()));
@@ -428,7 +428,7 @@ impl StatusBar {
         };
 
         bar.core.set_event_mask(EventMask::TIMER);
-        bar.set_color(Color::WHITE);
+        bar.set_color(theme().background);
         bar
     }
 
@@ -903,6 +903,6 @@ impl StatusBar {
 fn text_part(text: &str) -> Text {
     let mut part = Text::new(text);
 
-    part.set_color(Color::WHITE);
+    part.set_color(theme().background);
     part
 }

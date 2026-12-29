@@ -120,6 +120,7 @@
 
 use crate::menu::{Menu, MenuItem};
 use crate::radio_button::RadioButton;
+use crate::theme::theme;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role};
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
@@ -145,9 +146,6 @@ pub const CHOICE_HEIGHT: u32 = 24;
 
 /// How far the light inner frame sits inside the button's edge, in pixels.
 const INNER_FRAME_INSET: i32 = 2;
-
-/// The color of the light inner frame.
-const INNER_FRAME_COLOR: Color = Color::RGB(200, 200, 200);
 
 /// How far inside the button's edge the dotted focus outline is drawn, inside the inner frame.
 const FOCUS_INSET: u32 = 4;
@@ -371,8 +369,8 @@ impl Widget for ChoiceButton {
         paint::border(
             p,
             bounds,
-            style.border_color.unwrap_or(Color::BLACK),
-            style.border_width.unwrap_or(1),
+            style.border_color.unwrap_or(theme().border),
+            style.border_width.unwrap_or(theme().border_width),
         );
 
         let inner = Rect::new(
@@ -382,7 +380,7 @@ impl Widget for ChoiceButton {
             bounds.h.saturating_sub(2 * INNER_FRAME_INSET as u32),
         );
 
-        paint::border_rect(p, inner, INNER_FRAME_COLOR, 1);
+        paint::border_rect(p, inner, theme().divider, 1);
 
         let middle = bounds.h as i32 / 2;
         let (text_x, text_right) = match self.mode {
@@ -660,7 +658,7 @@ impl ChoiceButton {
         let mut button = Self {
             core,
             parts: PartList::new(),
-            style: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Left),
+            style: TextStyle::new(theme().font.clone(), theme().text, TextJustify::Left),
             mode: ChoiceMode::Popup,
             texts: pending.iter().map(|text| plain(text)).collect(),
             selected: (!pending.is_empty()).then_some(0),
@@ -675,7 +673,7 @@ impl ChoiceButton {
             armed: false,
         };
 
-        button.set_color(Color::WHITE);
+        button.set_color(theme().background);
         button.set_behavior(Behavior::FOCUSABLE);
         button
     }

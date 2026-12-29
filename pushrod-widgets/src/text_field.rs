@@ -98,6 +98,7 @@
 use crate::choice_button::fit;
 use crate::menu::{Menu, MenuItem, command_label};
 use crate::strings;
+use crate::theme::theme;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role, TextSelection};
 use pushrod::action::Shortcut;
 use pushrod::cache::WidgetCache;
@@ -105,7 +106,6 @@ use pushrod::color::Color;
 use pushrod::composite::{Composite, PartList, PartsBuilder};
 use pushrod::error::{Error, Result};
 use pushrod::event::{AccessorySide, Event, EventCtx, EventMask, Propagation};
-use pushrod::font::Font;
 use pushrod::geometry::{Point, Rect, point, size};
 use pushrod::input::{Key, Modifiers, MouseButton, TextInputPurpose};
 use pushrod::layout::SizeHint;
@@ -644,7 +644,7 @@ impl Widget for TextField {
     fn paint(&self, p: &mut dyn Painter) {
         let bounds = self.get_size();
         let style = self.style();
-        let ink = style.border_color.unwrap_or(Color::BLACK);
+        let ink = style.border_color.unwrap_or(theme().border);
         let text_color = style.foreground.unwrap_or(self.style.font_color);
         let font = style.font.as_ref().unwrap_or(&self.style);
 
@@ -685,7 +685,7 @@ impl Widget for TextField {
 
         let layout = self.layout(label_width);
 
-        p.fill_rect(layout.edit, style.background.unwrap_or(Color::WHITE));
+        p.fill_rect(layout.edit, style.background.unwrap_or(theme().background));
 
         if let Some(message) = &self.validation_message {
             // A two-pixel outline in the error color, and the message under the edit box.
@@ -717,7 +717,12 @@ impl Widget for TextField {
                 Truncate::End,
             );
         } else {
-            paint::border_rect(p, layout.edit, ink, style.border_width.unwrap_or(1));
+            paint::border_rect(
+                p,
+                layout.edit,
+                ink,
+                style.border_width.unwrap_or(theme().border_width),
+            );
         }
 
         if self.state().contains(VisualState::FOCUSED) {
@@ -791,7 +796,7 @@ impl Widget for TextField {
                     p,
                     layout.text,
                     font,
-                    Color::GRAY,
+                    theme().placeholder,
                     &self.placeholder,
                     Truncate::End,
                 );
@@ -872,7 +877,11 @@ impl Widget for TextField {
         p.clip(None);
 
         if let Some(area) = layout.caps {
-            glyphs::caps_lock(p, area, style.border_color.unwrap_or(glyphs::SOFT_INK));
+            glyphs::caps_lock(
+                p,
+                area,
+                style.border_color.unwrap_or(theme().secondary_text),
+            );
         }
 
         // The accessories.
@@ -1442,7 +1451,7 @@ impl TextField {
 
         let mut field = Self {
             core,
-            style: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Left),
+            style: TextStyle::new(theme().font.clone(), theme().text, TextJustify::Left),
             chars: Vec::new(),
             caret: 0,
             anchor: 0,
@@ -1476,7 +1485,7 @@ impl TextField {
             key_overrides: Vec::new(),
             validation_message: None,
             field_height: None,
-            error_color: Color::ERROR,
+            error_color: theme().error,
             context_menu: true,
             parts: PartList::new(),
             menu_request: None,
@@ -2371,7 +2380,7 @@ impl TextField {
         ink: Color,
         font: &TextStyle,
     ) {
-        let soft = self.style().border_color.unwrap_or(glyphs::SOFT_INK);
+        let soft = self.style().border_color.unwrap_or(theme().secondary_text);
 
         match accessory {
             Accessory::Clear => glyphs::clear(p, area),
@@ -2981,6 +2990,14 @@ impl Default for TextField {
 
 /// Whether a character can be part of a typed calculation: a digit, an operator, a parenthesis,
 /// a space, or a separator.
+///
+/// # Arguments
+///
+/// * `c` - The character typed.
+///
+/// # Returns
+///
+/// `true` if the character can appear in a calculation.
 pub(crate) fn is_expression_char(c: char) -> bool {
     c.is_ascii_digit()
         || c.is_whitespace()

@@ -30,6 +30,7 @@
 //! the application.
 
 use crate::button::is_activation_key;
+use crate::theme::theme;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role};
 use pushrod::color::Color;
 use pushrod::controllers::{ClickController, ControllerEvent};
@@ -236,7 +237,7 @@ impl Widget for GlyphButton {
             style.foreground.unwrap_or(foreground),
         );
         let font = style.font.as_ref().unwrap_or(&self.style);
-        let border = style.border_width.unwrap_or(1);
+        let border = style.border_width.unwrap_or(theme().border_width);
 
         paint::fill(p, background);
 
@@ -255,7 +256,12 @@ impl Widget for GlyphButton {
             }
         }
 
-        paint::border(p, size, style.border_color.unwrap_or(Color::BLACK), border);
+        paint::border(
+            p,
+            size,
+            style.border_color.unwrap_or(theme().border),
+            border,
+        );
     }
 
     /// Feeds the click controller, times the repeat on `Tick`, and re-emits pointer events.
@@ -388,7 +394,7 @@ impl GlyphButton {
 
         let mut button = Self {
             core,
-            style: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Center),
+            style: TextStyle::new(theme().font.clone(), theme().text, TextJustify::Center),
             glyph,
             selected: false,
             held: Duration::ZERO,
@@ -398,7 +404,7 @@ impl GlyphButton {
         };
 
         // The mockups draw this face white on any parent, so it is not transparent.
-        button.set_color(Color::WHITE);
+        button.set_color(theme().background);
         button
     }
 

@@ -66,6 +66,7 @@
 //! assert!(bar.is_open());
 //! ```
 
+use crate::theme::theme;
 use pushrod::accessibility::{AccessInfo, Role};
 use pushrod::animation::{DEFAULT_DURATION, Easing};
 use pushrod::cache::WidgetCache;
@@ -86,7 +87,8 @@ use crate::text::Text;
 /// The default height of an open message bar, in pixels.
 pub const BAR_HEIGHT: u32 = 36;
 
-/// The default background: a pale yellow.
+/// The default background in the classic theme: a pale yellow.  A bar is built with the current
+/// theme's [`notice`](crate::theme::Theme::notice) color.
 pub const BAR_COLOR: Color = Color::RGBA(255, 244, 200, 255);
 
 /// The width of each action button, in pixels.
@@ -249,13 +251,13 @@ impl Widget for MessageBar {
 
         paint::fill(p, style.background.unwrap_or(self.get_color()));
 
-        let width = style.border_width.unwrap_or(1);
+        let width = style.border_width.unwrap_or(theme().border_width);
 
         if width > 0 {
             paint::border(
                 p,
                 self.get_size(),
-                style.border_color.unwrap_or(Color::BLACK),
+                style.border_color.unwrap_or(theme().border),
                 width,
             );
         }
@@ -497,7 +499,7 @@ impl MessageBar {
             open: true,
         };
 
-        bar.set_color(BAR_COLOR);
+        bar.set_color(theme().notice);
         bar
     }
 
@@ -814,7 +816,7 @@ impl InfoIcon {
             core: WidgetCore::new(point(0, 0), size(ICON_SIZE, ICON_SIZE)),
             style: TextStyle::new(
                 Font::new("", 13, FontStyle::NORMAL),
-                Color::BLACK,
+                theme().text,
                 TextJustify::Center,
             ),
         }
@@ -857,13 +859,13 @@ impl Widget for InfoIcon {
     /// * `p` - The painter, targeting the icon.
     fn paint(&self, p: &mut dyn Painter) {
         let style = self.style();
-        let ink = style.border_color.unwrap_or(Color::BLACK);
+        let ink = style.border_color.unwrap_or(theme().border);
         let radius = ICON_SIZE as i32 / 2;
         let font = style.font.as_ref().unwrap_or(&self.style);
 
         paint::fill(p, style.background.unwrap_or(self.get_color()));
         RadioButton::fill_disc(p, radius, radius, radius, ink);
-        RadioButton::fill_disc(p, radius, radius, radius - 1, Color::WHITE);
+        RadioButton::fill_disc(p, radius, radius, radius - 1, theme().background);
         paint::text(
             p,
             Rect::new(0, 0, ICON_SIZE, ICON_SIZE),

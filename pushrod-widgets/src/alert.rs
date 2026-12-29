@@ -43,6 +43,7 @@ use crate::boxed_label::BoxedLabel;
 use crate::button::{Button, default_button_bounds};
 use crate::strings;
 use crate::text::Text;
+use crate::theme::theme;
 use pushrod::accessibility::{AccessInfo, Role};
 use pushrod::cache::WidgetCache;
 use pushrod::color::{Color, FontStyle};
@@ -56,10 +57,12 @@ use pushrod::locale::Locale;
 use pushrod::paint::{self, Painter, Wrap};
 use pushrod::widget::{Behavior, ROOT_WIDGET_ID, Widget, WidgetCore, WidgetId};
 
-/// The alert's background color.
+/// The alert's background color in the classic theme.  An alert is built with the current
+/// theme's [`surface`](crate::theme::Theme::surface) color.
 pub const ALERT_COLOR: Color = Color::RGB(236, 236, 236);
 
-/// The message's text color.
+/// The message's text color in the classic theme.  The message is drawn in the current theme's
+/// [`secondary_text`](crate::theme::Theme::secondary_text) color.
 pub const MESSAGE_COLOR: Color = Color::RGB(96, 96, 96);
 
 /// The narrowest an alert gets, in pixels.
@@ -307,7 +310,7 @@ impl Composite for Alert {
         let mut icon = BoxedLabel::new(self.kind.symbol())
             .font(Font::new("", ICON_FONT_SIZE, FontStyle::BOLD))
             .font_color(symbol)
-            .border_color(Color::BLACK);
+            .border_color(theme().border);
 
         if self.kind == AlertKind::Warning {
             icon = icon
@@ -320,7 +323,7 @@ impl Composite for Alert {
         // The title and message share the alert's background.
         let mut title =
             Text::new(self.title.clone()).font(Font::new("", TITLE_FONT_SIZE, FontStyle::NORMAL));
-        let mut message = Text::new(self.message.clone()).font_color(MESSAGE_COLOR);
+        let mut message = Text::new(self.message.clone()).font_color(theme().secondary_text);
 
         title.set_color(self.get_color());
         message.set_color(self.get_color());
@@ -559,7 +562,7 @@ impl Alert {
             relabel: false,
         };
 
-        alert.set_color(ALERT_COLOR);
+        alert.set_color(theme().surface);
         alert
     }
 

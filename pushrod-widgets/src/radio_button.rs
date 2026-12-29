@@ -32,6 +32,7 @@
 //! with `ui.checked_in_group(parent)`.
 
 use crate::indicator;
+use crate::theme::theme;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role};
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
@@ -188,14 +189,15 @@ impl Widget for RadioButton {
     fn paint(&self, p: &mut dyn Painter) {
         let size = self.get_size();
         let style = self.style();
-        let ring = style.border_color.unwrap_or(Color::BLACK);
+        let ring = style.border_color.unwrap_or(theme().border);
         let foreground = style.foreground.unwrap_or(self.style.font_color);
         let font = style.font.as_ref().unwrap_or(&self.style);
         let circle = self.circle_bounds(size);
 
         paint::fill(p, style.background.unwrap_or(self.get_color()));
 
-        let (inside, mark) = paint::pressed_colors(self.is_pressed(), Color::WHITE, Color::BLACK);
+        let (inside, mark) =
+            paint::pressed_colors(self.is_pressed(), theme().background, theme().border);
         let radius = CIRCLE_SIZE as i32 / 2;
         let (cx, cy) = (circle.x + radius, circle.y + radius);
 
@@ -329,7 +331,7 @@ impl RadioButton {
 
         let mut radio = Self {
             core,
-            style: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Left),
+            style: TextStyle::new(theme().font.clone(), theme().text, TextJustify::Left),
             label: label.into(),
             label_width: Cell::new(0),
         };

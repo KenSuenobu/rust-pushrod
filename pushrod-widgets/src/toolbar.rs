@@ -104,10 +104,10 @@
 //! engine.on_action(new, |count, _ui| *count += 1);
 //! ```
 
+use crate::theme::theme;
 use pushrod::accessibility::{AccessInfo, Role};
 use pushrod::action::{Action, ActionId};
 use pushrod::cache::WidgetCache;
-use pushrod::color::Color;
 use pushrod::composite::{Composite, PartList, PartsBuilder, TypedParts};
 use pushrod::error::{Error, Result};
 use pushrod::event::{Event, EventCtx};
@@ -145,9 +145,6 @@ const BUTTON_GAP: u32 = 6;
 
 /// The extra space a separator takes between two buttons, in pixels.
 const SEPARATOR_WIDTH: u32 = 8;
-
-/// The color of a separator line.
-const SEPARATOR_COLOR: Color = Color::RGB(150, 150, 150);
 
 /// The space around a button's text, left and right together, in pixels.
 const TEXT_PADDING: u32 = 18;
@@ -471,7 +468,7 @@ impl Widget for Toolbar {
         paint::border(
             p,
             self.get_size(),
-            style.border_color.unwrap_or(Color::BLACK),
+            style.border_color.unwrap_or(theme().border),
             style.border_width.unwrap_or(BORDER as u8),
         );
 
@@ -486,7 +483,7 @@ impl Widget for Toolbar {
                 p.line(
                     point(x, MARGIN_Y as i32 + 1),
                     point(x, bottom),
-                    SEPARATOR_COLOR,
+                    theme().separator,
                 );
             }
         }
@@ -738,7 +735,7 @@ impl Toolbar {
             menu_width: MIN_MENU_WIDTH,
         };
 
-        toolbar.set_color(Color::WHITE);
+        toolbar.set_color(theme().background);
         toolbar
     }
 
@@ -1256,7 +1253,7 @@ impl OverflowMenu {
             chosen: None,
         };
 
-        menu.set_color(Color::WHITE);
+        menu.set_color(theme().background);
         menu.set_behavior(Behavior::OVERLAY);
         menu.set_hidden(true);
         menu
@@ -1298,7 +1295,7 @@ impl Widget for OverflowMenu {
     /// * `p` - The painter for the pop-up's texture.
     fn paint(&self, p: &mut dyn Painter) {
         paint::fill(p, self.get_color());
-        paint::border(p, self.get_size(), Color::BLACK, BORDER as u8);
+        paint::border(p, self.get_size(), theme().border, BORDER as u8);
     }
 
     /// Returns the pop-up as a [`Composite`].

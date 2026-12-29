@@ -118,6 +118,7 @@ pub mod table_view;
 pub mod text;
 pub mod text_area;
 pub mod text_field;
+pub mod theme;
 pub mod toolbar;
 pub mod tooltip;
 pub mod validation_summary;

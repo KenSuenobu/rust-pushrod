@@ -98,6 +98,7 @@ use crate::list_view::{ListView, VecModel};
 use crate::strings;
 use crate::text::Text;
 use crate::text_field::TextField;
+use crate::theme::theme;
 use listing::{Entry, PARENT, list_folder, patterns};
 use pushrod::accessibility::{AccessInfo, Role};
 use pushrod::cache::WidgetCache;
@@ -114,7 +115,8 @@ use pushrod::paint::{self, Painter, TextJustify};
 use pushrod::widget::{Behavior, ROOT_WIDGET_ID, Widget, WidgetCore, WidgetId};
 use std::path::{Path, PathBuf};
 
-/// The dialog's background color.
+/// The dialog's background color in the classic theme.  The dialog is built with the current
+/// theme's [`surface`](crate::theme::Theme::surface) color.
 pub const CHOOSER_COLOR: Color = Color::RGB(236, 236, 236);
 
 /// The dialog's width, in pixels.
@@ -355,10 +357,10 @@ impl Widget for FileChooser {
     fn paint(&self, p: &mut dyn Painter) {
         let area = self.get_size();
         let style = self.style();
-        let frame = style.border_color.unwrap_or(Color::BLACK);
+        let frame = style.border_color.unwrap_or(theme().border);
 
         paint::fill(p, style.background.unwrap_or(self.get_color()));
-        p.fill_rect(Rect::new(0, 0, area.w, TITLE_HEIGHT), Color::WHITE);
+        p.fill_rect(Rect::new(0, 0, area.w, TITLE_HEIGHT), theme().background);
         p.line(
             point(0, TITLE_HEIGHT as i32 - 1),
             point(area.w as i32 - 1, TITLE_HEIGHT as i32 - 1),
@@ -407,7 +409,7 @@ impl Composite for FileChooser {
     fn build(&mut self, parts: &mut PartsBuilder) {
         let mut title = Text::new(self.mode.title()).justify(TextJustify::Center);
 
-        title.set_color(Color::WHITE);
+        title.set_color(theme().background);
         parts.add("title", title);
 
         for (name, key) in &LABELS[..3] {
@@ -687,7 +689,7 @@ impl FileChooser {
             replaced: false,
         };
 
-        chooser.set_color(CHOOSER_COLOR);
+        chooser.set_color(theme().surface);
         chooser
     }
 

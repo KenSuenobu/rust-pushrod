@@ -17,9 +17,9 @@
 
 use super::{MENU_LIST, Menu, MenuItem, TITLE_LIST, logical_key};
 use crate::strings;
+use crate::theme::theme;
 use pushrod::accessibility::{AccessInfo, Role};
 use pushrod::cache::WidgetCache;
-use pushrod::color::Color;
 use pushrod::composite::{Composite, PartList, PartsBuilder, TypedParts};
 use pushrod::error::{Error, Result};
 use pushrod::event::{Event, EventCtx, EventMask, Propagation};
@@ -168,7 +168,7 @@ impl Widget for MenuBar {
         paint::border(
             p,
             self.get_size(),
-            style.border_color.unwrap_or(Color::BLACK),
+            style.border_color.unwrap_or(theme().border),
             style.border_width.unwrap_or(BORDER as u8),
         );
     }
@@ -398,7 +398,7 @@ impl MenuBar {
             open: None,
         };
 
-        bar.set_color(Color::WHITE);
+        bar.set_color(theme().background);
         bar
     }
 

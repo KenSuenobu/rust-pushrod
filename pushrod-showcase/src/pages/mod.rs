@@ -74,6 +74,7 @@ mod table_view;
 mod text;
 mod text_area;
 mod text_field;
+mod themes;
 mod toolbar;
 mod tooltip;
 
@@ -138,6 +139,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(toolbar::ToolbarPage);
     registry.register(tooltip::TooltipPage);
     registry.register(badges::BadgesPage);
+    registry.register(themes::ThemesPage);
 }
 
 /// Adds the root panel of a page.

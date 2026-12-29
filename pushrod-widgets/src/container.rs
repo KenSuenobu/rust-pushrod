@@ -66,8 +66,8 @@ use crate::frame::Frame;
 use crate::panel::Panel;
 use crate::scroll_bar::{DEFAULT_THICKNESS, ScrollBar};
 use crate::smooth_scroll::SmoothScroll;
+use crate::theme::theme;
 use pushrod::cache::WidgetCache;
-use pushrod::color::Color;
 use pushrod::composite::{Composite, PartList, PartsBuilder, TypedParts};
 use pushrod::error::Result;
 use pushrod::event::{Event, EventCtx, EventMask, EventPhase, Propagation};
@@ -426,7 +426,7 @@ impl Composite for Container {
 
         let mut corner = Frame::new();
 
-        corner.set_color(Color::WHITE);
+        corner.set_color(theme().background);
         parts.add("corner", corner);
     }
 

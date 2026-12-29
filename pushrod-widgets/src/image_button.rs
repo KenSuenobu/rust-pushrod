@@ -46,6 +46,7 @@
 //! setters reaches the parts on the next frame.
 
 use crate::button::is_activation_key;
+use crate::theme::theme;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role};
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
@@ -436,7 +437,7 @@ impl Widget for ImageButton {
         paint::border(
             p,
             area,
-            style.border_color.unwrap_or(Color::BLACK),
+            style.border_color.unwrap_or(theme().border),
             style.border_width.unwrap_or(self.ring_width()),
         );
 
@@ -679,7 +680,7 @@ impl ImageButton {
 
         let mut button = Self {
             core,
-            style: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Center),
+            style: TextStyle::new(theme().font.clone(), theme().text, TextJustify::Center),
             synced_label: label.clone(),
             synced_image: image.clone(),
             label,
@@ -696,7 +697,7 @@ impl ImageButton {
         };
 
         // The mockups draw this face white on any parent, so it is not transparent.
-        button.set_color(Color::WHITE);
+        button.set_color(theme().background);
         button
     }
 

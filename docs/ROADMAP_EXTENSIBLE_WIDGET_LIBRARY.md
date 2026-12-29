@@ -3091,6 +3091,8 @@ Placeholder: an optional theme layer for pushrod-widgets. Not scheduled; differe
 
 ### 8.1 (#74): Theme for colors and metrics (future)
 
+**Status:** done (#74). `pushrod_widgets::theme` has `Theme` (colors for faces, text, borders, placeholders, secondary text, errors, surfaces, tab pages, dividers, separators, table grids, tooltips, message bars and links; `border_width`; `font`), `Theme::classic()` (the default, drawing exactly what the widgets drew before: the `pushrod-sdl2` widget and contacts goldens pass unchanged), and `set_theme`/`theme` for the current theme, kept per thread. Widgets copy their default colors and font from the theme when built and read it while painting; their own setters and `Widget::set_style` win. The core stays neutral: the pressed and selected inversion and the focus outline stay `paint`'s. Tests in `pushrod-widgets/tests/theme.rs`; Showcase: the **Themes** page. Docs: `pushrod-docs/docs/concepts/theme-for-colors-and-metrics.md`.
+
 **Problem Statement.** Colors, borders, and fonts are hard-coded. Theming is planned for the distant future.
 
 **Solution / Scope.** When scheduled: `Theme` passed to `paint`, with `Theme::classic()` pixel-identical to today's goldens. Until then, new widgets take colors from `paint` helpers, not literals. If theming adopts style rules, use a small curated subset designed for incremental evaluation rather than full CSS. The theme belongs to pushrod-widgets; the core stays neutral.

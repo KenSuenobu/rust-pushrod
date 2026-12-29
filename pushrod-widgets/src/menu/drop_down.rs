@@ -16,9 +16,9 @@
 //! The drop-down [`Menu`]: a column of [`MenuItem`]s shown in the overlay layer.
 
 use super::{ITEM_LIST, MenuItem, MenuItemKind, SUBMENU_LIST, choose_item, logical_key};
+use crate::theme::theme;
 use pushrod::accessibility::{AccessInfo, Role};
 use pushrod::cache::WidgetCache;
-use pushrod::color::Color;
 use pushrod::composite::{Composite, PartList, PartsBuilder, TypedParts};
 use pushrod::error::{Error, Result};
 use pushrod::event::{Event, EventCtx, EventMask, Propagation};
@@ -186,7 +186,7 @@ impl Widget for Menu {
         paint::border(
             p,
             self.get_size(),
-            style.border_color.unwrap_or(Color::BLACK),
+            style.border_color.unwrap_or(theme().border),
             style.border_width.unwrap_or(BORDER as u8),
         );
     }
@@ -418,7 +418,7 @@ impl Menu {
             fit_window: false,
         };
 
-        menu.set_color(Color::WHITE);
+        menu.set_color(theme().background);
         menu.set_behavior(Behavior::OVERLAY);
         menu.set_hidden(true);
         menu
