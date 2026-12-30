@@ -171,7 +171,7 @@ pub fn page_names() -> Vec<&'static str> {
 }
 
 /// Chooses the drivers that make rendering deterministic and windowless, unless the
-/// environment already chose.
+/// environment already chose, and leaves the 3D canvases on their placeholders.
 fn prepare_sdl() {
     // SAFETY: called from the main thread before SDL starts, and nothing else reads these.
     unsafe {
@@ -182,6 +182,9 @@ fn prepare_sdl() {
         if std::env::var_os("SDL_RENDER_DRIVER").is_none() {
             std::env::set_var("SDL_RENDER_DRIVER", "software");
         }
+
+        // The 3D canvases show their placeholders, whatever the shell asked for.
+        std::env::remove_var(crate::backend::GPU_VARIABLE);
     }
 }
 

@@ -26,5 +26,17 @@ Run the reference application from the repository root:
 cargo run -p pushrod-sdl3 --example contacts_sdl3
 ```
 
+A sample sync tool shows a tray icon (SDL3 only) and keeps running with its window closed:
+
+```bash
+cargo run -p pushrod-sdl3 --example sync_tool
+```
+
+A cube drawn with SDL3's GPU API inside a widget, with other widgets around and over it:
+
+```bash
+cargo run -p pushrod-sdl3 --example gpu_cube
+```
+
 The full documentation, with guides and examples, is at <https://pushrod.nobudata.com>. The API
 reference is on [docs.rs](https://docs.rs/pushrod-sdl3).

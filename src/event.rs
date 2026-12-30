@@ -535,6 +535,17 @@ pub enum EngineEventKind {
     FileChooserOpened,
     /// See [`EngineEvent::FileChooserClosed`].
     FileChooserClosed,
+    /// See [`EngineEvent::TrayUpdated`].
+    // After them for the same reason, as are the other tray and window visibility kinds.
+    TrayUpdated,
+    /// See [`EngineEvent::TrayRemoved`].
+    TrayRemoved,
+    /// See [`EngineEvent::TrayClicked`].
+    TrayClicked,
+    /// See [`EngineEvent::TrayDoubleClicked`].
+    TrayDoubleClicked,
+    /// See [`EngineEvent::WindowVisibilityChanged`].
+    WindowVisibilityChanged,
     /// See [`EngineEvent::NotificationSent`].
     // After them for the same reason, as is `NotificationActivated`.
     NotificationSent,
@@ -1282,6 +1293,32 @@ pub enum EngineEvent {
         /// may have been removed from the window since.
         id: WidgetId,
     },
+    /// The run loop gave the tray icon ([`Tray`](crate::desktop::Tray)) to the backend: when the
+    /// tray was set with [`Engine::set_tray`](crate::engine::Engine::set_tray), and after each
+    /// change to its icon, tooltip, or menu.
+    TrayUpdated {
+        /// Whether the icon is showing; `false` on a backend or desktop without a tray (see
+        /// [`Tray::is_supported`](crate::desktop::Tray::is_supported)).
+        shown: bool,
+    },
+    /// The tray icon was taken out of the system tray with
+    /// [`Engine::remove_tray`](crate::engine::Engine::remove_tray).
+    TrayRemoved,
+    /// The tray icon was clicked, on a backend that reports clicks on it.  A chosen menu item
+    /// arrives afterwards as the item's action's own `Triggered`.
+    TrayClicked {
+        /// The button.
+        button: MouseButton,
+    },
+    /// The tray icon was double-clicked, on a backend that reports clicks on it.
+    TrayDoubleClicked,
+    /// The window was hidden or shown with
+    /// [`Engine::set_window_visible`](crate::engine::Engine::set_window_visible); a hidden
+    /// window's application keeps running, reached through its tray icon.
+    WindowVisibilityChanged {
+        /// `true` if the window is now shown.
+        visible: bool,
+    },
     /// A notification from [`Ui::notify`](crate::engine::Ui::notify) went to the operating
     /// system, which draws it outside the window.  A notification shown as a toast emits the
     /// toast's own events instead.  See the [`notify`](crate::desktop::notify) module.
@@ -1422,6 +1459,11 @@ impl EngineEvent {
             EngineEvent::PreferencesChanged { .. } => EngineEventKind::PreferencesChanged,
             EngineEvent::FileChooserOpened { .. } => EngineEventKind::FileChooserOpened,
             EngineEvent::FileChooserClosed { .. } => EngineEventKind::FileChooserClosed,
+            EngineEvent::TrayUpdated { .. } => EngineEventKind::TrayUpdated,
+            EngineEvent::TrayRemoved => EngineEventKind::TrayRemoved,
+            EngineEvent::TrayClicked { .. } => EngineEventKind::TrayClicked,
+            EngineEvent::TrayDoubleClicked => EngineEventKind::TrayDoubleClicked,
+            EngineEvent::WindowVisibilityChanged { .. } => EngineEventKind::WindowVisibilityChanged,
             EngineEvent::NotificationSent { .. } => EngineEventKind::NotificationSent,
             EngineEvent::NotificationActivated { .. } => EngineEventKind::NotificationActivated,
         }

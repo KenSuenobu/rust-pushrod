@@ -689,13 +689,13 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 314 | ✅ [#147](https://github.com/KenSuenobu/rust-pushrod/issues/147) | 11.6 · `pushrod` | ? | — | Chassis: Code editor find |
 | 315 | ✅ [#148](https://github.com/KenSuenobu/rust-pushrod/issues/148) | 11.7 · `pushrod` | ? | — | Chassis: Code editor auto-indent and bracket matching |
 | 316 | ✅ [#150](https://github.com/KenSuenobu/rust-pushrod/issues/150) | 11.9 · `pushrod` | ? | — | Chassis: Code editor documentation, example, and tests |
-| 317 | ⬜ [#481](https://github.com/KenSuenobu/rust-pushrod/issues/481) | 10.7 · `pushrod` | ? | L | Tray icon with Pushrod's own artwork and a Pushrod-drawn menu (SDL3) |
+| 317 | ✅ [#481](https://github.com/KenSuenobu/rust-pushrod/issues/481) | 10.7 · `pushrod` | ? | L | Tray icon with Pushrod's own artwork and a Pushrod-drawn menu (SDL3) |
 | 318 | ✅ [#482](https://github.com/KenSuenobu/rust-pushrod/issues/482) | 10.8 · `pushrod` | ? | L | System notifications: one notify call that uses a toast when the window is visible and the system's notification when it isn't |
-| 334 | ⬜ [#789](https://github.com/KenSuenobu/rust-pushrod/issues/789) | 10.9 · `pushrod` | Y | M | Mesh primitive in the painter |
-| 335 | ⬜ [#790](https://github.com/KenSuenobu/rust-pushrod/issues/790) | 10.10 · `pushrod` | Y | M | SDL canvas: draw with the SDL renderer inside a widget |
-| 336 | ⬜ [#791](https://github.com/KenSuenobu/rust-pushrod/issues/791) | 10.11 · `pushrod` | Y | L | pushrod-egui: egui inside a Pushrod widget |
-| 337 | ⬜ [#792](https://github.com/KenSuenobu/rust-pushrod/issues/792) | 10.12 · `pushrod` | Y | XL | GPU canvas: 3D through SDL3's GPU API |
-| 338 | ⬜ [#793](https://github.com/KenSuenobu/rust-pushrod/issues/793) | 10.13 · `pushrod` | Y | L | 3D on SDL2: offscreen rendering copied into the canvas |
+| 334 | ✅ [#789](https://github.com/KenSuenobu/rust-pushrod/issues/789) | 10.9 · `pushrod` | Y | M | Mesh primitive in the painter |
+| 335 | ✅ [#790](https://github.com/KenSuenobu/rust-pushrod/issues/790) | 10.10 · `pushrod` | Y | M | SDL canvas: draw with the SDL renderer inside a widget |
+| 336 | ✅ [#791](https://github.com/KenSuenobu/rust-pushrod/issues/791) | 10.11 · `pushrod` | Y | L | pushrod-egui: egui inside a Pushrod widget |
+| 337 | ✅ [#792](https://github.com/KenSuenobu/rust-pushrod/issues/792) | 10.12 · `pushrod` | Y | XL | GPU canvas: 3D through SDL3's GPU API |
+| 338 | ✅ [#793](https://github.com/KenSuenobu/rust-pushrod/issues/793) | 10.13 · `pushrod` | Y | L | 3D on SDL2: offscreen rendering copied into the canvas |
 | 319 | ✅ [#74](https://github.com/KenSuenobu/rust-pushrod/issues/74) | 8.1 · `pushrod` | ? | XL | Theme for colors and metrics (future) |
 | 320 | ✅ [#75](https://github.com/KenSuenobu/rust-pushrod/issues/75) | 8.2 · `pushrod` | ? | L | Skins: image-based widget rendering (future) |
 
@@ -705,7 +705,7 @@ Added 2026-12-20: the Chassis v3 roadmap, in its five phases, with Pushrod's com
 
 | # | Ticket | Code · area | Parallel | Effort | What and why |
 | --- | --- | --- | --- | --- | --- |
-| 356 | ⬜ [#815](https://github.com/KenSuenobu/rust-pushrod/issues/815) | 10.1 · `chassis` | Y | M | Debug configurations for VS Code and RustRover |
+| 356 | ✅ [#815](https://github.com/KenSuenobu/rust-pushrod/issues/815) | 10.1 · `chassis` | Y | M | Debug configurations for VS Code and RustRover |
 | 357 | ⬜ [#816](https://github.com/KenSuenobu/rust-pushrod/issues/816) | 10.2 · `chassis` | Y | M | Open in your IDE: jump to a file and line, and start debugging there |
 | 358 | ⬜ [#817](https://github.com/KenSuenobu/rust-pushrod/issues/817) | 10.3 · `chassis` | Y | M | Event breakpoints in the generated debug configurations |
 | 359 | ⬜ [#818](https://github.com/KenSuenobu/rust-pushrod/issues/818) | 10.4 · `pushrod` | N | L | Pushrod devtools agent: a debug-only channel into a running application |
@@ -6560,8 +6560,8 @@ A mesh primitive, an SDL canvas, egui inside Pushrod, and 3D: on SDL3's GPU API,
 
 **Show on video:**
 
-- [ ] The same mesh draws identically on SDL2, SDL3 and headless (golden images)
-- [ ] Clipping to the widget holds
+- [x] The same mesh draws identically on SDL2, SDL3 and headless (golden images)
+- [x] Clipping to the widget holds
 
 ### Step 335: SDL canvas: draw with the SDL renderer inside a widget
 
@@ -6575,9 +6575,9 @@ A mesh primitive, an SDL canvas, egui inside Pushrod, and 3D: on SDL3's GPU API,
 
 **Show on video:**
 
-- [ ] SDL drawing code renders inside the widget on both backends
-- [ ] Continuous mode animates at the display rate
-- [ ] Input and focus behave like other widgets
+- [x] SDL drawing code renders inside the widget on both backends
+- [x] Continuous mode animates at the display rate
+- [x] Input and focus behave like other widgets
 
 ### Step 336: pushrod-egui: egui inside a Pushrod widget
 
@@ -6591,8 +6591,8 @@ A mesh primitive, an SDL canvas, egui inside Pushrod, and 3D: on SDL3's GPU API,
 
 **Show on video:**
 
-- [ ] An egui demo window works inside a Pushrod widget, with text input and clipboard
-- [ ] It looks the same on SDL2 and SDL3
+- [x] An egui demo window works inside a Pushrod widget, with text input and clipboard
+- [x] It looks the same on SDL2 and SDL3
 
 ### Step 337: GPU canvas: 3D through SDL3's GPU API
 
@@ -6600,7 +6600,7 @@ A mesh primitive, an SDL canvas, egui inside Pushrod, and 3D: on SDL3's GPU API,
 
 **Effort:** XL
 
-**First:** a one-day trial of `wgpu` for this canvas ([why](ROADMAP_CHASSIS_WEB.md#the-gpu-canvas-decide-before-building)); it may change this step and step 338.
+**First:** a one-day trial of `wgpu` for this canvas ([why](ROADMAP_CHASSIS_WEB.md#the-gpu-canvas-decide-before-building)); it may change this step and step 338. Done: the canvas stays on SDL3's GPU API, and step 338 is still to be decided (since built with OpenGL, #793).
 
 **Delivers:** A widget that renders 3D with SDL3's GPU API into its own texture, composed with the rest of the window without a copy.
 
@@ -6608,9 +6608,9 @@ A mesh primitive, an SDL canvas, egui inside Pushrod, and 3D: on SDL3's GPU API,
 
 **Show on video:**
 
-- [ ] A spinning textured cube renders inside the widget on Linux, macOS and Windows
-- [ ] Resizing and high-DPI work
-- [ ] Other widgets draw over and around it correctly
+- [x] A spinning textured cube renders inside the widget on Linux, macOS and Windows (seen on Linux with Vulkan; the Metal and Direct3D 12 shaders ship, and are still to be seen on macOS and Windows)
+- [x] Resizing and high-DPI work
+- [x] Other widgets draw over and around it correctly
 
 ### Step 338: 3D on SDL2: offscreen rendering copied into the canvas
 
@@ -6618,7 +6618,7 @@ A mesh primitive, an SDL canvas, egui inside Pushrod, and 3D: on SDL3's GPU API,
 
 **Effort:** L
 
-**Waits for** the `wgpu` trial at the start of step 337 ([why](ROADMAP_CHASSIS_WEB.md#the-gpu-canvas-decide-before-building)); it may no longer be needed.
+**Waits for** the `wgpu` trial at the start of step 337 ([why](ROADMAP_CHASSIS_WEB.md#the-gpu-canvas-decide-before-building)); it may no longer be needed. Done: built with OpenGL, not `wgpu`.
 
 **Delivers:** On SDL2, render 3D offscreen (OpenGL or wgpu) and copy each frame into the widget, slower but safe.
 
@@ -6626,8 +6626,8 @@ A mesh primitive, an SDL canvas, egui inside Pushrod, and 3D: on SDL3's GPU API,
 
 **Show on video:**
 
-- [ ] The cube example runs on SDL2 through the fallback
-- [ ] Frame time is measured and documented
+- [x] The cube example runs on SDL2 through the fallback (`gl_cube`, seen on Linux with OpenGL, on SDL2's OpenGL and software renderers)
+- [x] Frame time is measured and documented (`gl_cube --measure`; `pushrod-docs/docs/guides/canvases.md#frame-time`)
 
 ### Step 319: Theme for colors and metrics (future)
 

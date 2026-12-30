@@ -3724,6 +3724,8 @@ Like every widget, it can also receive application-defined custom events in `han
 
 ### 10.7 (#481): Tray icon with Pushrod's own artwork and a Pushrod-drawn menu (SDL3)
 
+**Status:** done (#481), except the Pushrod-drawn menu. `pushrod::desktop` has `Tray` (a handle: `new(icon, tooltip)`, `set_icon`, `set_tooltip`, `set_menu` with the core `MenuItem`s of menu resources, `is_supported`) and `TrayIcon` (an image at 1x and `with_high_density` at 2x, picked by `image_for_scale`). `Engine::set_tray`/`remove_tray` and `set_window_visible` (and `Ui`'s) hand them to the backend through `Backend::show_tray`, `remove_tray` and `set_window_visible` (defaults: unsupported). A chosen item (`InputEvent::TrayItemChosen`) triggers the registered action of its name and emits `Event::Triggered`; new engine events `TrayUpdated`, `TrayRemoved`, `TrayClicked`, `TrayDoubleClicked` and `WindowVisibilityChanged`. `pushrod-sdl3/src/tray.rs` binds SDL3's tray API; SDL 3.4 reports no left click on the icon, so the menu is the OS tray menu built from the same items, and the borderless Pushrod-drawn menu waits for an SDL release that reports left clicks. Tests in `tests/tray.rs` and `pushrod-showcase/tests/tray_page.rs`; example `cargo run -p pushrod-sdl3 --example sync_tool`; Showcase: the **Tray Icon** page. Docs: `pushrod-docs/docs/guides/tray-and-notifications.md`.
+
 **Problem Statement.** Applications that keep running in the background (sync tools, timers, monitors, chat) need a way to be reached while their window is closed: an icon in the system tray (the notification area on Windows, the menu bar extras on macOS, status icons on Linux). Pushrod has none.
 
 The tray lives outside the application's window, where the operating system is in charge. Under the design philosophy's boundary rule, Pushrod works with the OS there and supplies its own artwork where it can.
@@ -3785,6 +3787,8 @@ Notifications are drawn by the operating system, outside the window, so under th
 
 ### 10.9 (#789): Mesh primitive in the painter
 
+**Status:** done (#789). `Painter::draw_mesh(vertices, indices, texture)` draws `MeshVertex` triangles (position, straight-alpha color, texture coordinate) blended by alpha and clipped to the widget and the painter's clip; `create_mesh_texture`, `update_mesh_texture` and `free_mesh_texture` manage `MeshTexture`s, kept by the backend across paints (and remade from memory after a GPU device reset in `pushrod-sdl2` and `pushrod-sdl3`). SDL2 and SDL3 draw with `SDL_RenderGeometry`; the headless `RasterPainter` follows SDL's software renderer, and `RecordingPainter` records `PaintCall::Mesh`. Every method has a default, so other painters keep compiling. Golden tests `pushrod-sdl2/tests/mesh.rs` and `pushrod-sdl3/tests/mesh.rs` (1x and 2x, `mesh.png` and `mesh-2x.png`), widget-tree tests in `tests/mesh.rs`, a **Meshes** Showcase page, mockup `docs/mockups/10.9-1.png`. Docs: `pushrod-docs/docs/guides/canvases.md`.
+
 **Problem Statement.** Libraries such as egui produce triangle meshes. A mesh primitive lets them draw inside a Pushrod widget on every backend, including the headless one used in tests.
 
 **Solution / Scope.**
@@ -3807,7 +3811,11 @@ Notifications are drawn by the operating system, outside the window, so under th
 
 ### 10.10 (#790): SDL canvas: draw with the SDL renderer inside a widget
 
+**Status:** done (#790). `pushrod_sdl2::sdl_canvas::SdlCanvas` and `pushrod_sdl3::sdl_canvas::SdlCanvas`: `SdlCanvas::new(origin, size, |canvas, size, scale, data| ..)` / `with_data`, `on_event` (pointer, scroll, keyboard, text and focus input; makes the canvas focusable, so it is a Tab stop), `with_event_mask`, `continuous()` / `set_continuous` / `is_continuous`, `data` / `data_mut` / `set_data`. The closure gets the backend's `Canvas<Window>` with the widget's texture as its target (physical pixels, cleared to white), and the canvas puts back the renderer's draw color, blend mode, scale, viewport and clip afterward. It reaches the renderer through the new `Painter::native_target` (default `None`); a canvas always keeps a texture of its own. Continuous mode repaints and asks for the next tick on every `Event::Tick`; the first is asked for with `request_animation`. On the headless backend it draws a placeholder with its name, or "SDL canvas". Tests in `pushrod-sdl2/src/sdl_canvas.rs`, `pushrod-sdl2/tests/sdl_canvas.rs` and the SDL3 twins; the Showcase SDL Canvas page. Docs: `pushrod-docs/docs/guides/canvases.md`.
+
 **Problem Statement.** Existing SDL drawing code, and libraries that draw with the SDL renderer, should work inside a Pushrod window.
+
+*Ideas from:* Drawing areas that hand the application the native renderer: GTK's `GtkDrawingArea` and `GtkGLArea`, Qt's `QOpenGLWidget`, and render targets in SDL itself. Names, look, and behavior are Pushrod's own.
 
 **Solution / Scope.**
 
@@ -3828,10 +3836,22 @@ Notifications are drawn by the operating system, outside the window, so under th
 
 **Documentation.** Add `pushrod-docs/docs/guides/canvases.md` ("Canvases: SDL, egui and 3D", in **Guides**).
 
+#### Look and behavior
+
+Each image shows the widget step by step, drawn in Pushrod's current style; blue notes name the event emitted. Mockups come from [`docs/mockups/generate.py`](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/mockups/generate.py): edit a frame there and re-run it to change the design, and update this section.
+
+**SDL drawing inside the widget, continuous redraw, focus, and the headless placeholder**
+
+![10.10 step set 1: SDL drawing inside the widget, continuous redraw, focus, and the headless placeholder](mockups/10.10-1.png)
+
 
 ### 10.11 (#791): pushrod-egui: egui inside a Pushrod widget
 
+**Status:** done (#791). `pushrod_egui::EguiWidget::new(origin, size, |ui| ..)` / `with_data`, with `context`, `data` and `data_mut`; `pushrod_egui::egui` is the version it uses. egui runs on `Event::Tick` after input arrives, when it asks to repaint, and when the data, size or scale changes; the panel emits `Event::ValueChanged` for clicks and changes inside it. Pointer, scroll, keys, text, input methods and the text clipboard go both ways; Tab moves through egui's widgets and then leaves the panel; egui's cursors become `PointerShape`s. Drawn with `Painter::draw_mesh` (10.9) in Pushrod's flat style with Open Sans; letters are cut so that SDL copies them pixel for pixel, which keeps SDL2, SDL3 and headless the same. Paint callbacks and egui's accessibility tree are not supported. The crate is in the workspace and not published yet. Tests: `pushrod-egui/tests/egui_widget.rs`, golden tests `pushrod-sdl2/tests/egui.rs` and its SDL3 twin (1x, 1.5x, 2x), and SDL events and clipboard in both `tests/egui_input.rs`; the `egui_panel` and `egui_panel_sdl3` examples; the Showcase egui page. Docs: `pushrod-docs/docs/guides/canvases.md`.
+
 **Problem Statement.** Developers with egui code, or who want an immediate-mode panel inside a Pushrod app, should not have to choose one library.
+
+*Ideas from:* Immediate-mode panels inside another toolkit's window: egui's own integrations and Dear ImGui's backends. Names, look, and behavior are Pushrod's own.
 
 **Solution / Scope.**
 
@@ -3850,12 +3870,24 @@ Notifications are drawn by the operating system, outside the window, so under th
 
 **Documentation.** Add `pushrod-docs/docs/guides/canvases.md` ("Canvases: SDL, egui and 3D", in **Guides**).
 
+#### Look and behavior
+
+Each image shows the widget step by step, drawn in Pushrod's current style; blue notes name the event emitted. Mockups come from [`docs/mockups/generate.py`](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/mockups/generate.py): edit a frame there and re-run it to change the design, and update this section.
+
+**An egui panel beside Pushrod widgets, typing, the clipboard, an egui window, and the placeholder**
+
+![10.11 step set 1: an egui panel beside Pushrod widgets, typing, the clipboard, an egui window, and the placeholder](mockups/10.11-1.png)
+
 
 ### 10.12 (#792): GPU canvas: 3D through SDL3's GPU API
 
-> **Decide first:** a short `wgpu` trial comes before 10.12 and 10.13. See [The GPU canvas](ROADMAP_CHASSIS_WEB.md#the-gpu-canvas-decide-before-building).
+**Status:** done (#792). `pushrod_sdl3::gpu_canvas`: `use_gpu_device(formats)`, called before the first window opens, draws every window with SDL3's GPU renderer on one `sdl3::gpu::Device` shared by the process (`SDL_CreateGPURenderer`); if no device can be created, a warning is logged and the usual renderer is used. `GpuCanvas::new(origin, size, |frame, data| ..)` / `with_data`, with `on_event`, `with_event_mask`, `continuous()` / `set_continuous` / `is_continuous`, `data` / `data_mut` / `set_data` as for `SdlCanvas`. The closure gets a `GpuFrame` (`device`, `color`, `depth`, `size`, `pixel_size`, `scale`), records its own render pass into the canvas's color texture (`COLOR_FORMAT`, with a `DEPTH_FORMAT` depth buffer of the same size) and submits it; the canvas flushes the renderer first, then hands the color texture to the renderer as an `SDL_Texture` and draws it over the widget, so nothing is copied through memory. The textures follow the canvas's size and the scale factor. Without a device it draws a placeholder with its name, or "GPU canvas". Tests in `pushrod-sdl3/src/gpu_canvas.rs` and `pushrod-sdl3/tests/gpu_canvas.rs` (renders the cube on a real device where there is one); the `gpu_cube` example (`pushrod-sdl3/examples/gpu_cube`, with its shaders in SPIR-V, MSL and DXIL, compiled from HLSL); the Showcase GPU Canvas page. Docs: `pushrod-docs/docs/guides/canvases.md`.
+
+> **Decided:** the `wgpu` trial was run first, and the canvas stays on SDL3's GPU API. See [The GPU canvas](ROADMAP_CHASSIS_WEB.md#the-gpu-canvas-decide-before-building) for the measurements.
 
 **Problem Statement.** Viewers, editors and tools need 3D inside an application window.
+
+*Ideas from:* 3D viewports that hand the application the GPU: Qt's `QRhiWidget` and `QOpenGLWidget`, and GTK's `GtkGLArea`. Names, look, and behavior are Pushrod's own.
 
 **Solution / Scope.**
 
@@ -3876,12 +3908,24 @@ Notifications are drawn by the operating system, outside the window, so under th
 
 **Documentation.** Add `pushrod-docs/docs/guides/canvases.md` ("Canvases: SDL, egui and 3D", in **Guides**).
 
+#### Look and behavior
+
+Each image shows the widget step by step, drawn in Pushrod's current style; blue notes name the event emitted. Mockups come from [`docs/mockups/generate.py`](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/mockups/generate.py): edit a frame there and re-run it to change the design, and update this section.
+
+**3D inside the widget, continuous redraw, another widget drawn over it, and the placeholder**
+
+![10.12 step set 1: 3D inside the widget, continuous redraw, another widget drawn over it, and the placeholder](mockups/10.12-1.png)
+
 
 ### 10.13 (#793): 3D on SDL2: offscreen rendering copied into the canvas
 
-> **Decide first:** a short `wgpu` trial comes before 10.12 and 10.13. See [The GPU canvas](ROADMAP_CHASSIS_WEB.md#the-gpu-canvas-decide-before-building).
+**Status:** done (#793). `pushrod_sdl2::gl_canvas`: `GlCanvas::new(origin, size, |frame, data| ..)` / `with_data`, with `on_event`, `with_event_mask`, `continuous()` / `set_continuous` / `is_continuous`, `data` / `data_mut` / `set_data` as for `SdlCanvas`, and `frame_time()` (a `FrameTime` of `render` and `copy`, with `total()`). The canvas creates an OpenGL 3.2 core profile context of its own on a hidden window, the first time it is painted, and keeps it for its life; the closure gets a `GlFrame` (`get_proc_address`, `framebuffer`, `size`, `pixel_size`, `scale`) with the canvas's framebuffer object (RGBA8, depth 24 and stencil 8) bound and the viewport over it. Afterward the canvas reads the picture back with `glReadPixels`, makes the context that was current before current again (SDL2's OpenGL renderer relies on it), uploads the pixels into a texture of the window's renderer, and draws it flipped over the widget, on any SDL2 renderer. The OpenGL functions it calls are loaded through SDL2, so it adds no dependency. Without OpenGL 3.2 it draws a placeholder with its name, or "GL canvas", and logs a warning once. Tests in `pushrod-sdl2/src/gl_canvas.rs` and `pushrod-sdl2/tests/gl_canvas.rs` (renders the cube where there is OpenGL); the `gl_cube` example (`pushrod-sdl2/examples/gl_cube`, with `--measure`); the Showcase GL Canvas page. Measured frame times and when to move to SDL3: `pushrod-docs/docs/guides/canvases.md#gl-canvas`.
+
+> **Decided:** OpenGL, not `wgpu`: the copy costs about the same, and OpenGL adds nothing to the build. See [The GPU canvas](ROADMAP_CHASSIS_WEB.md#the-gpu-canvas-decide-before-building).
 
 **Problem Statement.** SDL2 apps can't safely mix raw OpenGL with SDL's renderer, but some still need a 3D view.
+
+*Ideas from:* OpenGL views that render into a framebuffer object of their own and are composed with the window: Qt's `QOpenGLWidget` and `QQuickWidget`, and GTK's `GtkGLArea`. Names, look, and behavior are Pushrod's own.
 
 **Solution / Scope.**
 
@@ -3890,14 +3934,22 @@ Notifications are drawn by the operating system, outside the window, so under th
 
 **Acceptance Criteria.**
 
-- The cube example runs on SDL2 through the fallback
-- Frame time is measured and documented
+- [x] The cube example runs on SDL2 through the fallback
+- [x] Frame time is measured and documented
 
 **Parallelism / Dependencies.** Parallelizable. After 10.10 (#790).
 
 **Technical Stack.** Rust, Pushrod, SDL2 or SDL3
 
 **Documentation.** Add `pushrod-docs/docs/guides/canvases.md` ("Canvases: SDL, egui and 3D", in **Guides**).
+
+#### Look and behavior
+
+Each image shows the widget step by step, drawn in Pushrod's current style; blue notes name the event emitted. Mockups come from [`docs/mockups/generate.py`](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/mockups/generate.py): edit a frame there and re-run it to change the design, and update this section.
+
+**3D drawn offscreen with OpenGL, copied in every frame, another widget drawn over it, and the placeholder**
+
+![10.13 step set 1: 3D drawn offscreen with OpenGL, copied in every frame, another widget drawn over it, and the placeholder](mockups/10.13-1.png)
 
 ## Epic 11: Chassis: code editor (chassis-code-editor) (#141)
 

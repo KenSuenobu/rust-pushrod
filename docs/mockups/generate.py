@@ -2445,6 +2445,111 @@ def system_notifications():
     b.text(112, 50, "Sync Tool", DARK, 12); b.text(112, 70, "Sync finished", BLACK, 13); b.text(112, 108, "drawn by the operating system", WHITE, 11)
     return [("Window visible: ui.notify() shows a toast", a, "ToastShown"), ("Window hidden: the same call uses the system's notification", b, "NotificationSent")]
 
+@sb("10.10")
+def sdl_canvas():
+    import math
+    def wave(c, x, y, w, h, cycles, phase):
+        c.rect(x, y, w, h, fill=WHITE)
+        mid = y + h / 2; amp = h / 2 - 8
+        c.line(x + 1, mid, x + w - 2, mid, MID)
+        pts = [(x + 1 + i, mid - math.sin(((i / (w - 2)) * cycles + phase) * 2 * math.pi) * amp) for i in range(w - 2)]
+        c.d.line([(px * S, py * S) for px, py in pts], fill=BLACK, width=S)
+    a = C(240, 120); wave(a, 15, 15, 210, 90, 2, 0.0)
+    b = C(240, 120); wave(b, 15, 15, 210, 90, 2, 0.25)
+    d = C(240, 120); wave(d, 15, 15, 210, 90, 3, 0.0); d.dotted(17, 17, 206, 86)
+    e = C(240, 120); e.rect(15, 15, 210, 90, fill=WHITE); e.ctext(15, 15, 210, 90, "SDL canvas")
+    return [("1. The closure draws with the SDL2 or SDL3 renderer, inside the widget", a, None),
+            ("2. Continuous: drawn again on every frame", b, "Tick"),
+            ("3. Tab gives it the focus; keys reach its event closure", d, "KeyPressed(Up)"),
+            ("4. Headless backend: a labelled placeholder", e, None)]
+
+def checkered_cube(c, x, y, w, h, turn):
+    """A 3D canvas: cleared to gray, with a checkered cube in perspective (10.12 and 10.13)."""
+    import math
+    c.rect(x, y, w, h, fill=(230, 230, 230), outline=None)
+    sn, cs = math.sin(turn * 2 * math.pi), math.cos(turn * 2 * math.pi)
+    ts, tc = math.sin(0.5), math.cos(0.5)
+    focal = 1 / math.tan(math.pi / 8)
+    def place(p):
+        px, py, pz = p
+        px, pz = cs * px + sn * pz, -sn * px + cs * pz
+        py, pz = tc * py - ts * pz, ts * py + tc * pz
+        pz -= 3
+        return (x + w / 2 + focal * px / -pz * h / 2, y + h / 2 - focal * py / -pz * h / 2, pz)
+    faces = [((0, 0, 1), (1, 0, 0), (0, 1, 0)), ((0, 0, -1), (-1, 0, 0), (0, 1, 0)),
+             ((1, 0, 0), (0, 0, -1), (0, 1, 0)), ((-1, 0, 0), (0, 0, 1), (0, 1, 0)),
+             ((0, 1, 0), (1, 0, 0), (0, 0, -1)), ((0, -1, 0), (1, 0, 0), (0, 0, 1))]
+    def corner(out, right, up, u, v):
+        return place(tuple(out[i] * 0.5 + right[i] * (u - 0.5) + up[i] * (0.5 - v) for i in range(3)))
+    # Far faces first, as the depth buffer would leave them.
+    for out, right, up in sorted(faces, key=lambda f: corner(f[0], f[1], f[2], 0.5, 0.5)[2]):
+        for i in range(4):
+            for j in range(4):
+                quad = [corner(out, right, up, (i + di) / 4, (j + dj) / 4) for di, dj in [(0, 0), (1, 0), (1, 1), (0, 1)]]
+                c.poly([(q[0], q[1]) for q in quad], fill=WHITE if (i + j) % 2 == 0 else BLACK)
+
+@sb("10.11")
+def egui_widget():
+    RAIL, FILL, TITLE = (224, 224, 224), (180, 180, 180), (232, 232, 232)
+    def slider(c, x, y, value):
+        c.rect(x, y + 5, 100, 8, fill=RAIL, outline=None); c.rect(x, y + 5, value * 10, 8, fill=FILL, outline=None)
+        c.rect(x + value * 10 - 4, y + 1, 8, 16, fill=WHITE)
+    def panel(c, x, y, name="Ada", level=6, caret=False, selected=False, w=220, h=176):
+        """The egui panel: flat, square, black on white, in Pushrod's font."""
+        c.rect(x, y, w, h, fill=WHITE)
+        c.text(x + 10, y + 8, "egui panel", BLACK, 16)
+        c.text(x + 10, y + 38, "Name", BLACK, 13); c.rect(x + 56, y + 36, 120, 22, fill=WHITE)
+        if selected: c.rect(x + 60, y + 39, c.tw(name, 13) + 2, 16, fill=FILL, outline=None)
+        c.text(x + 61, y + 38, name, BLACK, 13)
+        if caret: c.line(x + 63 + c.tw(name, 13), y + 40, x + 63 + c.tw(name, 13), y + 54)
+        c.rect(x + 10, y + 66, 14, 14, fill=RAIL); c.line(x + 13, y + 73, x + 16, y + 76); c.line(x + 16, y + 76, x + 21, y + 69)
+        c.text(x + 30, y + 65, "Wide", BLACK, 13)
+        slider(c, x + 10, y + 90, level); c.rect(x + 120, y + 88, 34, 22, fill=WHITE); c.ctext(x + 120, y + 88, 34, 22, f"{level}.0")
+        c.line(x + 10, y + 120, x + w - 10, y + 120)
+        c.rect(x + 10, y + 130, 60, 24, fill=WHITE); c.ctext(x + 10, y + 130, 60, 24, "Reset")
+    a = C(420, 208)
+    a.text(15, 20, "Pushrod text field:", BLACK, 13); a.field(15, 40, 150, "Ada"); a.button(15, 74, 90, 26, "Send")
+    a.text(15, 116, "egui says: Ada, 6.0", BLACK, 13); panel(a, 185, 15)
+    b = C(250, 208); panel(b, 15, 15, "Ada Lo", caret=True)
+    d = C(250, 208); panel(d, 15, 15, "Ada", selected=True)
+    e = C(250, 208); panel(e, 15, 15)
+    e.rect(105, 85, 116, 92, fill=WHITE); e.rect(105, 85, 116, 28, fill=TITLE)
+    e.poly([(112, 95), (122, 95), (117, 103)], fill=BLACK); e.text(140, 90, "Window", BLACK, 14)
+    e.text(113, 119, "Over the panel", BLACK, 13); e.rect(113, 143, 58, 24, fill=WHITE); e.ctext(113, 143, 58, 24, "Button"); e.pointer(180, 97)
+    f = C(250, 208); f.rect(15, 15, 220, 176, fill=WHITE); f.ctext(15, 15, 220, 176, "egui")
+    return [("1. An egui panel beside Pushrod widgets: flat, square, in Pushrod's font", a, "ValueChanged"),
+            ("2. Click a field and type; Tab goes on to egui's next widget, then leaves the panel", b, "ValueChanged"),
+            ("3. Copy, cut and paste use the system clipboard", d, None),
+            ("4. An egui window: drag its title bar inside the panel", e, None),
+            ("5. A painter that draws no meshes: a labelled placeholder", f, None)]
+
+@sb("10.12")
+def gpu_canvas():
+    cube = checkered_cube
+    a = C(240, 150); cube(a, 15, 15, 210, 120, 0.1)
+    b = C(240, 150); cube(b, 15, 15, 210, 120, 0.2)
+    d = C(240, 150); cube(d, 15, 15, 210, 120, 0.1)
+    d.rect(21, 21, 64, 22, fill=WHITE, outline=None); d.checkbox(25, 24, "Spin", state="on")
+    e = C(240, 150); e.rect(15, 15, 210, 120, fill=WHITE); e.ctext(15, 15, 210, 120, "GPU canvas")
+    return [("1. The closure renders 3D with SDL3's GPU API, depth-tested, inside the widget", a, None),
+            ("2. Continuous: rendered again on every frame", b, "Tick"),
+            ("3. Other widgets draw over and around it", d, "Toggled"),
+            ("4. No GPU device, or the headless backend: a labelled placeholder", e, None)]
+
+@sb("10.13")
+def gl_canvas():
+    cube = checkered_cube
+    a = C(240, 170); cube(a, 15, 15, 210, 120, 0.1)
+    b = C(240, 170); cube(b, 15, 15, 210, 120, 0.2)
+    b.text(15, 143, "Render 0.29 ms, copy 0.28 ms", size=12)
+    d = C(240, 170); cube(d, 15, 15, 210, 120, 0.1)
+    d.rect(21, 21, 64, 22, fill=WHITE, outline=None); d.checkbox(25, 24, "Spin", state="on")
+    e = C(240, 170); e.rect(15, 15, 210, 120, fill=WHITE); e.ctext(15, 15, 210, 120, "GL canvas")
+    return [("1. The closure draws with OpenGL into an offscreen framebuffer, in a context of its own", a, None),
+            ("2. Each frame is read back and copied into the widget; frame_time() says what it cost", b, "Tick"),
+            ("3. Other widgets draw over and around it, on any SDL2 renderer", d, "Toggled"),
+            ("4. No OpenGL 3.2, or the headless backend: a labelled placeholder", e, None)]
+
 # ---- Chassis 22.7: handler recipes in the Code tab ------------------------------------------
 def _recipes_button(c, x0):
     """The Recipes… button on the tab strip, after the Designer and Code tabs."""

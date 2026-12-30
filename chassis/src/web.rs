@@ -80,6 +80,10 @@ pub const COMPILER: &str =
 pub const PACKAGING: &str =
     "Not in a browser: a page can't build a Flatpak. Use Chassis on a Linux computer";
 
+/// Why **Debug Settings…** is disabled: there is no IDE in a page to debug in.
+pub const DEBUGGING: &str =
+    "Not in a browser: a page has no IDE to debug in. Use Chassis on a computer";
+
 /// Why **Quit** is disabled: a page can't close itself.
 pub const QUIT: &str = "Not in a browser: close the tab to leave Chassis";
 
@@ -109,6 +113,7 @@ pub fn blocked(command: Command) -> Option<&'static str> {
         Command::Stop => Some(COMPILER),
         Command::Quit => Some(QUIT),
         Command::PackageFlatpak => Some(PACKAGING),
+        Command::DebugSettings => Some(DEBUGGING),
         _ => None,
     }
 }

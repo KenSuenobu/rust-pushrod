@@ -1,0 +1,27 @@
+[package]
+name = "pushrod-egui"
+version = "0.1.0"
+authors = ["Ken Suenobu <ksuenobu@fastmail.com>"]
+description = "egui inside a widget of the Pushrod UI library"
+readme = "README.md"
+documentation = "https://docs.rs/pushrod-egui"
+keywords = ["pushrod", "ui", "gui", "egui"]
+categories = ["gui", "graphics"]
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+# Not on crates.io yet: the release tools publish the crates `scripts/check_release.py` lists.
+publish = false
+
+[lib]
+name = "pushrod_egui"
+path = "src/lib.rs"
+
+# Only the public APIs of the core; never a backend.
+[dependencies]
+pushrod = { path = "..", version = "1.2.1" }
+# No `default_fonts`: egui draws with the font the core embeds.
+egui = { version = "0.38.1", default-features = false }
+log = "0.4.21"

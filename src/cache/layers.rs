@@ -38,7 +38,7 @@ use crate::error::Error;
 use crate::event::{EngineEvent, Event};
 use crate::geometry::{Point, Rect, Size, sanitize_scale, to_physical_size};
 use crate::image::Image;
-use crate::paint::{self, CachePolicy, Painter, TextStyle};
+use crate::paint::{self, CachePolicy, MeshTexture, MeshVertex, Painter, TextStyle};
 use crate::widget::{Behavior, Widget, WidgetId};
 use std::collections::{HashMap, HashSet};
 
@@ -1181,5 +1181,103 @@ impl Painter for MergedPainter<'_> {
         if let Some(clip) = clip {
             self.inner.clip(Some(clip));
         }
+    }
+
+    /// Marks the member as needing a texture of its own, and offers no native target: native
+    /// drawing would not be moved to the member's place in the host's texture.
+    ///
+    /// # Returns
+    ///
+    /// `None`.
+    fn native_target(&mut self) -> Option<&mut dyn std::any::Any> {
+        self.inexact = true;
+        None
+    }
+
+    /// Draws a mesh in the member, every corner moved to the member's place.  A mesh blends
+    /// over what is beneath, as it would over the member's own texture, so it is reproduced
+    /// exactly.
+    ///
+    /// # Arguments
+    ///
+    /// * `vertices` - The corners, relative to the member.
+    /// * `indices` - Three per triangle.
+    /// * `texture` - The texture, or `None`.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once drawn.
+    ///
+    /// # Errors
+    ///
+    /// Returns the host painter's error.
+    fn draw_mesh(
+        &mut self,
+        vertices: &[MeshVertex],
+        indices: &[u32],
+        texture: Option<MeshTexture>,
+    ) -> Result<(), Error> {
+        if !self.draw() {
+            return Ok(());
+        }
+
+        let shift = crate::geometry::Vector::from(self.offset);
+        let moved: Vec<MeshVertex> = vertices
+            .iter()
+            .map(|v| MeshVertex::new(v.position + shift, v.color, v.uv))
+            .collect();
+
+        self.inner.draw_mesh(&moved, indices, texture)
+    }
+
+    /// Creates a mesh texture with the host's painter.
+    ///
+    /// # Arguments
+    ///
+    /// * `size` - Its size.
+    /// * `rgba` - Its pixels.
+    ///
+    /// # Returns
+    ///
+    /// The texture.
+    ///
+    /// # Errors
+    ///
+    /// Returns the host's painter's error.
+    fn create_mesh_texture(&mut self, size: Size, rgba: &[u8]) -> Result<MeshTexture, Error> {
+        self.inner.create_mesh_texture(size, rgba)
+    }
+
+    /// Replaces part of a mesh texture with the host's painter.
+    ///
+    /// # Arguments
+    ///
+    /// * `texture` - The texture.
+    /// * `area` - The part to replace, in texels.
+    /// * `rgba` - The new pixels.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once replaced.
+    ///
+    /// # Errors
+    ///
+    /// Returns the host's painter's error.
+    fn update_mesh_texture(
+        &mut self,
+        texture: MeshTexture,
+        area: Rect,
+        rgba: &[u8],
+    ) -> Result<(), Error> {
+        self.inner.update_mesh_texture(texture, area, rgba)
+    }
+
+    /// Frees a mesh texture with the host's painter.
+    ///
+    /// # Arguments
+    ///
+    /// * `texture` - The texture.
+    fn free_mesh_texture(&mut self, texture: MeshTexture) {
+        self.inner.free_mesh_texture(texture);
     }
 }

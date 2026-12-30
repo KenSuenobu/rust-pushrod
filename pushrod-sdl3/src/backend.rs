@@ -23,15 +23,18 @@ use crate::cursor::PointerCursor;
 use crate::font::{FontCache, FontNotice};
 use crate::image_cache::{ImageCache, ImageLimits, packed_pixels};
 use crate::input::{InputContext, to_input_events, touch_device_type};
+use crate::mesh::MeshTextures;
 use crate::notify::Notifier;
 use crate::painter::{Sdl3Painter, to_sdl_color, to_sdl_frect};
 use crate::scale::blit_rects;
 use crate::texture::TextureStore;
+use crate::tray::SdlTray;
 use crate::units::Unit;
 use crate::windows::Inbox;
 use pushrod::action::ActionId;
 use pushrod::backend::{Backend, Waker};
 use pushrod::color::Color;
+use pushrod::desktop::Tray;
 use pushrod::desktop::notify::{Notification, NotificationId};
 use pushrod::engine::{Engine, EventLoop};
 use pushrod::error::Error;
@@ -162,6 +165,9 @@ impl From<WindowSettings> for WindowOptions {
 /// when presented.  Modal backdrops darken and blur that frame on the GPU.  Text comes from the glyph atlas in the
 /// [`FontCache`].
 pub struct Sdl3Backend {
+    /// The tray icon, if the application shows one; declared before `context` so it is destroyed
+    /// while `SDL3` is running.
+    tray: Option<SdlTray>,
     /// The cursor being shown; declared before `context` so it is freed while `SDL3` is running.
     pointer: PointerCursor,
     /// The pointer the engine last asked for, shown again when the mouse comes back from another
@@ -169,6 +175,9 @@ pub struct Sdl3Backend {
     pointer_request: Option<PointerRequest>,
     // Declared before `canvas` so the cached textures are freed while the renderer lives.
     images: ImageCache,
+    /// The textures `Widget`s draw meshes with; declared before `canvas` so their GPU copies are
+    /// freed while the renderer lives.
+    meshes: MeshTextures,
     compositor: Compositor,
     canvas: Canvas<Window>,
     /// The window's `SDL3` ID.
@@ -228,6 +237,7 @@ impl Drop for Sdl3Backend {
     fn drop(&mut self) {
         self.context.remove_window(self.window_id);
         self.release_dialogs();
+        crate::gpu_canvas::forget_renderer(self.canvas.raw());
 
         for store in self.textures.values_mut() {
             store.destroy();
@@ -487,7 +497,22 @@ impl Sdl3Backend {
             sdl3::hint::set("SDL_RENDER_DRIVER", "opengl,metal,software");
         }
 
-        let mut canvas = create_renderer(window, None).map_err(|e| e.to_string())?;
+        // On a GPU device, if the application asked for one and it can be had.
+        let gpu =
+            crate::gpu_canvas::requested_formats().and_then(|formats| context.gpu_device(formats));
+        let mut canvas = match gpu {
+            Some(device) => match crate::gpu_canvas::create_renderer(&device, window) {
+                Ok(canvas) => canvas,
+                Err((window, error)) => {
+                    log::warn!(
+                        target: crate::LOG_TARGET,
+                        "[backend::open] Could not create the GPU renderer, using the usual one: {error}"
+                    );
+                    create_renderer(window, None).map_err(|e| e.to_string())?
+                }
+            },
+            None => create_renderer(window, None).map_err(|e| e.to_string())?,
+        };
 
         // Present in step with the display: without it, frames drawn during a live resize reach
         // the screen a few events late and the window appears to zoom in and out.
@@ -533,6 +558,7 @@ impl Sdl3Backend {
         let notifier = Notifier::new(context.waker.clone());
 
         Ok(Self {
+            tray: None,
             pointer: PointerCursor::default(),
             pointer_request: None,
             scale,
@@ -552,6 +578,7 @@ impl Sdl3Backend {
             clipboard_writes: 0,
             canvas,
             images,
+            meshes: MeshTextures::default(),
             compositor: Compositor::default(),
             textures: HashMap::new(),
             fonts: FontCache::new(),
@@ -836,7 +863,8 @@ impl Sdl3Backend {
     }
 
     /// Returns how many GPU textures the backend holds: one per painted `Widget`, the frame and
-    /// its blur chain, the glyph atlas pages, and the cached images.  A test compares it before
+    /// its blur chain, the glyph atlas pages, the cached images, and the mesh textures drawn so
+    /// far.  A test compares it before
     /// and after a GPU reset to check that nothing leaks.
     ///
     /// The same as [`Backend::live_textures`].
@@ -855,13 +883,15 @@ impl Sdl3Backend {
             + self.compositor.texture_count()
             + self.fonts.texture_count()
             + self.images.texture_count()
+            + self.meshes.texture_count()
     }
 
     /// Forgets every GPU resource after a device reset (`SDL_RENDER_DEVICE_RESET`), *without*
     /// destroying any: the device has already freed them, and with `unsafe_textures` destroying
     /// them again would be a double free.  The `Widget` textures, the compositor's frame, the
-    /// glyph atlas and the images are created again as they are next needed; the engine
-    /// repaints every `Widget` when it receives [`InputEvent::RenderDeviceReset`].
+    /// glyph atlas, the images and the mesh textures' GPU copies are created again as they are
+    /// next needed; the engine repaints every `Widget` when it receives
+    /// [`InputEvent::RenderDeviceReset`].
     fn forget_gpu_resources(&mut self) {
         for store in self.textures.values_mut() {
             store.forget();
@@ -871,6 +901,7 @@ impl Sdl3Backend {
         self.compositor.forget();
         self.fonts.forget_textures();
         self.images.forget_textures();
+        self.meshes.forget_textures();
     }
 
     /// Returns the font cache the backend draws text with.
@@ -1060,6 +1091,53 @@ impl Backend for Sdl3Backend {
         self.canvas.window_mut().raise();
     }
 
+    /// Shows the tray icon with `SDL3`'s tray API (`SDL_CreateTray`), or updates the one
+    /// showing.  The menu is the system's tray menu, as `SDL3` reports no left click on the icon.
+    ///
+    /// # Arguments
+    ///
+    /// * `tray` - What to show.
+    ///
+    /// # Returns
+    ///
+    /// `false` when the desktop has no tray.
+    fn show_tray(&mut self, tray: &Tray) -> bool {
+        let scale = self.scale_factor();
+
+        if let Some(shown) = &mut self.tray {
+            shown.update(tray, scale);
+            return true;
+        }
+
+        match SdlTray::create(tray, scale, self.context.waker.clone()) {
+            Ok(created) => {
+                self.tray = Some(created);
+                true
+            }
+            Err(error) => {
+                log::info!(
+                    target: crate::LOG_TARGET,
+                    "[backend::show_tray] This desktop has no system tray: {error}"
+                );
+                false
+            }
+        }
+    }
+
+    fn remove_tray(&mut self) {
+        self.tray = None;
+    }
+
+    fn set_window_visible(&mut self, visible: bool) {
+        let window = self.canvas.window_mut();
+
+        if visible {
+            window.show();
+        } else {
+            window.hide();
+        }
+    }
+
     /// Shows the pointer as an `SDL3` hardware cursor (see [`crate::cursor`]).  A cursor that
     /// cannot be created is reported through [`Backend::take_notices`], and the previous one
     /// stays.
@@ -1206,6 +1284,10 @@ impl Backend for Sdl3Backend {
             events.push(InputEvent::PreferencesChanged(preferences));
         }
 
+        // The tray menu's callbacks ran while `SDL3` pumped the events above.
+        if let Some(tray) = &self.tray {
+            events.extend(tray.take_events());
+        }
         self.report_notification_clicks(&mut events);
 
         events
@@ -1270,6 +1352,7 @@ impl Backend for Sdl3Backend {
         };
         let fonts = &mut self.fonts;
         let images = &mut self.images;
+        let meshes = &mut self.meshes;
         let mut painted = Vec::new();
         let mut see_through = false;
         let result = self
@@ -1280,6 +1363,7 @@ impl Backend for Sdl3Backend {
 
                 let mut painter = Sdl3Painter::new(texture_canvas, fonts)
                     .with_images(images)
+                    .with_mesh_textures(meshes)
                     .with_scale(scale)
                     .layered();
 
@@ -1343,6 +1427,7 @@ impl Backend for Sdl3Backend {
         .map_err(|e| Error::texture(e.to_string()))?;
         let fonts = &mut self.fonts;
         let images = &mut self.images;
+        let meshes = &mut self.meshes;
         let mut errors = Vec::new();
         let mut see_through = false;
         let mut pixels = Err(String::from("the picture was not drawn"));
@@ -1355,6 +1440,7 @@ impl Backend for Sdl3Backend {
 
                 let mut painter = Sdl3Painter::new(texture_canvas, fonts)
                     .with_images(images)
+                    .with_mesh_textures(meshes)
                     .with_scale(scale)
                     .layered();
 

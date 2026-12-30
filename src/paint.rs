@@ -36,8 +36,9 @@
 use crate::color::Color;
 use crate::error::Error;
 use crate::font::Font;
-use crate::geometry::{Point, Rect, Size};
+use crate::geometry::{Point, Rect, Size, Vector};
 use crate::widget::{VisualState, Widget};
+use std::any::Any;
 use unicode_segmentation::UnicodeSegmentation;
 
 /// Horizontal alignment of text within its bounds.
@@ -206,6 +207,96 @@ impl TextStyle {
             font_color,
             justification,
         }
+    }
+}
+
+/// One corner of a triangle drawn by [`Painter::draw_mesh`].
+///
+/// A mesh is how libraries such as egui hand over what they draw: a list of these corners, and a
+/// list of indices that joins them three at a time into triangles.  Colors and texture
+/// coordinates are blended smoothly across each triangle.
+///
+/// # Examples
+///
+/// ```
+/// use pushrod::color::Color;
+/// use pushrod::geometry::vector;
+/// use pushrod::paint::MeshVertex;
+///
+/// let corner = MeshVertex::new(vector(10.0, 20.0), Color::RED, vector(0.0, 0.0));
+///
+/// assert_eq!(corner.position, vector(10.0, 20.0));
+/// assert_eq!(corner.color, Color::RED);
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
+pub struct MeshVertex {
+    /// Where the corner is, in logical pixels from the `Widget`'s upper left-hand corner.
+    /// Fractions are kept, so a mesh may be placed between pixels.
+    pub position: Vector,
+
+    /// The corner's color, with straight (not premultiplied) alpha.  On a textured mesh the
+    /// texture's pixels are multiplied by it, so white shows the texture as it is.
+    pub color: Color,
+
+    /// Where the corner falls on the mesh's texture: `(0, 0)` is the texture's upper left-hand
+    /// corner and `(1, 1)` its lower right-hand corner.  Ignored when the mesh has no texture.
+    pub uv: Vector,
+}
+
+impl MeshVertex {
+    /// Creates a mesh corner.
+    ///
+    /// # Arguments
+    ///
+    /// * `position` - Where the corner is, in logical pixels.
+    /// * `color` - The corner's color; white for a textured mesh drawn as it is.
+    /// * `uv` - Where the corner falls on the texture, from `0.0` to `1.0` on each axis; any
+    ///   value for a mesh with no texture.
+    ///
+    /// # Returns
+    ///
+    /// The new `MeshVertex`.
+    pub fn new(position: Vector, color: Color, uv: Vector) -> Self {
+        Self {
+            position,
+            color,
+            uv,
+        }
+    }
+}
+
+/// A texture that meshes can be drawn with, made by [`Painter::create_mesh_texture`].
+///
+/// It names pixels the backend keeps until [`Painter::free_mesh_texture`] frees them, so a
+/// `Widget` creates it once and draws with it on every paint, through whichever painter it is
+/// handed.  It belongs to the window whose painter created it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct MeshTexture(u64);
+
+impl MeshTexture {
+    /// Makes the handle for a backend's texture number.  Only a backend calls it, in its
+    /// [`Painter::create_mesh_texture`]; a `Widget` gets its handles from that call.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The number the backend keeps the texture under.
+    ///
+    /// # Returns
+    ///
+    /// The handle.
+    pub fn from_id(id: u64) -> Self {
+        Self(id)
+    }
+
+    /// Returns the number the backend keeps the texture under, as given to
+    /// [`MeshTexture::from_id`].
+    ///
+    /// # Returns
+    ///
+    /// The number.
+    pub fn id(self) -> u64 {
+        self.0
     }
 }
 
@@ -461,6 +552,125 @@ pub trait Painter {
     ///
     /// * `bounds` - The rectangle to draw within, or `None` for no limit.
     fn clip(&mut self, bounds: Option<Rect>);
+
+    /// Returns the backend's own drawing target, for a `Widget` that draws with the backend's
+    /// native API instead of the `Painter` calls.  A backend crate's canvas `Widget` (such as
+    /// `pushrod_sdl2::sdl_canvas::SdlCanvas`) downcasts it to the type that backend documents;
+    /// any other `Widget` should draw through the `Painter`.
+    ///
+    /// The target already draws into this `Widget`'s surface, in physical pixels, clipped to it.
+    /// The default is `None`: a backend with no native target (the headless one), or a painter
+    /// that can't offer it safely.
+    ///
+    /// # Returns
+    ///
+    /// The backend's target, or `None`.
+    fn native_target(&mut self) -> Option<&mut dyn Any> {
+        None
+    }
+
+    /// Draws triangles: the way to draw what a library such as egui hands over as a mesh.
+    ///
+    /// Each three entries of `indices` name the corners of one triangle in `vertices`.  Colors
+    /// and texture coordinates are blended smoothly across each triangle, and each pixel is
+    /// blended over what is there by its alpha.  With a `texture`, the texture's pixel at each
+    /// point (the nearest one, not smoothed) is multiplied by the color there.  Drawing stays
+    /// inside the `Widget` and inside [`clip`](Painter::clip), as every other call does.
+    ///
+    /// Nothing is drawn when the call fails.  The default draws nothing, for backends that draw
+    /// no meshes.
+    ///
+    /// # Arguments
+    ///
+    /// * `vertices` - The corners.
+    /// * `indices` - Three per triangle, each an index into `vertices`.
+    /// * `texture` - The texture to draw with, from
+    ///   [`create_mesh_texture`](Painter::create_mesh_texture), or `None` for plain colors.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once the triangles are drawn.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Texture`] if the number of indices is not a multiple of three, an index
+    /// is past the end of `vertices`, a position or texture coordinate is not a finite number,
+    /// `texture` is unknown (never made, or already freed), or the backend fails to draw; and
+    /// [`Error::Backend`] if the backend draws no meshes (the default).
+    fn draw_mesh(
+        &mut self,
+        vertices: &[MeshVertex],
+        indices: &[u32],
+        texture: Option<MeshTexture>,
+    ) -> Result<(), Error> {
+        let _ = (vertices, indices, texture);
+
+        Err(Error::backend("this painter draws no meshes"))
+    }
+
+    /// Creates a texture to draw meshes with, from RGBA pixels.  The backend keeps it, across
+    /// paints, until [`free_mesh_texture`](Painter::free_mesh_texture) frees it.
+    ///
+    /// # Arguments
+    ///
+    /// * `size` - The texture's width and height in pixels; neither may be zero.
+    /// * `rgba` - Four bytes per pixel (red, green, blue, and straight alpha), row by row from
+    ///   the top, with no padding: `size.w * size.h * 4` bytes.
+    ///
+    /// # Returns
+    ///
+    /// The texture, for [`draw_mesh`](Painter::draw_mesh).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Texture`] if the size is zero, `rgba` is the wrong length, or the
+    /// backend cannot make the texture; and [`Error::Backend`] if the backend draws no meshes
+    /// (the default).
+    fn create_mesh_texture(&mut self, size: Size, rgba: &[u8]) -> Result<MeshTexture, Error> {
+        let _ = (size, rgba);
+
+        Err(Error::backend("this painter draws no meshes"))
+    }
+
+    /// Replaces part of a mesh texture's pixels, as egui does when it adds glyphs to its font
+    /// texture.
+    ///
+    /// # Arguments
+    ///
+    /// * `texture` - The texture, from [`create_mesh_texture`](Painter::create_mesh_texture).
+    /// * `area` - The pixels to replace; it must lie inside the texture.
+    /// * `rgba` - The new pixels, laid out as for `create_mesh_texture`:
+    ///   `area.w * area.h * 4` bytes.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once the pixels are replaced.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Texture`] if `texture` is unknown, `area` is empty or reaches outside
+    /// it, `rgba` is the wrong length, or the backend fails to update it; and
+    /// [`Error::Backend`] if the backend draws no meshes (the default).
+    fn update_mesh_texture(
+        &mut self,
+        texture: MeshTexture,
+        area: Rect,
+        rgba: &[u8],
+    ) -> Result<(), Error> {
+        let _ = (texture, area, rgba);
+
+        Err(Error::backend("this painter draws no meshes"))
+    }
+
+    /// Frees a mesh texture.  Drawing with it afterward fails.  Freeing one that is unknown
+    /// does nothing.  The default does nothing.
+    ///
+    /// # Arguments
+    ///
+    /// * `texture` - The texture, from [`create_mesh_texture`](Painter::create_mesh_texture).
+    fn free_mesh_texture(&mut self, texture: MeshTexture) {
+        let _ = texture;
+    }
 }
 
 /// Fills the whole drawing surface with a color.

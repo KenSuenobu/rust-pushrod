@@ -20,15 +20,19 @@
 //! [`Backend::render_to_image`](super::Backend::render_to_image), so an application can export a
 //! `Widget` as a picture on a machine with no display.
 //!
-//! It draws fills, rectangles, lines, dithers, and washes.  It has no fonts and no image decoder,
+//! It draws fills, rectangles, lines, dithers, washes, and meshes
+//! ([`draw_mesh`](Painter::draw_mesh), by the same rules as `SDL`'s software renderer, so a mesh
+//! drawn here matches one drawn by `pushrod-sdl2` or `pushrod-sdl3`).  It has no fonts and no
+//! image decoder,
 //! so [`text`](Painter::text) and [`image`](Painter::image) measure as the
 //! [`RecordingPainter`](super::headless::RecordingPainter) does but draw nothing.  Use a backend
 //! with a real painter (such as `pushrod-sdl2`'s) when the picture must show text and images.
 
+use super::mesh::{self, MeshTextures};
 use crate::color::Color;
 use crate::error::Error;
 use crate::geometry::{Point, Rect, Size, sanitize_scale, to_physical_size};
-use crate::paint::{CachePolicy, Painter, TextStyle};
+use crate::paint::{CachePolicy, MeshTexture, MeshVertex, Painter, TextStyle};
 
 /// The most bytes a [`RasterPainter`] surface may hold (1 GiB, about 16384 x 16384 pixels).
 pub const MAX_BYTES: usize = 1 << 30;
@@ -46,6 +50,8 @@ pub struct RasterPainter {
     rgba: Vec<u8>,
     /// The clip in physical pixels (`x0, y0, x1, y1`, end exclusive), or `None` for no limit.
     clip: Option<(i64, i64, i64, i64)>,
+    /// The mesh textures this painter draws with.
+    meshes: MeshTextures,
 }
 
 impl RasterPainter {
@@ -79,7 +85,32 @@ impl RasterPainter {
             scale,
             rgba: vec![0; bytes],
             clip: None,
+            meshes: MeshTextures::default(),
         })
+    }
+
+    /// Hands the painter the mesh textures a backend keeps across paints.
+    ///
+    /// # Arguments
+    ///
+    /// * `meshes` - The textures.
+    ///
+    /// # Returns
+    ///
+    /// The painter, for chaining.
+    #[must_use]
+    pub(crate) fn with_mesh_textures(mut self, meshes: MeshTextures) -> Self {
+        self.meshes = meshes;
+        self
+    }
+
+    /// Takes back the mesh textures, with any made, changed, or freed while painting.
+    ///
+    /// # Returns
+    ///
+    /// The textures; the painter is left with none.
+    pub(crate) fn take_mesh_textures(&mut self) -> MeshTextures {
+        std::mem::take(&mut self.meshes)
     }
 
     /// Consumes the painter and returns what it drew.
@@ -203,6 +234,28 @@ impl RasterPainter {
                 }
             }
         }
+    }
+}
+
+impl mesh::Canvas for RasterPainter {
+    /// Returns the surface's size.
+    ///
+    /// # Returns
+    ///
+    /// The width and height in physical pixels.
+    fn extent(&self) -> (i64, i64) {
+        (i64::from(self.width), i64::from(self.height))
+    }
+
+    /// Blends a color over one pixel, inside the surface and the clip.
+    ///
+    /// # Arguments
+    ///
+    /// * `x` - The column.
+    /// * `y` - The row.
+    /// * `color` - The color.
+    fn blend(&mut self, x: i64, y: i64, color: Color) {
+        self.put(x, y, color, true);
     }
 }
 
@@ -402,6 +455,93 @@ impl Painter for RasterPainter {
     fn clip(&mut self, bounds: Option<Rect>) {
         self.clip = bounds.map(|r| self.physical(r));
     }
+
+    /// Rasterizes a mesh by the rules of `SDL`'s software renderer (see the `mesh` module),
+    /// blending each pixel over what is there.
+    ///
+    /// # Arguments
+    ///
+    /// * `vertices` - The corners.
+    /// * `indices` - Three per triangle.
+    /// * `texture` - The texture, or `None`.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once drawn.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Texture`] for a mesh that cannot be drawn or an unknown texture; nothing is
+    /// drawn then.
+    fn draw_mesh(
+        &mut self,
+        vertices: &[MeshVertex],
+        indices: &[u32],
+        texture: Option<MeshTexture>,
+    ) -> Result<(), Error> {
+        mesh::check_mesh(vertices, indices)?;
+
+        let meshes = std::mem::take(&mut self.meshes);
+        let scale = self.scale;
+        let pixels = texture.map(|t| meshes.get(t)).transpose();
+        let result = pixels.map(|pixels| mesh::draw(self, scale, vertices, indices, pixels));
+
+        self.meshes = meshes;
+
+        result
+    }
+
+    /// Keeps a new mesh texture in memory.
+    ///
+    /// # Arguments
+    ///
+    /// * `size` - Its size.
+    /// * `rgba` - Its pixels.
+    ///
+    /// # Returns
+    ///
+    /// The texture.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Texture`] for an empty size or the wrong number of bytes.
+    fn create_mesh_texture(&mut self, size: Size, rgba: &[u8]) -> Result<MeshTexture, Error> {
+        self.meshes.create(size, rgba)
+    }
+
+    /// Replaces part of a mesh texture.
+    ///
+    /// # Arguments
+    ///
+    /// * `texture` - The texture.
+    /// * `area` - The part to replace.
+    /// * `rgba` - The new pixels.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once replaced.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Texture`] for an unknown texture, an area outside it, or the wrong number of
+    /// bytes.
+    fn update_mesh_texture(
+        &mut self,
+        texture: MeshTexture,
+        area: Rect,
+        rgba: &[u8],
+    ) -> Result<(), Error> {
+        self.meshes.update(texture, area, rgba)
+    }
+
+    /// Frees a mesh texture.
+    ///
+    /// # Arguments
+    ///
+    /// * `texture` - The texture.
+    fn free_mesh_texture(&mut self, texture: MeshTexture) {
+        self.meshes.free(texture);
+    }
 }
 
 #[cfg(test)]
@@ -498,5 +638,71 @@ mod tests {
         assert!(blended[0] > 100 && blended[0] < 140);
         assert_eq!(blended[3], 255);
         assert_eq!(pixel(&p, 1, 0), [255, 255, 255, 255]);
+    }
+
+    /// A square of two triangles from `(x, y)` to `(x + side, y + side)`, white, textured from
+    /// corner to corner.
+    fn square(x: f32, y: f32, side: f32) -> (Vec<MeshVertex>, Vec<u32>) {
+        use crate::geometry::vector;
+
+        let corner = |dx: f32, dy: f32| {
+            MeshVertex::new(
+                vector(x + dx * side, y + dy * side),
+                Color::WHITE,
+                vector(dx, dy),
+            )
+        };
+
+        (
+            vec![
+                corner(0.0, 0.0),
+                corner(1.0, 0.0),
+                corner(1.0, 1.0),
+                corner(0.0, 1.0),
+            ],
+            vec![0, 1, 2, 0, 2, 3],
+        )
+    }
+
+    #[test]
+    fn a_mesh_is_drawn_and_stays_inside_the_clip() {
+        let mut p = RasterPainter::new(Size::new(6, 6), 1.0).unwrap();
+        let (vertices, indices) = square(-2.0, -2.0, 10.0);
+
+        p.clip(Some(Rect::new(1, 1, 3, 3)));
+        p.draw_mesh(&vertices, &indices, None).unwrap();
+
+        assert_eq!(pixel(&p, 1, 1), [255, 255, 255, 255]);
+        assert_eq!(pixel(&p, 3, 3), [255, 255, 255, 255]);
+        assert_eq!(pixel(&p, 0, 0), [0, 0, 0, 0]);
+        assert_eq!(pixel(&p, 4, 4), [0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn a_textured_mesh_shows_its_texture_and_the_texture_can_change() {
+        let mut p = RasterPainter::new(Size::new(2, 2), 1.0).unwrap();
+        let (vertices, indices) = square(0.0, 0.0, 2.0);
+        let texture = p.create_mesh_texture(Size::new(2, 2), &[9; 16]).unwrap();
+
+        p.update_mesh_texture(texture, Rect::new(1, 1, 1, 1), &[1, 2, 3, 255])
+            .unwrap();
+        p.draw_mesh(&vertices, &indices, Some(texture)).unwrap();
+
+        assert_eq!(pixel(&p, 1, 1), [1, 2, 3, 255]);
+        assert_ne!(pixel(&p, 0, 0), [0, 0, 0, 0]);
+
+        p.free_mesh_texture(texture);
+
+        assert!(p.draw_mesh(&vertices, &indices, Some(texture)).is_err());
+    }
+
+    #[test]
+    fn a_bad_mesh_draws_nothing() {
+        let mut p = RasterPainter::new(Size::new(2, 2), 1.0).unwrap();
+        let (vertices, _) = square(0.0, 0.0, 2.0);
+
+        assert!(p.draw_mesh(&vertices, &[0, 1, 9], None).is_err());
+        assert!(p.draw_mesh(&vertices, &[0, 1], None).is_err());
+        assert!(p.rgba.iter().all(|b| *b == 0));
     }
 }

@@ -17,7 +17,8 @@
 //! Chassis is the visual form designer for Pushrod.  This crate holds its core, which is fully
 //! unit-tested without a window: the [project model](project) and the [code generation
 //! rules](codegen), and the [command-line generator](cli).  [Run](build) builds a project with Cargo
-//! and launches it.  The [main window](app) and its
+//! and launches it, and [debug] keeps the debug configurations of the developer's IDE current.
+//! The [main window](app) and its
 //! three-pane [workspace] are built from Pushrod widgets, and the `chassis` binary opens it when run without a subcommand.  An AI
 //! [assistant] can work on the open project through the MCP server inside Chassis.  The same
 //! program also builds for the [browser](web).
@@ -30,6 +31,8 @@ pub mod cli;
 pub mod code;
 pub mod codegen;
 pub mod commands;
+pub mod debug;
+pub mod debug_settings;
 pub mod designer;
 pub mod editor_tabs;
 pub mod editors;

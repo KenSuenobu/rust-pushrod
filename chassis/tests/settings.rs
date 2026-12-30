@@ -507,11 +507,13 @@ fn the_editor_theme_comes_back_and_nothing_is_written_to_the_project() {
         checked_themes(&mut engine, &state),
         vec!["Darcula (low contrast)"]
     );
-    assert_eq!(
-        files_under(&root),
-        before,
-        "the project's files are unchanged"
-    );
+    // The IDE's debug configurations are the project's own (issue #815); nothing else is written.
+    let written: Vec<PathBuf> = files_under(&root)
+        .into_iter()
+        .filter(|path| !path.starts_with(".vscode") && !path.starts_with(".idea"))
+        .collect();
+
+    assert_eq!(written, before, "the project's files are unchanged");
 }
 
 #[test]

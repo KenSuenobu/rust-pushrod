@@ -29,11 +29,12 @@ use pushrod::geometry::{Size, point};
 use pushrod::input::InputEvent;
 use pushrod::preferences::SystemPreferences;
 use sdl3::event::{Event, EventWatch, EventWatchCallback, WindowEvent};
+use sdl3::gpu::{Device, ShaderFormat};
 use sdl3::sys::events::{SDL_Event, SDL_PollEvent, SDL_WaitEventTimeout};
 use sdl3::video::SystemTheme;
 use sdl3::{EventPump, EventSubsystem, Sdl, VideoSubsystem};
 use std::any::Any;
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashMap;
 use std::mem::MaybeUninit;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
@@ -180,6 +181,10 @@ pub(crate) struct SdlContext {
     read: Cell<SystemPreferences>,
     /// The preferences last handed to the engine.
     reported: Cell<SystemPreferences>,
+    /// The GPU device every window's renderer is created on, once an application asked for one
+    /// ([`use_gpu_device`](crate::gpu_canvas::use_gpu_device)); `None` inside if it could not be
+    /// created.  Declared before `video` so it is destroyed while `SDL3` is running.
+    gpu: OnceCell<Option<Device>>,
     pub(crate) video: VideoSubsystem,
     pub(crate) sdl: Sdl,
 }
@@ -242,9 +247,34 @@ impl SdlContext {
             preferences: RefCell::new(None),
             read: Cell::default(),
             reported: Cell::default(),
+            gpu: OnceCell::new(),
             video,
             sdl,
         }))
+    }
+
+    /// Returns the GPU device the process's windows share, creating it the first time.
+    ///
+    /// # Arguments
+    ///
+    /// * `formats` - The shader formats the application can supply.
+    ///
+    /// # Returns
+    ///
+    /// The device, or `None` if `SDL3` could not create one; the failure is logged once.
+    pub(crate) fn gpu_device(&self, formats: ShaderFormat) -> Option<Device> {
+        self.gpu
+            .get_or_init(|| match Device::new(&self.video, formats, false) {
+                Ok(device) => Some(device),
+                Err(error) => {
+                    log::warn!(
+                        target: crate::LOG_TARGET,
+                        "[context::gpu_device] Could not create a GPU device: {error}"
+                    );
+                    None
+                }
+            })
+            .clone()
     }
 
     /// Takes the events waiting in `SDL3`'s queue.

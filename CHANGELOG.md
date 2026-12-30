@@ -19,7 +19,18 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 - [#74] `pushrod_widgets::theme`: a `Theme` of colors, border width and font the standard widgets take their defaults from, with `Theme::classic()` drawing today's look [kenji]
 - [#75] Skins: `Theme::skin` draws buttons, check boxes, text fields and progress bars from nine-slice pictures per state (`pushrod_widgets::skin`, `paint::nine_slice`), falling back to classic painting [kenji]
+- [#481] SDL3 tray icon (`pushrod::desktop::Tray`): 1x/2x artwork and a menu of actions [kenji]
+- [#790] `SdlCanvas` in `pushrod-sdl2` and `pushrod-sdl3` hands a closure the SDL renderer aimed at the widget's texture, redrawn on demand or every frame, through the new `Painter::native_target` [kenji]
+- [#792] `GpuCanvas` in `pushrod-sdl3` renders 3D with SDL3's GPU API inside a widget, composed on the GPU, after `gpu_canvas::use_gpu_device` [kenji]
+- [#793] `GlCanvas` in `pushrod-sdl2` renders 3D with OpenGL offscreen and copies each frame into the widget, with its frame time [kenji]
+- [#815] Chassis writes and keeps current VS Code and RustRover debug configurations, with run arguments, environment, and working directory in **Run ▸ Debug Settings…** [kenji]
+- [#789] `Painter::draw_mesh`: colored, textured triangles on SDL2, SDL3 and headless [kenji]
+- [#791] `pushrod-egui`: `EguiWidget` runs egui inside a widget, with text input, the clipboard and Tab, the same on SDL2 and SDL3 [kenji]
 - [#482] `ui.notify`: a toast while the window is in front, the system's notification (`pushrod-sdl3` feature `notifications`) while it isn't [kenji]
+
+### Fixed
+
+- [#791] `EventCtx::modifiers` is also right while a widget handles a focus change or a tick [kenji]
 
 ## [1.2.1] - 2026-12-28
 

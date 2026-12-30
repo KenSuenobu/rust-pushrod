@@ -154,3 +154,29 @@ pub fn read(
         None
     }
 }
+
+/// Returns whether Git ignores a path of the project, so it would not be committed.  The
+/// [debug configurations](crate::debug) use it to see whether RustRover's shared run
+/// configurations would reach the rest of the team.
+///
+/// # Arguments
+///
+/// * `root` - The project's folder.
+/// * `rel` - The path, relative to the project, such as `.idea/runConfigurations/x.xml`.
+///
+/// # Returns
+///
+/// `true` when the project is in a Git repository that ignores the path; `false` otherwise, and
+/// always in a browser.
+pub fn is_ignored(root: &Path, rel: &Path) -> bool {
+    #[cfg(not(target_os = "emscripten"))]
+    {
+        git::is_ignored(root, rel)
+    }
+
+    #[cfg(target_os = "emscripten")]
+    {
+        let _ = (root, rel);
+        false
+    }
+}

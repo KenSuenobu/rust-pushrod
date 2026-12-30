@@ -31,6 +31,7 @@ mod combo_box;
 mod context_menu;
 mod design_mode;
 mod dialogs;
+mod egui_widget;
 mod expander;
 mod file_chooser;
 mod flow;
@@ -39,7 +40,9 @@ mod form_layout;
 mod form_validation;
 mod frame;
 mod gestures;
+mod gl_canvas;
 mod glyph_button;
+mod gpu_canvas;
 mod grid;
 mod group_box;
 mod icon_widget;
@@ -51,6 +54,7 @@ mod link_label;
 mod list_view;
 mod localization;
 mod menu;
+mod mesh;
 mod message_bar;
 mod panel;
 mod pointer_shapes;
@@ -61,6 +65,7 @@ mod resources_by_id;
 mod right_to_left;
 mod row_and_column;
 mod scroll_bar;
+mod sdl_canvas;
 mod separator;
 mod skins;
 mod slider;
@@ -78,6 +83,7 @@ mod text_field;
 mod themes;
 mod toolbar;
 mod tooltip;
+mod tray;
 
 /// Registers every page.  Adding a page is one line here.
 ///
@@ -89,11 +95,17 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(appearance::AppearancePage);
     registry.register(focus::FocusPage);
     registry.register(layers::LayersPage);
+    registry.register(sdl_canvas::SdlCanvasPage);
+    registry.register(gpu_canvas::GpuCanvasPage);
+    registry.register(gl_canvas::GlCanvasPage);
     registry.register(pointer_shapes::PointerShapesPage);
+    registry.register(mesh::MeshPage);
+    registry.register(egui_widget::EguiPage);
     registry.register(dialogs::DialogsPage);
     registry.register(localization::LocalizationPage);
     registry.register(gestures::GesturesPage);
     registry.register(system_preferences::SystemPreferencesPage::default());
+    registry.register(tray::TrayPage::default());
     registry.register(button::ButtonPage);
     registry.register(check_box::CheckBoxPage);
     registry.register(choice_button::ChoiceButtonPage);
@@ -195,4 +207,57 @@ pub(crate) fn label(
 ) -> WidgetId {
     ui.widgets()
         .add_child(parent, Box::new(Text::new(text).at(x, y).size(width, 18)))
+}
+
+/// What a 3D canvas draws where it can't render, for the pages that show one on a backend that
+/// has no such canvas, or in the tour: a white box with a one-pixel black border and the
+/// canvas's name in the middle, as the canvases' own placeholders draw it.
+#[derive(Debug)]
+pub(crate) struct CanvasPlaceholder {
+    core: pushrod::widget::WidgetCore,
+    label: &'static str,
+}
+
+impl CanvasPlaceholder {
+    /// Creates the placeholder.
+    ///
+    /// # Arguments
+    ///
+    /// * `origin` - The upper left-hand corner, relative to the parent.
+    /// * `size` - The width and height in logical pixels.
+    /// * `label` - The text in the middle, such as "GPU canvas".
+    ///
+    /// # Returns
+    ///
+    /// The new `CanvasPlaceholder`.
+    pub(crate) fn new(origin: pushrod::geometry::Point, size: Size, label: &'static str) -> Self {
+        Self {
+            core: pushrod::widget::WidgetCore::new(origin, size),
+            label,
+        }
+    }
+}
+
+impl pushrod::widget::Widget for CanvasPlaceholder {
+    fn core(&self) -> &pushrod::widget::WidgetCore {
+        &self.core
+    }
+
+    fn core_mut(&mut self) -> &mut pushrod::widget::WidgetCore {
+        &mut self.core
+    }
+
+    fn paint(&self, p: &mut dyn pushrod::paint::Painter) {
+        use pushrod::color::Color;
+        use pushrod::geometry::Rect;
+        use pushrod::paint::{self, TextJustify, TextStyle, Truncate};
+
+        let size = self.get_size();
+        let style = TextStyle::new(Default::default(), Color::BLACK, TextJustify::Center);
+        let inside = Rect::new(4, 0, size.w.saturating_sub(8), size.h);
+
+        p.fill(Color::WHITE);
+        paint::text(p, inside, &style, Color::BLACK, self.label, Truncate::End);
+        paint::border(p, size, Color::BLACK, 1);
+    }
 }

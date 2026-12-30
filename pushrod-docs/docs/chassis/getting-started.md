@@ -168,7 +168,7 @@ Press **F5**, click **Run ▶** on the toolbar, or choose **Run ▸ Run**. Chass
 
 1. saves your unsaved changes, as **Save** does;
 2. builds the project with `cargo build`;
-3. launches the application.
+3. launches the application, with the arguments, environment, and working directory chosen in **Run ▸ Debug Settings…** (see [Debugging](./debugging.md#debug-settings)).
 
 The first build also compiles Pushrod, so it takes longer than the ones after it. Chassis stays usable while it builds and while the application runs.
 

@@ -1,10 +1,152 @@
 ---
 sidebar_position: 14
 title: Tray icon and notifications
-description: One notify call that shows a toast while the window is in front, and the operating system's notification while it is hidden or minimized.
+description: Keep an application within reach while its window is closed or in the background, with a system tray icon and menu, and one notify call that shows a toast or the operating system's notification.
 ---
 
 # Tray icon and notifications
+
+Applications that keep running in the background (sync tools, timers, monitors, chat) need a way to be reached while their window is closed: an icon in the system tray, and [notifications](#notifications) for what happens meanwhile. The system tray is the notification area on Windows, the menu bar extras on macOS, and status icons on Linux.
+
+The tray lives outside the application's window, where the operating system is in charge. Pushrod works with the system there, and supplies its own artwork where it can: the icon is the application's own image, given at 1x and 2x so it is sharp at every scale factor, and the menu is built from the same items and actions as the application's other menus.
+
+The sample sync tool on macOS, while syncing and while paused, with its window closed:
+
+![The tray icon while syncing: a black square in a white square with a black outline.](/img/screenshots/tray-icon.png) ![The tray icon while paused: two black bars in the same white square.](/img/screenshots/tray-icon-paused.png)
+
+![The icon's menu, drawn by macOS: Open Sync Tool, Pause syncing, a divider, Settings…, and Quit.](/img/screenshots/tray-menu.png)
+
+## Which backends have a tray
+
+| Backend | Tray icon | Menu |
+|---|---|---|
+| `pushrod-sdl3` | Shown with SDL3's tray API | The system's tray menu, built from the same items: SDL3 (3.4) reports no left click on the icon, so Pushrod can't open its own menu there |
+| `pushrod-sdl2` | None: `Tray::is_supported()` is `false` | None |
+| Headless (tests) | Recorded, when the test sets `tray_supported` | Recorded in `tray_menu` |
+
+On Linux, tray support varies by desktop: some hide status icons unless an extension is installed. When the desktop has no tray, `Tray::is_supported()` is `false`, so the application can keep its window open instead.
+
+## Show a tray icon
+
+Build a `Tray` with your artwork and a tooltip, give it a menu, and hand it to the window with `Engine::set_tray`. The run loop shows it before the first frame, before the `on_start` callbacks run.
+
+- **`TrayIcon::new(image)`** names the image at 1x, and **`with_high_density(image)`** the same picture drawn at twice the size. Each is a file path or an [image resource](../forms/resources.md) key from `pushrod::image_data`. The backend picks the 2x image from a scale factor of 1.5.
+- **`Tray::set_menu(items)`** takes the same `MenuItem`s as a menu resource (`MenuItem::command`, `MenuItem::Separator`, `MenuItem::submenu`, `with_enabled`, `with_check`), so `resource.items.clone()` shares a menu you already have.
+- **`Tray::set_icon(icon)`** and **`set_tooltip(text)`** change the status (syncing, paused, error). A `Tray` is a handle: keep a clone in a callback and call them from there. Each change reaches the system before the next frame.
+- **`Engine::remove_tray()`** (or `Ui::remove_tray()`) takes the icon away.
+
+Choosing a menu item triggers the registered [action](../events/actions-and-keyboard-shortcuts.md) whose name is the item's `action`: its `on_action` callbacks run, and `EngineEvent::ActionInvoked` is emitted. `Event::Triggered { action, .. }` is emitted with the name too, from the root widget, so an item needs no registered action. A disabled item can't be chosen, and a choice for a name the tray's menu no longer has is ignored.
+
+## Keep running with the window closed
+
+A tray application hides its window rather than closing it. Answer `CloseDecision::Stay` in `on_close_request` and call `ui.set_window_visible(false)`; a menu item calls `ui.set_window_visible(true)` to bring it back. When the tray isn't supported, let the window close, as there would be no way back to it.
+
+```rust checked title="src/main.rs"
+use pushrod::action::Action;
+use pushrod::desktop::{Tray, TrayIcon};
+use pushrod::engine::{CloseDecision, Engine};
+use pushrod::form::MenuItem;
+use pushrod::geometry::size;
+
+/// Whether the tray's Quit was chosen, so closing really closes.
+#[derive(Default)]
+struct SyncTool {
+    quitting: bool,
+}
+
+/// Builds the sync tool's window and tray; pass the engine to `pushrod_sdl3::run`.
+fn sync_tool() -> Engine<SyncTool> {
+    let tray = Tray::new(
+        TrayIcon::new("assets/sync.png").with_high_density("assets/sync@2x.png"),
+        "Sync Tool: syncing",
+    );
+
+    tray.set_menu(vec![
+        MenuItem::command("Open Sync Tool", "open"),
+        MenuItem::command("Pause syncing", "pause"),
+        MenuItem::Separator,
+        MenuItem::command("Settings…", "settings"),
+        MenuItem::command("Quit", "quit"),
+    ]);
+
+    let mut engine: Engine<SyncTool> = Engine::new(size(360, 120), 30);
+    let open = engine.add_action(Action::new("Open Sync Tool").named("open"));
+    let pause = engine.add_action(Action::new("Pause syncing").named("pause"));
+    let quit = engine.add_action(Action::new("Quit").named("quit"));
+    let status = tray.clone();
+    let shown = tray.clone();
+
+    engine.on_action(open, |_, ui| ui.set_window_visible(true));
+    engine.on_action(pause, move |_, _ui| {
+        status.set_icon(TrayIcon::new("assets/paused.png").with_high_density("assets/paused@2x.png"));
+        status.set_tooltip("Sync Tool: paused");
+    });
+    engine.on_action(quit, |tool, ui| {
+        tool.quitting = true;
+        ui.quit();
+    });
+
+    // Closing hides the window while the tray icon shows; without a tray, it quits.
+    engine.on_close_request(move |tool, ui| {
+        if tool.quitting || !shown.is_supported() {
+            CloseDecision::Close
+        } else {
+            ui.set_window_visible(false);
+            CloseDecision::Stay
+        }
+    });
+    engine.set_tray(tray);
+    engine
+}
+```
+
+The repository's sample sync tool runs the same way on SDL3, with artwork it draws at 16 and 32 pixels:
+
+```bash
+cargo run -p pushrod-sdl3 --example sync_tool
+```
+
+```mermaid
+sequenceDiagram
+    participant App as Application
+    participant Engine
+    participant Backend as SDL3 backend
+    participant OS as System tray
+    App->>Engine: set_tray(tray)
+    Engine->>Backend: show_tray(tray)
+    Backend->>OS: icon (1x or 2x), tooltip, menu
+    Engine-->>App: TrayUpdated { shown }
+    OS->>Backend: menu entry chosen
+    Backend->>Engine: TrayItemChosen { action }
+    Engine-->>App: ActionInvoked, on_action, Triggered { action }
+    App->>Engine: tray.set_icon(paused)
+    Engine->>Backend: show_tray(tray)
+```
+
+## Events
+
+| Event | When |
+|---|---|
+| `EngineEvent::TrayUpdated { shown }` | The run loop gave the tray to the backend: when it was set, and after each change. `shown` is `false` without a tray. |
+| `EngineEvent::TrayRemoved` | `remove_tray` took the icon away. |
+| `EngineEvent::TrayClicked { button }` | The icon was clicked, on a backend that reports clicks on it (SDL3 3.4 reports none). |
+| `EngineEvent::TrayDoubleClicked` | The icon was double-clicked, on a backend that reports it. |
+| `EngineEvent::WindowVisibilityChanged { visible }` | `set_window_visible` hid or showed the window. |
+| `Event::Triggered { action, .. }` | A tray menu item was chosen. |
+
+See [Engine events](../events/engine-events.md) for every engine event.
+
+## Try it in the Showcase
+
+Run the Showcase on SDL3 and open the **Tray Icon** page:
+
+```bash
+cargo run -p pushrod-showcase --no-default-features --features sdl3
+```
+
+**Click *Show tray icon***, then open the icon's menu from the system tray: **Pause syncing** changes the icon to the paused artwork, and the page shows the last item chosen. Under SDL2 the page says the tray is unsupported.
+
+## Notifications
 
 A toast reaches people only while they look at the window. An application that finishes a long task in the background, or receives a message, calls `ui.notify` instead, and Pushrod picks where the message goes:
 
@@ -15,7 +157,7 @@ A toast reaches people only while they look at the window. An application that f
 
 Notifications live outside the window, where the operating system is in charge, so under the [design philosophy](../design-philosophy.md)'s boundary rule Pushrod supplies the content and lets the system draw it. Toasts stay Pushrod's own.
 
-## Sending a notification
+### Sending a notification
 
 Add a `ToastHost` and call `install_toasts` once, as for any toast; that is also what shows notifications as toasts. Then call `ui.notify` from any callback:
 
@@ -62,7 +204,7 @@ A `Notification` has:
 
 A plain string is a notification too: `ui.notify("Three files were skipped")`. `notify` returns the notification's `NotificationId`, and the notification is delivered once the callback has returned.
 
-## Where a notification goes
+### Where a notification goes
 
 ```mermaid
 flowchart TD
@@ -93,7 +235,7 @@ engine.set_notification_route(NotificationRoute::ToastsOnly);
 
 A notification falls back to a toast whenever the system's can't be sent: the backend has none, the system refused it (the reason is logged as a warning), or the rate limit was reached. `ui.has_system_notifications()` says whether the backend sends them, so a settings page can offer `SystemOnly` only where it makes a difference.
 
-## Clicks and buttons
+### Clicks and buttons
 
 Clicking a system notification raises the window (shows it, restores it if it was minimized, and brings it to the front) and emits the [engine event](../events/engine-events.md) `NotificationActivated { id, action }`. `action` is `None` for a click on the notification itself, or the action of the button clicked, which has already run its `on_action` callbacks. A notification shown as a toast emits the toast's own events (`ToastShown`, `ToastClosed`), and its button runs its action the same way.
 
@@ -103,7 +245,7 @@ Clicking a system notification raises the window (shows it, restores it if it wa
 | Windows | A toast notification in the Action Center | Yes | Yes |
 | macOS | The notification center | No: clicking brings the application forward, without `NotificationActivated` | No |
 
-## Turning system notifications on
+### Turning system notifications on
 
 System notifications come from the `pushrod-sdl3` backend's `notifications` feature, which uses the [`notify-rust`](https://crates.io/crates/notify-rust) crate. Without the feature, and on `pushrod-sdl2` and the headless backend, every notification is a toast:
 
@@ -116,12 +258,12 @@ Nothing extra is needed to build. At run time, Linux needs a notification server
 
 On **Windows**, a notification is shown under an application ID. Until the application is packaged with its own (Chassis's packaging registers one), Windows shows Windows PowerShell's name and icon on it.
 
-## Respecting the system
+### Respecting the system
 
 - **When the user has turned notifications off** for the application, or turned on Do Not Disturb, the system shows nothing. Pushrod doesn't work around it.
 - **Never a flood:** Pushrod sends at most 5 system notifications in 30 seconds. Past that, a notification is a toast instead.
 
-## Trying it
+### Try notifications in the Extra Showcase
 
 The [Extra Showcase](../extra-widgets/extra-showcase.md)'s **Toasts** page has a **Notify in 5 s** button. Run it on SDL3 with the system's notifications:
 
@@ -132,10 +274,6 @@ cargo run -p pushrod-extra-showcase --features notifications
 **Click *Notify in 5 s*** and stay in the window: a toast reading "Sync finished" appears. **Click it again, then switch to another window** within 5 seconds: the system's notification appears instead. Tick *Engine events* in the event log to see `NotificationSent` and, after clicking the notification, `NotificationActivated`.
 
 In tests, a backend that implements `Backend::has_system_notifications` and `Backend::send_notification` stands in for the system, and delivers `InputEvent::NotificationActivated` to pretend a click (see `tests/notifications.rs` in the repository).
-
-## Tray icon
-
-A tray icon with Pushrod's own artwork and a Pushrod-drawn menu is planned for the SDL3 backend ([#481](https://github.com/KenSuenobu/rust-pushrod/issues/481)), so an application can keep running with its window closed.
 
 ## See also
 

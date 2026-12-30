@@ -24,6 +24,7 @@ use chassis::build::backend::Backend;
 use chassis::build::{self, CargoMessage, Outcome, OutputLine, Phase};
 use chassis::output_panel::{self, LOG_LINES};
 use chassis::project::new_project;
+use chassis::project::run::RunSettings;
 use chassis::workspace::{EDITOR_MIN_H, OUTPUT, OUTPUT_H};
 use pushrod::backend::headless::HeadlessBackend;
 use pushrod::engine::Engine;
@@ -756,4 +757,36 @@ fn the_backend_cannot_change_while_running() {
     window.press(Key::F(5), Modifiers::SHIFT);
     window.wait_idle();
     assert!(window.enabled(Command::BackendSdl3));
+}
+
+#[test]
+fn run_starts_the_application_with_the_run_settings() {
+    let mut window = Window::open(
+        "fn main() {\n    \
+         let args: Vec<String> = std::env::args().skip(1).collect();\n    \
+         println!(\"args {args:?}\");\n    \
+         println!(\"env {}\", std::env::var(\"CHASSIS_TEST\").unwrap_or_default());\n    \
+         let here = std::env::current_dir().unwrap();\n    \
+         println!(\"in {}\", here.file_name().unwrap().to_string_lossy());\n\
+         }\n",
+    );
+
+    fs::create_dir(window.root.join("assets")).unwrap();
+    window
+        .state
+        .project
+        .as_mut()
+        .unwrap()
+        .set_run_settings(RunSettings {
+            arguments: vec!["-v".into(), "My File.txt".into()],
+            environment: vec![("CHASSIS_TEST".into(), "on".into())],
+            working_directory: Some("assets".into()),
+        })
+        .unwrap();
+    window.press(Key::F(5), Modifiers::empty());
+    window.wait_idle();
+
+    for text in ["args [\"-v\", \"My File.txt\"]", "env on", "in assets"] {
+        assert!(window.logged(text), "{text}: {:?}", window.log());
+    }
 }

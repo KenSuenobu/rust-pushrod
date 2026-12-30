@@ -74,6 +74,9 @@ A handler is `pub fn on_<widget>_<event>(state: &mut AppState, ui: &mut Ui<'_, A
 - `fn open_url(&mut self, url: impl Into<String>)`: Opens a URL in the system browser, as a link does, once this callback has returned.
 - `fn quit(&mut self)`: Ends the application at once, bypassing the `Engine::on_close_request` callbacks.
 - `fn set_window_title(&mut self, title: impl Into<String>)`: Changes the window's title.
+- `fn set_tray(&mut self, tray: Tray)`: Shows a tray icon for this window, replacing any other.
+- `fn remove_tray(&mut self)`: Takes the tray icon out of the system tray.
+- `fn set_window_visible(&mut self, visible: bool)`: Hides or shows the window.
 - `fn window_title(&self) -> Option<&str>`: Returns the window title last set.
 - `fn set_busy(&mut self, busy: Busy)`: Makes the whole window busy or idle.
 - `fn set_busy_subtree(&mut self, root: WidgetId, busy: Busy) -> bool`: Makes one `Widget` and its descendants busy or idle, as `Ui::set_busy` does for the whole window.
