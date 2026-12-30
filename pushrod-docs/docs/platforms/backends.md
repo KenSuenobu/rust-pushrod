@@ -80,6 +80,7 @@ Nothing else changes. Only code that names a backend type needs an edit: `Sdl2Ba
 | [Native Open and Save dialogs](../widgets/file-chooser.md#native-chooser-on-windows-and-macos) (opt-in) | On Windows and macOS | None: Pushrod's file chooser is always used |
 | Dark or light appearance | Pushrod asks the platform | SDL3 reports it; Pushrod asks the platform for the other [preferences](../guides/system-preferences.md) |
 | [Tray icon](../guides/tray-and-notifications.md) | None: `Tray::is_supported()` is `false` | SDL3's tray API, with the system's tray menu built from the same items |
+| [System notifications](../guides/tray-and-notifications.md) | None: every notification is a toast | With the `notifications` feature, on Linux, Windows and macOS |
 
 Choose SDL2 for systems that ship it, including older ones. Choose SDL3 for new applications and for passwords on Wayland.
 
@@ -121,6 +122,7 @@ cargo run -p pushrod-showcase --no-default-features --features sdl3
 | `open_url(url)` | Opens a URL in the default handler. |
 | `show_tray(tray)`, `remove_tray()` | Show, update, or take away the [tray icon](../guides/tray-and-notifications.md): the image `TrayIcon::image_for_scale` picks for the scale factor, the tooltip, and a menu built from `Tray::menu()`. `show_tray` answers whether the icon is showing; menu choices come back as `InputEvent::TrayItemChosen`, and clicks on the icon, where the system reports them, as `TrayClicked` and `TrayDoubleClicked`. The defaults show nothing and answer `false`. SDL3 uses its tray API; the headless backend records the tray when `tray_supported` is set. |
 | `set_window_visible(visible)` | Hides or shows the window, so a tray application keeps running with its window closed. Ignored by default; the SDL3 backend hides and shows the window, and the headless backend records `window_hidden`. |
+| `has_system_notifications()`, `send_notification(id, notification, buttons)` | Sends the operating system's notification for [`ui.notify`](../guides/tray-and-notifications.md), and reports a click as `InputEvent::NotificationActivated`. None by default. |
 
 ## Input types
 

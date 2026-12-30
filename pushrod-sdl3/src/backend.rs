@@ -24,15 +24,18 @@ use crate::font::{FontCache, FontNotice};
 use crate::image_cache::{ImageCache, ImageLimits, packed_pixels};
 use crate::input::{InputContext, to_input_events, touch_device_type};
 use crate::mesh::MeshTextures;
+use crate::notify::Notifier;
 use crate::painter::{Sdl3Painter, to_sdl_color, to_sdl_frect};
 use crate::scale::blit_rects;
 use crate::texture::TextureStore;
 use crate::tray::SdlTray;
 use crate::units::Unit;
 use crate::windows::Inbox;
+use pushrod::action::ActionId;
 use pushrod::backend::{Backend, Waker};
 use pushrod::color::Color;
 use pushrod::desktop::Tray;
+use pushrod::desktop::notify::{Notification, NotificationId};
 use pushrod::engine::{Engine, EventLoop};
 use pushrod::error::Error;
 use pushrod::event::{EngineEvent, EventMask};
@@ -222,6 +225,8 @@ pub struct Sdl3Backend {
     /// The scale factor set by [`Sdl3Backend::simulate_scale_factor`], used instead of the
     /// window's own until cleared.
     simulated_scale: Option<f32>,
+    /// Sends the system's notifications, and collects the clicks they report.
+    notifier: Notifier,
 }
 
 impl Drop for Sdl3Backend {
@@ -550,6 +555,8 @@ impl Sdl3Backend {
 
         context.add_window(window_id);
 
+        let notifier = Notifier::new(context.waker.clone());
+
         Ok(Self {
             tray: None,
             pointer: PointerCursor::default(),
@@ -580,6 +587,7 @@ impl Sdl3Backend {
             reported: HashSet::new(),
             simulated: Vec::new(),
             simulated_scale: None,
+            notifier,
         })
     }
 
@@ -908,6 +916,32 @@ impl Sdl3Backend {
 }
 
 impl Sdl3Backend {
+    /// Brings the window forward for each system notification clicked since the last poll, and
+    /// reports the clicks to the engine.
+    ///
+    /// # Arguments
+    ///
+    /// * `events` - The poll's events, which the clicks are added to.
+    fn report_notification_clicks(&mut self, events: &mut Vec<InputEvent>) {
+        let clicks = self.notifier.take_activations();
+
+        if clicks.is_empty() {
+            return;
+        }
+
+        let window = self.canvas.window_mut();
+
+        window.show();
+        window.restore();
+        window.raise();
+
+        events.extend(
+            clicks
+                .into_iter()
+                .map(|(id, action)| InputEvent::NotificationActivated { id, action }),
+        );
+    }
+
     /// Returns the limits applied to images loaded from now on.
     ///
     /// # Returns
@@ -1254,6 +1288,7 @@ impl Backend for Sdl3Backend {
         if let Some(tray) = &self.tray {
             events.extend(tray.take_events());
         }
+        self.report_notification_clicks(&mut events);
 
         events
     }
@@ -1645,6 +1680,19 @@ impl Backend for Sdl3Backend {
 
     fn open_url(&mut self, url: &str) -> Result<(), String> {
         sdl3::url::open_url(url).map_err(|e| e.to_string())
+    }
+
+    fn has_system_notifications(&self) -> bool {
+        Notifier::is_available()
+    }
+
+    fn send_notification(
+        &mut self,
+        id: NotificationId,
+        notification: &Notification,
+        buttons: &[(ActionId, String)],
+    ) -> Result<(), String> {
+        self.notifier.send(id, notification, buttons)
     }
 }
 

@@ -51,6 +51,8 @@ flowchart TD
 | `TrayClicked { button }` | The tray icon was clicked, on a backend that reports clicks on it (SDL3 3.4 reports none). A chosen menu item follows as its action's own `Triggered`. |
 | `TrayDoubleClicked` | The tray icon was double-clicked, on a backend that reports it. |
 | `WindowVisibilityChanged { visible }` | `set_window_visible` hid or showed the window; a hidden window's application keeps running, reached through its tray icon. |
+| `NotificationSent { id }` | A notification from [`ui.notify`](../guides/tray-and-notifications.md) went to the operating system, which draws it outside the window. One shown as a toast emits the toast's events instead. |
+| `NotificationActivated { id, action }` | The user clicked a system notification (`action` is `None`) or one of its buttons (`action` is the button's action, which has been triggered). The window has been raised. |
 | `MenuOpened { id, owner }` | A [menu](../widgets/menu-bar-and-menus.md) or other pop-up opened with `open_popup`, `open_modal_popup`, or `open_passive_popup`. It is drawn above every other widget and receives the keys, unless it is passive. `owner` is the widget that opened it (a menu bar, or the menu a submenu belongs to). |
 | `MenuClosed { id }` | A menu or other pop-up closed and is hidden again: an item was chosen, Escape was pressed, the mouse was pressed outside it (not for a modal pop-up), its owner was hidden, or `close_popup` was called. |
 | `PropertyChanged { id, name }` | A widget's property was changed by name with `set_widget_property`, or by a [property binding](./property-bindings.md), and the value really changed. See [Property introspection](../forms/property-introspection.md). |

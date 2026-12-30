@@ -302,6 +302,17 @@ pub enum InputEvent {
         /// The chosen command's action name.
         action: String,
     },
+    /// The user clicked a system notification the backend sent with
+    /// [`Backend::send_notification`](crate::backend::Backend::send_notification), or one of its
+    /// buttons.  The backend raises the window before it delivers this.  The engine triggers the
+    /// button's action and emits
+    /// [`EngineEvent::NotificationActivated`](crate::event::EngineEvent::NotificationActivated).
+    NotificationActivated {
+        /// The notification.
+        id: crate::desktop::notify::NotificationId,
+        /// The action of the button clicked, or `None` for the notification itself.
+        action: Option<crate::action::ActionId>,
+    },
 }
 
 /// The kind of text a text editor takes, so the backend can treat passwords differently.
@@ -393,8 +404,8 @@ impl InputEvent {
     /// # Returns
     ///
     /// The class, or `None` for events that are never filtered: close requests, exposure,
-    /// resizing, scale changes, preference changes and GPU resets keep the window alive and up
-    /// to date.
+    /// resizing, scale changes, preference changes, GPU resets and notification clicks keep the
+    /// window alive and up to date.
     pub fn class(&self) -> Option<EventMask> {
         match self {
             InputEvent::Quit
@@ -411,7 +422,8 @@ impl InputEvent {
             | InputEvent::PreferencesChanged(_)
             | InputEvent::TrayClicked { .. }
             | InputEvent::TrayDoubleClicked
-            | InputEvent::TrayItemChosen { .. } => None,
+            | InputEvent::TrayItemChosen { .. }
+            | InputEvent::NotificationActivated { .. } => None,
             InputEvent::MouseDown { .. } | InputEvent::MouseUp { .. } => {
                 Some(EventMask::POINTER_BUTTONS)
             }

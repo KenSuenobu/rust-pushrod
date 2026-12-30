@@ -20,6 +20,7 @@ use std::time::{Duration, Instant};
 use pushrod::accessibility::Role;
 use pushrod::action::{Action, ActionId, Shortcut};
 use pushrod::backend::headless::HeadlessBackend;
+use pushrod::desktop::notify::Notification;
 use pushrod::engine::Engine;
 use pushrod::event::EventTarget;
 use pushrod::geometry::{Rect, point, size};
@@ -575,4 +576,21 @@ fn without_a_host_there_is_no_toast() {
     engine.on_idle(|seen, ui| seen.push(ui.toast("Saved")));
     engine.run_idle(&mut seen);
     assert_eq!(seen, [None]);
+}
+
+#[test]
+fn a_notification_sent_while_the_window_is_in_front_is_a_toast() {
+    let mut engine: Engine<Seen> = Engine::new(size(420, 220), 30);
+    let host = engine.add_widget(ToastHost::new());
+    let undo = engine.add_action(Action::new("_Undo"));
+
+    engine.install_toasts(host);
+    engine.on_toast_shown(|seen, _, id| seen.shown.push(id));
+    engine.on_start(move |_, ui| {
+        ui.notify(Notification::new("Sync Tool", "Sync finished").action(undo));
+    });
+
+    let seen = engine.run(&mut HeadlessBackend::new(size(420, 220)), Seen::default());
+
+    assert_eq!(seen.shown.len(), 1, "the notification is a toast");
 }

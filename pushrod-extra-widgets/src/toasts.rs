@@ -474,6 +474,10 @@ pub trait ToastCallbacks<S> {
     /// toast (F8 unless [`ToastHost::shortcut`] changed it).  Call it once, after adding the host
     /// to the window; a second call changes nothing.
     ///
+    /// It also shows notifications from `ui.notify` (see [`pushrod::desktop::notify`]) as
+    /// toasts while the window has the focus: the notification's body, or its title when it has
+    /// no body, with its first action.
+    ///
     /// # Arguments
     ///
     /// * `host` - The host.
@@ -532,6 +536,15 @@ impl<S: 'static> ToastCallbacks<S> for Engine<S> {
         });
         self.on_custom::<ToastAction, _>(|_state, ui, _source, chosen| {
             ui.trigger_action(chosen.action);
+        });
+        self.on_notification_toast(|ui, notification| {
+            let mut toast = Toast::new(notification.toast_text());
+
+            if let Some(action) = notification.actions.first() {
+                toast = toast.action(*action);
+            }
+
+            ui.toast(toast).is_some()
         });
         self.on_engine_event_filtered(
             &[EngineEventKind::ActionChanged],

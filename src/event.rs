@@ -93,6 +93,7 @@ use crate::action::ActionId;
 use crate::animation::{AnimationId, AnimationRequest, Easing};
 use crate::binding::BindingId;
 use crate::design::DesignChangeKind;
+use crate::desktop::notify::NotificationId;
 use crate::dnd::DragPayload;
 use crate::drawing_mode::{DrawingMode, DrawingModeReason, DrawingModeState};
 use crate::engine::CallbackId;
@@ -545,6 +546,11 @@ pub enum EngineEventKind {
     TrayDoubleClicked,
     /// See [`EngineEvent::WindowVisibilityChanged`].
     WindowVisibilityChanged,
+    /// See [`EngineEvent::NotificationSent`].
+    // After them for the same reason, as is `NotificationActivated`.
+    NotificationSent,
+    /// See [`EngineEvent::NotificationActivated`].
+    NotificationActivated,
 }
 
 /// An action Pushrod performs internally, carried by [`Event::Engine`].
@@ -1313,6 +1319,21 @@ pub enum EngineEvent {
         /// `true` if the window is now shown.
         visible: bool,
     },
+    /// A notification from [`Ui::notify`](crate::engine::Ui::notify) went to the operating
+    /// system, which draws it outside the window.  A notification shown as a toast emits the
+    /// toast's own events instead.  See the [`notify`](crate::desktop::notify) module.
+    NotificationSent {
+        /// The notification.
+        id: NotificationId,
+    },
+    /// The user clicked a system notification, or one of its buttons.  The window has been
+    /// raised, and the button's action, if any, has been triggered.
+    NotificationActivated {
+        /// The notification.
+        id: NotificationId,
+        /// The action of the button clicked, or `None` for the notification itself.
+        action: Option<ActionId>,
+    },
 }
 
 /// What a touch on a touch screen turned out to be; see [`EngineEvent::TouchRecognized`].
@@ -1443,6 +1464,8 @@ impl EngineEvent {
             EngineEvent::TrayClicked { .. } => EngineEventKind::TrayClicked,
             EngineEvent::TrayDoubleClicked => EngineEventKind::TrayDoubleClicked,
             EngineEvent::WindowVisibilityChanged { .. } => EngineEventKind::WindowVisibilityChanged,
+            EngineEvent::NotificationSent { .. } => EngineEventKind::NotificationSent,
+            EngineEvent::NotificationActivated { .. } => EngineEventKind::NotificationActivated,
         }
     }
 }

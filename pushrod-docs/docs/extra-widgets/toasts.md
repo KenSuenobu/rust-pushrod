@@ -97,6 +97,8 @@ A screen reader reads a toast's text when it appears, after what it is already s
 
 These are [custom events](../events/custom-events.md); the callbacks come from the `ToastCallbacks` trait, implemented for `Engine`. `install_toasts` is what runs a chosen action.
 
+`install_toasts` also shows notifications from `ui.notify` as toasts while the window has the focus; while it doesn't, they go to the operating system. See [Tray icon and notifications](../guides/tray-and-notifications.md).
+
 ## Try it
 
 Run `cargo run -p pushrod-extra-showcase` and pick **Toasts**: see [The Extra Showcase](extra-showcase.md).

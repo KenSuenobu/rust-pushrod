@@ -63,6 +63,9 @@ use crate::cache::WidgetCache;
 use crate::color::Color;
 use crate::design::DesignMode;
 use crate::desktop::Tray;
+use crate::desktop::notify::{
+    Destination, Notification, NotificationId, NotificationRoute, Notifications, ToastPresenter,
+};
 use crate::dnd::{DragPayload, DragSource, DropTarget};
 use crate::drawing_mode::DrawingMode;
 use crate::error::Result;
@@ -364,6 +367,7 @@ pub struct Ui<'a, S = ()> {
     timers: &'a mut TimerSchedule,
     modals: &'a mut Vec<(WidgetId, ModalCallback<S>)>,
     file_dialogs: &'a mut FileDialogs<S>,
+    notifications: &'a mut Notifications,
     resources: &'a Resources,
     actions: &'a mut Actions,
     bindings: &'a mut Bindings,
@@ -976,6 +980,73 @@ impl<'a, S> Ui<'a, S> {
     /// `true` once the window's run loop has started with a backend that has them.
     pub fn has_native_file_dialog(&self) -> bool {
         self.file_dialogs.available
+    }
+
+    /// Sends a notification: a toast while the window has the keyboard focus, and the operating
+    /// system's notification while it is hidden, minimized, or behind another application.
+    /// [`Engine::set_notification_route`] can force either.  See the
+    /// [`notify`](crate::desktop::notify) module.
+    ///
+    /// The notification is delivered once the current callback has returned.  Sent to the
+    /// system, it emits [`EngineEvent::NotificationSent`], and clicking it raises the window and
+    /// emits [`EngineEvent::NotificationActivated`].  Shown as a toast, it emits the toast's own
+    /// events; a toast needs a `ToastHost` in the window and `install_toasts` called once (from
+    /// `pushrod-extra-widgets`), and without them a notification that would be a toast is only
+    /// logged.
+    ///
+    /// # Arguments
+    ///
+    /// * `notification` - The notification, or just its body.
+    ///
+    /// # Returns
+    ///
+    /// The notification's ID, as the events report it.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::desktop::notify::Notification;
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    ///
+    /// let mut engine: Engine = Engine::new(size(640, 400), 30);
+    ///
+    /// engine.on_start(|_, ui| {
+    ///     ui.notify(Notification::new("Sync Tool", "Sync finished"));
+    ///     ui.notify("Three files were skipped");
+    /// });
+    /// ```
+    pub fn notify(&mut self, notification: impl Into<Notification>) -> NotificationId {
+        self.notifications.queue(notification.into())
+    }
+
+    /// Returns where notifications go.  See [`Engine::set_notification_route`].
+    ///
+    /// # Returns
+    ///
+    /// The route.
+    pub fn notification_route(&self) -> NotificationRoute {
+        self.notifications.route
+    }
+
+    /// Chooses where notifications go from a callback, such as a settings check box.  See
+    /// [`Engine::set_notification_route`].
+    ///
+    /// # Arguments
+    ///
+    /// * `route` - The route for the notifications sent from now on.
+    pub fn set_notification_route(&mut self, route: NotificationRoute) {
+        self.notifications.route = route;
+    }
+
+    /// Returns whether the operating system's notifications can be sent here, for offering
+    /// [`NotificationRoute::SystemOnly`] only where it makes a difference.
+    ///
+    /// # Returns
+    ///
+    /// `true` once the window's run loop has started with a backend that sends them.
+    pub fn has_system_notifications(&self) -> bool {
+        self.notifications.available
     }
 
     /// Opens a file chooser in the application's style: the operating system's dialog, or a
@@ -1933,6 +2004,10 @@ pub struct Engine<S = ()> {
     modal_callbacks: Vec<(WidgetId, ModalCallback<S>)>,
     /// The file chooser style, and the native file dialogs waiting to be shown.
     file_dialogs: FileDialogs<S>,
+    /// The notification route, and the notifications waiting to be delivered.
+    notifications: Notifications,
+    /// Shows a notification as a toast; see [`Engine::on_notification_toast`].
+    notification_toast: Option<ToastPresenter<S>>,
     /// The resource sets the application loaded.
     resources: Resources,
     /// The registered actions, their groups, and the controls bound to them.
@@ -2065,6 +2140,8 @@ impl<S> Engine<S> {
             minimum_size: None,
             modal_callbacks: Vec::new(),
             file_dialogs: FileDialogs::default(),
+            notifications: Notifications::default(),
+            notification_toast: None,
             resources: Resources::new(),
             actions: Actions::default(),
             custom_checks: crate::form::validation::CustomChecks::new(),
@@ -2795,6 +2872,7 @@ impl<S> Engine<S> {
                 timers: &mut self.timers,
                 modals: &mut self.modal_callbacks,
                 file_dialogs: &mut self.file_dialogs,
+                notifications: &mut self.notifications,
                 resources: &self.resources,
                 actions: &mut self.actions,
                 bindings: &mut self.bindings,
@@ -2837,6 +2915,7 @@ impl<S> Engine<S> {
             timers: &mut self.timers,
             modals: &mut self.modal_callbacks,
             file_dialogs: &mut self.file_dialogs,
+            notifications: &mut self.notifications,
             resources: &self.resources,
             actions: &mut self.actions,
             bindings: &mut self.bindings,
@@ -3016,7 +3095,7 @@ impl<S> Engine<S> {
     }
 
     /// Passes changes made since the last call on to the backend: the event mask, text input, the
-    /// window title, and the clipboard.  Answers paste requests too, see
+    /// window title, the clipboard, and notifications.  Answers paste requests too, see
     /// [`Engine::deliver_pastes`].  Reads the Caps Lock state from it.
     ///
     /// # Arguments
@@ -3049,6 +3128,7 @@ impl<S> Engine<S> {
         self.flush_clipboard(backend);
         self.flush_open_url(backend);
         self.sync_tray(backend);
+        self.deliver_notifications(backend);
         self.widget_cache.set_caps_lock(backend.caps_lock());
         self.sync_pointer(backend);
     }
@@ -5152,6 +5232,132 @@ impl<S> Engine<S> {
         chosen_file_style(&self.file_dialogs, self.app.as_ref())
     }
 
+    /// Chooses where [`Ui::notify`] sends notifications: a toast while the window has the
+    /// keyboard focus and the system's notification otherwise (the default), or always one of
+    /// the two.  See the [`notify`](crate::desktop::notify) module.
+    ///
+    /// # Arguments
+    ///
+    /// * `route` - The route.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::desktop::notify::NotificationRoute;
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    ///
+    /// let mut engine: Engine = Engine::new(size(640, 480), 30);
+    ///
+    /// assert_eq!(engine.notification_route(), NotificationRoute::Automatic);
+    /// engine.set_notification_route(NotificationRoute::ToastsOnly);
+    /// ```
+    pub fn set_notification_route(&mut self, route: NotificationRoute) {
+        self.notifications.route = route;
+    }
+
+    /// Returns where notifications go.  See [`Engine::set_notification_route`].
+    ///
+    /// # Returns
+    ///
+    /// The route.
+    pub fn notification_route(&self) -> NotificationRoute {
+        self.notifications.route
+    }
+
+    /// Returns whether the operating system's notifications can be sent here.  See
+    /// [`Ui::has_system_notifications`].
+    ///
+    /// # Returns
+    ///
+    /// `true` once the window's run loop has started with a backend that sends them.
+    pub fn has_system_notifications(&self) -> bool {
+        self.notifications.available
+    }
+
+    /// Sets how a notification from [`Ui::notify`] is shown as a toast.  A toast library calls
+    /// it once; `pushrod-extra-widgets` does in `install_toasts`, so an application normally
+    /// never does.  A second call replaces the first.
+    ///
+    /// # Arguments
+    ///
+    /// * `presenter` - Called with a [`Ui`] handle and the notification; returns `true` if a
+    ///   toast is shown, `false` if it can't be (the window has no place for one).
+    pub fn on_notification_toast<F>(&mut self, presenter: F)
+    where
+        F: FnMut(&mut Ui<S>, &Notification) -> bool + 'static,
+    {
+        self.notification_toast = Some(Box::new(presenter));
+    }
+
+    /// Delivers the notifications the callbacks sent: each one goes to the system or becomes a
+    /// toast, as its route and the window's focus say.  A system notification that can't be
+    /// sent becomes a toast.
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend that sends system notifications.
+    fn deliver_notifications(&mut self, backend: &mut dyn Backend) {
+        while let Some((id, notification)) = self.notifications.pending.pop_front() {
+            let now = Instant::now();
+
+            if self.notifications.destination(self.window_active, now) == Destination::System {
+                let buttons: Vec<(ActionId, String)> = notification
+                    .actions
+                    .iter()
+                    .filter_map(|id| self.actions.get(*id))
+                    .filter(|action| action.enabled)
+                    .map(|action| {
+                        (
+                            action.id,
+                            crate::accessibility::strip_mnemonic(&action.label),
+                        )
+                    })
+                    .collect();
+
+                match backend.send_notification(id, &notification, &buttons) {
+                    Ok(()) => {
+                        self.notifications.record_sent(now);
+                        self.queue_engine_event(EngineEvent::NotificationSent { id });
+                        continue;
+                    }
+                    Err(error) => log::warn!(
+                        "[Engine::deliver_notifications] Could not send the system notification, so a toast is shown: {error}"
+                    ),
+                }
+            }
+
+            self.show_notification_toast(&notification);
+        }
+    }
+
+    /// Shows a notification as a toast, through the presenter a toast library set.
+    ///
+    /// # Arguments
+    ///
+    /// * `notification` - The notification.
+    fn show_notification_toast(&mut self, notification: &Notification) {
+        let Some(mut presenter) = self.notification_toast.take() else {
+            log::warn!(
+                "[Engine::show_notification_toast] No toasts are installed, so this notification is not shown: {}",
+                notification.toast_text()
+            );
+            return;
+        };
+
+        if !presenter(&mut self.ui(), notification) {
+            log::warn!(
+                "[Engine::show_notification_toast] The window has no place for a toast, so this notification is not shown: {}",
+                notification.toast_text()
+            );
+        }
+
+        // A presenter that set another one keeps that one.
+        if self.notification_toast.is_none() {
+            self.notification_toast = Some(presenter);
+        }
+    }
+
     /// Shows the next native file dialog the callbacks asked for, and gives its answer to its
     /// callback.  The window is drawn first, because it can't be while the dialog is open.  A
     /// dialog that can't be shown is replaced by Pushrod's own chooser.
@@ -5621,6 +5827,7 @@ impl<S> Engine<S> {
             timers: &mut self.timers,
             modals: &mut self.modal_callbacks,
             file_dialogs: &mut self.file_dialogs,
+            notifications: &mut self.notifications,
             resources: &self.resources,
             actions: &mut self.actions,
             bindings: &mut self.bindings,
@@ -5787,6 +5994,16 @@ impl<S> Engine<S> {
             // A wake-up only ends the wait; the posted events are drained by the loop.
             InputEvent::Wake => Vec::new(),
 
+            // The backend has raised the window already.
+            InputEvent::NotificationActivated { id, action } => {
+                if let Some(action) = action {
+                    self.actions.trigger(&mut self.widget_cache, action);
+                }
+
+                self.queue_engine_event(EngineEvent::NotificationActivated { id, action });
+                Vec::new()
+            }
+
             // The GPU lost every texture's contents (or, for a device reset, the textures, which
             // the backend has already forgotten): paint everything again.
             InputEvent::RenderTargetsReset => {
@@ -5856,6 +6073,7 @@ impl<S> Engine<S> {
                     timers: &mut self.timers,
                     modals: &mut self.modal_callbacks,
                     file_dialogs: &mut self.file_dialogs,
+                    notifications: &mut self.notifications,
                     resources: &self.resources,
                     actions: &mut self.actions,
                     bindings: &mut self.bindings,
@@ -5896,6 +6114,7 @@ impl<S> Engine<S> {
                     timers: &mut self.timers,
                     modals: &mut self.modal_callbacks,
                     file_dialogs: &mut self.file_dialogs,
+                    notifications: &mut self.notifications,
                     resources: &self.resources,
                     actions: &mut self.actions,
                     bindings: &mut self.bindings,
@@ -5964,6 +6183,7 @@ impl<S> Engine<S> {
             timers: &mut self.timers,
             modals: &mut self.modal_callbacks,
             file_dialogs: &mut self.file_dialogs,
+            notifications: &mut self.notifications,
             resources: &self.resources,
             actions: &mut self.actions,
             bindings: &mut self.bindings,
@@ -6502,6 +6722,7 @@ impl<S> Engine<S> {
             timers: &mut self.timers,
             modals: &mut self.modal_callbacks,
             file_dialogs: &mut self.file_dialogs,
+            notifications: &mut self.notifications,
             resources: &self.resources,
             actions: &mut self.actions,
             bindings: &mut self.bindings,
@@ -6715,6 +6936,7 @@ impl<S> Engine<S> {
         self.file_dialogs.available = backend.has_native_file_dialog();
         // Before the `on_start` callbacks, so they can read `Tray::is_supported`.
         self.sync_tray(backend);
+        self.notifications.available = backend.has_system_notifications();
         self.start(state);
         self.restore_at_start();
         self.widget_cache.invalidate_all();
@@ -7101,6 +7323,7 @@ impl<S> Engine<S> {
         self.adopt_system_preferences(backend.as_mut());
         self.file_dialogs.available = backend.has_native_file_dialog();
         self.sync_tray(backend.as_mut());
+        self.notifications.available = backend.has_system_notifications();
 
         EventLoop {
             backend,

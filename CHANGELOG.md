@@ -26,6 +26,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#815] Chassis writes and keeps current VS Code and RustRover debug configurations, with run arguments, environment, and working directory in **Run ▸ Debug Settings…** [kenji]
 - [#789] `Painter::draw_mesh`: colored, textured triangles on SDL2, SDL3 and headless [kenji]
 - [#791] `pushrod-egui`: `EguiWidget` runs egui inside a widget, with text input, the clipboard and Tab, the same on SDL2 and SDL3 [kenji]
+- [#482] `ui.notify`: a toast while the window is in front, the system's notification (`pushrod-sdl3` feature `notifications`) while it isn't [kenji]
 
 ### Fixed
 

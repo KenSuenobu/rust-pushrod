@@ -18,7 +18,10 @@
 //! * [`Tray`]: an icon in the system tray (the notification area on Windows, the menu bar extras
 //!   on macOS, status icons on Linux), with Pushrod's own artwork, a tooltip, and a menu built
 //!   from the application's menu resources.  `SDL3` only; see the [`tray`] module.
+//! * [`notify`]: one call that shows a toast while the window is in front, and the system's
+//!   notification while it isn't.
 
+pub mod notify;
 pub mod tray;
 
 pub use tray::{Tray, TrayIcon};
