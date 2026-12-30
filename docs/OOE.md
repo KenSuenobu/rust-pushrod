@@ -691,7 +691,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 316 | ✅ [#150](https://github.com/KenSuenobu/rust-pushrod/issues/150) | 11.9 · `pushrod` | ? | — | Chassis: Code editor documentation, example, and tests |
 | 317 | ✅ [#481](https://github.com/KenSuenobu/rust-pushrod/issues/481) | 10.7 · `pushrod` | ? | L | Tray icon with Pushrod's own artwork and a Pushrod-drawn menu (SDL3) |
 | 318 | ⬜ [#482](https://github.com/KenSuenobu/rust-pushrod/issues/482) | 10.8 · `pushrod` | ? | L | System notifications: one notify call that uses a toast when the window is visible and the system's notification when it isn't |
-| 334 | ⬜ [#789](https://github.com/KenSuenobu/rust-pushrod/issues/789) | 10.9 · `pushrod` | Y | M | Mesh primitive in the painter |
+| 334 | ✅ [#789](https://github.com/KenSuenobu/rust-pushrod/issues/789) | 10.9 · `pushrod` | Y | M | Mesh primitive in the painter |
 | 335 | ✅ [#790](https://github.com/KenSuenobu/rust-pushrod/issues/790) | 10.10 · `pushrod` | Y | M | SDL canvas: draw with the SDL renderer inside a widget |
 | 336 | ⬜ [#791](https://github.com/KenSuenobu/rust-pushrod/issues/791) | 10.11 · `pushrod` | Y | L | pushrod-egui: egui inside a Pushrod widget |
 | 337 | ✅ [#792](https://github.com/KenSuenobu/rust-pushrod/issues/792) | 10.12 · `pushrod` | Y | XL | GPU canvas: 3D through SDL3's GPU API |
@@ -6560,8 +6560,8 @@ A mesh primitive, an SDL canvas, egui inside Pushrod, and 3D: on SDL3's GPU API,
 
 **Show on video:**
 
-- [ ] The same mesh draws identically on SDL2, SDL3 and headless (golden images)
-- [ ] Clipping to the widget holds
+- [x] The same mesh draws identically on SDL2, SDL3 and headless (golden images)
+- [x] Clipping to the widget holds
 
 ### Step 335: SDL canvas: draw with the SDL renderer inside a widget
 

@@ -29,6 +29,7 @@
 //! assert_eq!(p.calls, vec![PaintCall::Fill(Color::WHITE)]);
 //! ```
 
+use super::mesh::{self, MeshTextures};
 use super::raster::RasterPainter;
 use super::{Backend, Waker};
 use crate::color::Color;
@@ -38,7 +39,7 @@ use crate::font::FontRegistry;
 use crate::geometry::{Point, Rect, Size, sanitize_scale, to_physical_size};
 use crate::image::Image;
 use crate::input::{InputEvent, Modifiers, TextInputPurpose};
-use crate::paint::{CachePolicy, Painter, TextStyle};
+use crate::paint::{CachePolicy, MeshTexture, MeshVertex, Painter, TextStyle};
 use crate::pointer::PointerRequest;
 use crate::state::WindowPlacement;
 use crate::widget::WidgetId;
@@ -71,6 +72,14 @@ pub enum PaintCall {
     DitherOverlay(Rect, Color),
     /// `clip(bounds)`
     Clip(Option<Rect>),
+    /// `draw_mesh(vertices, indices, texture)`: how many vertices and indices, and the texture.
+    Mesh(usize, usize, Option<MeshTexture>),
+    /// `create_mesh_texture(size, rgba)`: the texture made, and its size.
+    CreateMeshTexture(MeshTexture, Size),
+    /// `update_mesh_texture(texture, area, rgba)`: the texture, and the area replaced.
+    UpdateMeshTexture(MeshTexture, Rect),
+    /// `free_mesh_texture(texture)`
+    FreeMeshTexture(MeshTexture),
 }
 
 /// A [`Painter`] that records its calls in [`calls`](RecordingPainter::calls).
@@ -88,6 +97,9 @@ pub struct RecordingPainter {
     /// The characters [`Painter::has_glyph`] reports as missing from every font; none by
     /// default.
     pub missing_glyphs: Vec<char>,
+    /// The mesh textures made through this painter (or handed to it by the
+    /// [`HeadlessBackend`]), so a mesh call is checked as a real backend checks it.
+    meshes: MeshTextures,
 }
 
 impl Painter for RecordingPainter {
@@ -326,6 +338,97 @@ impl Painter for RecordingPainter {
     fn clip(&mut self, bounds: Option<Rect>) {
         self.calls.push(PaintCall::Clip(bounds));
     }
+
+    /// Checks a mesh as a real backend does and records it as [`PaintCall::Mesh`].
+    ///
+    /// # Arguments
+    ///
+    /// * `vertices` - The corners.
+    /// * `indices` - Three per triangle.
+    /// * `texture` - The texture, or `None`.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once recorded.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Texture`] for a mesh that cannot be drawn or an unknown texture; nothing is
+    /// recorded then.
+    fn draw_mesh(
+        &mut self,
+        vertices: &[MeshVertex],
+        indices: &[u32],
+        texture: Option<MeshTexture>,
+    ) -> Result<(), Error> {
+        mesh::check_mesh(vertices, indices)?;
+
+        if let Some(texture) = texture {
+            self.meshes.get(texture)?;
+        }
+
+        self.calls
+            .push(PaintCall::Mesh(vertices.len(), indices.len(), texture));
+        Ok(())
+    }
+
+    /// Keeps a new mesh texture and records it as [`PaintCall::CreateMeshTexture`].
+    ///
+    /// # Arguments
+    ///
+    /// * `size` - Its size.
+    /// * `rgba` - Its pixels.
+    ///
+    /// # Returns
+    ///
+    /// The texture.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Texture`] for an empty size or the wrong number of bytes.
+    fn create_mesh_texture(&mut self, size: Size, rgba: &[u8]) -> Result<MeshTexture, Error> {
+        let texture = self.meshes.create(size, rgba)?;
+
+        self.calls.push(PaintCall::CreateMeshTexture(texture, size));
+        Ok(texture)
+    }
+
+    /// Replaces part of a mesh texture and records it as [`PaintCall::UpdateMeshTexture`].
+    ///
+    /// # Arguments
+    ///
+    /// * `texture` - The texture.
+    /// * `area` - The part to replace.
+    /// * `rgba` - The new pixels.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once replaced.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Texture`] for an unknown texture, an area outside it, or the wrong number of
+    /// bytes.
+    fn update_mesh_texture(
+        &mut self,
+        texture: MeshTexture,
+        area: Rect,
+        rgba: &[u8],
+    ) -> Result<(), Error> {
+        self.meshes.update(texture, area, rgba)?;
+        self.calls.push(PaintCall::UpdateMeshTexture(texture, area));
+        Ok(())
+    }
+
+    /// Frees a mesh texture and records it as [`PaintCall::FreeMeshTexture`].
+    ///
+    /// # Arguments
+    ///
+    /// * `texture` - The texture.
+    fn free_mesh_texture(&mut self, texture: MeshTexture) {
+        self.meshes.free(texture);
+        self.calls.push(PaintCall::FreeMeshTexture(texture));
+    }
 }
 
 /// A [`Backend`] with no window: input is scripted, drawing is recorded, and nothing needs a
@@ -481,6 +584,10 @@ pub struct HeadlessBackend {
     pub tray_menu: Vec<crate::form::MenuItem>,
     /// Whether the window is hidden ([`Backend::set_window_visible`]).
     pub window_hidden: bool,
+    /// The mesh textures `Widget`s made ([`Painter::create_mesh_texture`]), kept across paints
+    /// and shared by [`Backend::paint_widget`] and [`Backend::render_to_image`], as a real
+    /// backend keeps them.
+    meshes: MeshTextures,
 }
 
 impl HeadlessBackend {
@@ -602,8 +709,8 @@ impl Backend for HeadlessBackend {
         Some(self.texture_sizes.len())
     }
 
-    /// Rasterizes into memory with a [`RasterPainter`]: fills, outlines, lines, and dithers are
-    /// drawn; text and images are not.  The picture is not recorded in
+    /// Rasterizes into memory with a [`RasterPainter`]: fills, outlines, lines, dithers, and
+    /// meshes are drawn; text and images are not.  The picture is not recorded in
     /// [`painted`](HeadlessBackend::painted).
     ///
     /// # Arguments
@@ -621,9 +728,11 @@ impl Backend for HeadlessBackend {
         scale: f32,
         paint: &mut dyn FnMut(&mut dyn Painter),
     ) -> Result<Image, Error> {
-        let mut painter = RasterPainter::new(size, scale)?;
+        let mut painter =
+            RasterPainter::new(size, scale)?.with_mesh_textures(std::mem::take(&mut self.meshes));
 
         paint(&mut painter);
+        self.meshes = painter.take_mesh_textures();
 
         let (width, height, rgba) = painter.finish();
 
@@ -925,6 +1034,7 @@ impl Backend for HeadlessBackend {
         let scale = self.scale_factor();
         let mut painter = RecordingPainter {
             scale,
+            meshes: std::mem::take(&mut self.meshes),
             ..RecordingPainter::default()
         };
 
@@ -940,6 +1050,7 @@ impl Backend for HeadlessBackend {
         }
 
         paint(&mut painter);
+        self.meshes = painter.meshes;
         self.painted.push((id, painter.calls));
     }
 
@@ -1310,5 +1421,71 @@ mod tests {
         assert_eq!(b.clipboard_reads, 1);
         assert!(b.open_url("https://example.com").is_ok());
         assert_eq!(b.opened_urls, vec!["https://example.com"]);
+    }
+
+    /// A white triangle, textured from corner to corner.
+    fn mesh() -> Vec<MeshVertex> {
+        use crate::geometry::vector;
+
+        vec![
+            MeshVertex::new(vector(0.0, 0.0), Color::WHITE, vector(0.0, 0.0)),
+            MeshVertex::new(vector(8.0, 0.0), Color::WHITE, vector(1.0, 0.0)),
+            MeshVertex::new(vector(0.0, 8.0), Color::WHITE, vector(0.0, 1.0)),
+        ]
+    }
+
+    #[test]
+    fn meshes_and_their_textures_are_checked_and_recorded() {
+        let mut p = RecordingPainter::default();
+        let texture = p
+            .create_mesh_texture(Size::new(1, 1), &[1, 2, 3, 4])
+            .unwrap();
+
+        p.update_mesh_texture(texture, Rect::new(0, 0, 1, 1), &[5, 6, 7, 8])
+            .unwrap();
+        p.draw_mesh(&mesh(), &[0, 1, 2], Some(texture)).unwrap();
+        p.free_mesh_texture(texture);
+
+        assert!(p.draw_mesh(&mesh(), &[0, 1, 2], Some(texture)).is_err());
+        assert!(p.draw_mesh(&mesh(), &[0, 1, 5], None).is_err());
+        assert!(p.create_mesh_texture(Size::new(2, 2), &[0; 4]).is_err());
+        assert_eq!(
+            p.calls,
+            vec![
+                PaintCall::CreateMeshTexture(texture, Size::new(1, 1)),
+                PaintCall::UpdateMeshTexture(texture, Rect::new(0, 0, 1, 1)),
+                PaintCall::Mesh(3, 3, Some(texture)),
+                PaintCall::FreeMeshTexture(texture),
+            ]
+        );
+    }
+
+    #[test]
+    fn mesh_textures_last_across_paints_and_reach_render_to_image() {
+        let mut backend = HeadlessBackend::new(Size::new(10, 10));
+        let mut texture = None;
+
+        backend.paint_widget(1, Size::new(8, 8), &mut |p| {
+            texture = p
+                .create_mesh_texture(Size::new(1, 1), &[0, 0, 255, 255])
+                .ok();
+        });
+        backend.paint_widget(1, Size::new(8, 8), &mut |p| {
+            p.draw_mesh(&mesh(), &[0, 1, 2], texture).unwrap();
+        });
+
+        let image = backend
+            .render_to_image(Size::new(8, 8), 1.0, &mut |p| {
+                p.fill(Color::WHITE);
+                p.draw_mesh(&mesh(), &[0, 1, 2], texture).unwrap();
+            })
+            .unwrap();
+
+        assert_eq!(&image.pixels()[0..4], &[0, 0, 255, 255]);
+        assert_eq!(
+            &image.pixels()[(7 * 8 + 7) * 4..(7 * 8 + 8) * 4],
+            &[255, 255, 255, 255]
+        );
+        assert_eq!(backend.meshes.len(), 1);
     }
 }

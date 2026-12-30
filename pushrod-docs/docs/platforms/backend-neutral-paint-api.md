@@ -33,6 +33,8 @@ Coordinates are relative to the widget's upper left-hand corner.
 | `dither(bounds, first, second)` | Fills `bounds` with a 50% checkerboard of two colors. |
 | `wash(bounds, color)` | The disabled look: dithers `color` over what was drawn, leaving transparent pixels clear. |
 | `clip(bounds)` | Limits later drawing to `bounds`, or `None` to remove the limit. |
+| `draw_mesh(vertices, indices, texture)` | Draws triangles with blended colors and an optional texture, the way libraries such as egui draw; see [Canvases](../guides/canvases.md). |
+| `create_mesh_texture(size, rgba)`, `update_mesh_texture(texture, area, rgba)`, `free_mesh_texture(texture)` | Make, change and free the textures meshes are drawn with. |
 | `cache_policy()` | The backend's `CachePolicy`. |
 
 The helpers `paint::fill`, `paint::border` and `paint::text` build on these, so widgets look the same on every backend.

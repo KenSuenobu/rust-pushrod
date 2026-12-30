@@ -33,6 +33,7 @@
 //! call is the same, from `pushrod_sdl3`.
 
 pub mod headless;
+mod mesh;
 pub mod raster;
 pub mod scale;
 
