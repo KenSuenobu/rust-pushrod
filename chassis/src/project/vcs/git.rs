@@ -287,3 +287,32 @@ fn describe(file: &FormFile, number: u32, out: &mut String, depth: usize) {
 
     out.push(')');
 }
+
+/// Returns whether Git ignores a path of the project; see [`vcs::is_ignored`](super::is_ignored).
+///
+/// # Arguments
+///
+/// * `root` - The project's folder.
+/// * `rel` - The path, relative to the project.
+///
+/// # Returns
+///
+/// `true` when the project's repository ignores the path; `false` outside a repository.
+pub(super) fn is_ignored(root: &Path, rel: &Path) -> bool {
+    let Ok(repo) = Repository::discover(root) else {
+        return false;
+    };
+    // storage-check: allow (Git's working folder is on disk; paths are only compared with it)
+    let Some(workdir) = repo.workdir().and_then(|dir| dir.canonicalize().ok()) else {
+        return false;
+    };
+    // storage-check: allow (resolves the project's folder to compare it with Git's)
+    let Ok(root) = root.canonicalize() else {
+        return false;
+    };
+    let Ok(inside) = root.strip_prefix(&workdir) else {
+        return false;
+    };
+
+    repo.is_path_ignored(inside.join(rel)).unwrap_or(false)
+}

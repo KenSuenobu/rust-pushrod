@@ -66,6 +66,9 @@
 //! The project's backend, SDL2 or SDL3, is a feature of its `Cargo.toml`, chosen next to **Run**
 //! (see [`backend`]).  The build says which backend it uses, and where the program it built is
 //! (`Built <program> with SDL3`).
+//!
+//! The application starts with the project's [run settings](crate::project::run): its arguments,
+//! its environment, and its working directory, chosen in **Run ▸ Debug Settings…**.
 
 use std::collections::VecDeque;
 use std::io::{self, BufRead, BufReader, Read};
@@ -86,6 +89,7 @@ use crate::app::{self, ChassisState};
 use crate::designer::sample_data;
 use crate::output_panel::{self, LOG_LINES};
 use crate::package::flatpak::{self, Flatpak, Step};
+use crate::project::run::RunSettings;
 
 pub mod backend;
 pub mod errors;
@@ -352,6 +356,7 @@ impl BuildState {
     /// * `root` - The project's folder.
     /// * `package` - The package's name, for messages.
     /// * `backend` - The backend the project's `Cargo.toml` chooses, for messages.
+    /// * `run` - The arguments, environment, and working directory the application starts with.
     /// * `launch` - `true` to launch the application once it is built; `false` to stop there.
     ///
     /// # Returns
@@ -366,12 +371,13 @@ impl BuildState {
         root: &Path,
         package: &str,
         backend: Backend,
+        run: RunSettings,
         launch: bool,
     ) -> io::Result<()> {
         let (cargo, root) = (self.cargo.clone(), root.to_path_buf());
 
         self.start_worker(package, move |stop, reporter| {
-            build_and_launch(&cargo, &root, backend, launch, stop, reporter)
+            build_and_launch(&cargo, &root, backend, &run, launch, stop, reporter)
         })
     }
 
@@ -510,11 +516,12 @@ enum Ended {
 }
 
 /// Builds the project and, when that works and `launch` asks for it, runs the application until
-/// it ends.
+/// it ends, with the project's [run settings](crate::project::run).
 fn build_and_launch(
     cargo: &Path,
     root: &Path,
     backend: Backend,
+    run: &RunSettings,
     launch: bool,
     stop: &AtomicBool,
     reporter: &mut Reporter,
@@ -602,8 +609,15 @@ fn build_and_launch(
     reporter.post(BuildEvent::Launched);
 
     let mut application = Process::new(&program);
+    let directory = match &run.working_directory {
+        Some(folder) => root.join(folder),
+        None => root.to_path_buf(),
+    };
 
-    application.current_dir(root);
+    application
+        .args(&run.arguments)
+        .envs(run.environment.iter().map(|(name, text)| (name, text)))
+        .current_dir(directory);
 
     match watch(&mut application, stop, reporter, |_, line| {
         Some(OutputLine::new(line, LogLevel::Plain))
@@ -1041,7 +1055,12 @@ fn start(state: &mut ChassisState, ui: &mut Ui<ChassisState>, launch: bool) -> R
         .as_ref()
         .and_then(|project| project.package().backend)
         .unwrap_or_default();
-    let started = state.build.start(&root, &package, backend, launch);
+    let run = state
+        .project
+        .as_ref()
+        .map(|project| project.package().run.clone())
+        .unwrap_or_default();
+    let started = state.build.start(&root, &package, backend, run, launch);
 
     report_start(
         state,

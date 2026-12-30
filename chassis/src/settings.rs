@@ -26,7 +26,9 @@
 //! * the Code tab's **editor theme**, chosen in **View ▸ Editor Theme**
 //!   ([`theme_menu`](crate::code::theme_menu));
 //! * the **assistant settings**: whether AI assistants may connect, and where, with their token,
-//!   and what they may do ([`assistant::settings`](crate::assistant::settings)).
+//!   and what they may do ([`assistant::settings`](crate::assistant::settings));
+//! * the **debugging settings**: the preferred IDE, which IDEs get debug configurations, and VS
+//!   Code's debugger ([`debug`](crate::debug)).
 //!
 //! They live in a JSON file, `settings.json`, in the user's configuration directory
 //! ([`config_dir`]), never in the project:
@@ -63,6 +65,7 @@ use serde_json::{Map, Value, json};
 
 use crate::assistant::AssistantSettings;
 use crate::assistant::activity::SavedTurn;
+use crate::debug::DebugSettings;
 use crate::editor_tabs::EditorTab;
 use crate::project::storage::{FolderStorage, ProjectStorage};
 use crate::web;
@@ -143,6 +146,9 @@ pub struct Settings {
     pub editor_theme: Option<String>,
     /// Whether AI assistants may connect, where Chassis listens for them, and their token.
     pub assistant: AssistantSettings,
+    /// How Chassis sets up the developer's IDE for debugging, chosen in **Run ▸ Debug
+    /// Settings…** ([`debug`](crate::debug)).
+    pub debugging: DebugSettings,
     /// The projects with changes that weren't downloaded, each with the time of the first, in
     /// seconds since 1 January 1970.  Only Chassis in a browser notes them
     /// ([`projects`](crate::web::projects)).
@@ -436,6 +442,7 @@ impl Settings {
                 .filter(|id| !id.is_empty())
                 .map(str::to_string),
             assistant: AssistantSettings::from_json(root.get("assistant")),
+            debugging: DebugSettings::from_json(root.get("debugging")),
             undownloaded: root
                 .get("undownloaded")
                 .and_then(Value::as_array)
@@ -510,6 +517,10 @@ impl Settings {
         }
 
         root.insert("assistant".into(), self.assistant.to_json());
+
+        if self.debugging != DebugSettings::default() {
+            root.insert("debugging".into(), self.debugging.to_json());
+        }
 
         if !self.undownloaded.is_empty() {
             let undownloaded = self

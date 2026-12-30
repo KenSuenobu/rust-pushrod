@@ -42,6 +42,8 @@
 //! `--from-struct` shows the New Form from Struct dialog on a fictional model.
 //! `--project-settings` shows the Project Settings dialog of a new project.
 //! `--flatpak` shows the permissions of a new project's Flatpak, in the output panel.
+//! `--debug-settings` shows the Debug Settings dialog of a new project with run arguments and an
+//! environment variable.
 //! `--import` shows the Import Form dialog on the sample outline, or on another file of
 //! `examples/chassis/import`.
 //!
@@ -84,6 +86,7 @@
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-from-struct.png --from-struct
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-project-file-chooser.png --project-settings
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-package-flatpak.png --flatpak
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-debug-settings.png --debug-settings
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-import-form.png --import
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-import-vb.png --import vb6/MC.frm
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-import-delphi.png --import delphi/frmSettings.dfm
@@ -121,6 +124,7 @@ use chassis::editors::{files, images, strings};
 use chassis::inspector::grid::NAME;
 use chassis::output_panel;
 use chassis::project::languages;
+use chassis::project::run::RunSettings;
 use chassis::project_drawer::{self, ResourceKind};
 use chassis::resource_commands;
 use chassis::search;
@@ -319,7 +323,7 @@ fn main() -> ExitCode {
             "usage: screenshot <file.png> [--menu <index>] [--no-inspector] [--code] [--palette] \
              [--new] [--unsaved] [--rename] [--strings] [--string-in-use] [--languages] [--preview-language] [--images] [--icons] [--files] \
              [--name] [--delete] [--orphans] [--output] [--recipes] [--search] \
-             [--dragging] [--layout] [--inserting] [--sample-data] [--from-struct] [--import [file]] [--project-settings] [--flatpak] \
+             [--dragging] [--layout] [--inserting] [--sample-data] [--from-struct] [--import [file]] [--project-settings] [--flatpak] [--debug-settings] \
              [--assistant settings|review|connect|chat|key] [--tutorial create|design|code|run] \
              [--kept menu|reminder]"
         );
@@ -391,6 +395,9 @@ fn main() -> ExitCode {
     } else if has("--flatpak") {
         use_software_drivers();
         render_command(path, Command::FlatpakPermissions)
+    } else if has("--debug-settings") {
+        use_software_drivers();
+        render_debug_settings(path)
     } else if let Some(file) = import {
         use_software_drivers();
         render_import(path, file)
@@ -1001,6 +1008,48 @@ fn render_command(path: &str, command: Command) -> Result<(), String> {
     app::set_project(&mut window.state, &mut window.engine, project);
 
     if let Some(action) = window.state.action(command) {
+        window.engine.trigger_action(action);
+    }
+
+    settle(&mut window);
+    save_window(&mut window, path)
+}
+
+/// Renders the Debug Settings dialog of a new project whose application starts with arguments and
+/// an environment variable.
+///
+/// # Arguments
+///
+/// * `path` - The PNG file to write.
+///
+/// # Returns
+///
+/// `Ok(())` once the file is written.
+///
+/// # Errors
+///
+/// A message if the project, the window, or the file fails.
+fn render_debug_settings(path: &str) -> Result<(), String> {
+    let folder = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let root = folder.path().join("club");
+
+    chassis::project::new_project(&root, &app::registry()).map_err(|e| e.to_string())?;
+
+    let mut project = chassis::project::open_project(&root).map_err(|e| e.to_string())?;
+
+    project
+        .set_run_settings(RunSettings {
+            arguments: vec!["--members".into(), "Club Members.csv".into()],
+            environment: vec![("RUST_LOG".into(), "debug".into())],
+            working_directory: None,
+        })
+        .map_err(|e| e.to_string())?;
+
+    let mut window = open_window(folder.path())?;
+
+    app::set_project(&mut window.state, &mut window.engine, project);
+
+    if let Some(action) = window.state.action(Command::DebugSettings) {
         window.engine.trigger_action(action);
     }
 
