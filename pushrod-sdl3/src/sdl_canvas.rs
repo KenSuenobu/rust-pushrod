@@ -50,7 +50,7 @@ use std::fmt;
 type DrawFn<S> = dyn Fn(&mut Canvas<Window>, Size, f32, &S);
 
 /// The closure that receives events: the data, the event, and the event context.
-type EventFn<S> = dyn FnMut(&mut S, &Event, &mut EventCtx) -> Propagation;
+pub(crate) type EventFn<S> = dyn FnMut(&mut S, &Event, &mut EventCtx) -> Propagation;
 
 /// The label the placeholder shows for a canvas with no name.
 const PLACEHOLDER_LABEL: &str = "SDL canvas";
@@ -61,7 +61,7 @@ const PLACEHOLDER_LABEL: &str = "SDL canvas";
 /// # Returns
 ///
 /// The default `EventMask`.
-fn default_events() -> EventMask {
+pub(crate) fn default_events() -> EventMask {
     EventMask::POINTER_BUTTONS
         | EventMask::POINTER_MOTION
         | EventMask::HOVER
@@ -383,7 +383,7 @@ impl<S> SdlCanvas<S> {
 ///
 /// * `canvas` - The renderer, targeting the widget's texture.
 /// * `draw` - The drawing.
-fn keep_state(canvas: &mut Canvas<Window>, draw: impl FnOnce(&mut Canvas<Window>)) {
+pub(crate) fn keep_state(canvas: &mut Canvas<Window>, draw: impl FnOnce(&mut Canvas<Window>)) {
     let color = canvas.draw_color();
     let blend = canvas.blend_mode();
     let (scale_x, scale_y) = canvas.scale();
@@ -414,7 +414,7 @@ fn keep_state(canvas: &mut Canvas<Window>, draw: impl FnOnce(&mut Canvas<Window>
 /// * `p` - The painter, targeting the widget.
 /// * `size` - The widget's size.
 /// * `label` - The text in the middle.
-fn paint_placeholder(p: &mut dyn Painter, size: Size, label: &str) {
+pub(crate) fn paint_placeholder(p: &mut dyn Painter, size: Size, label: &str) {
     let style = TextStyle::new(Default::default(), Color::BLACK, TextJustify::Center);
     let inside = Rect::new(4, 0, size.w.saturating_sub(8), size.h);
 

@@ -694,7 +694,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 334 | ⬜ [#789](https://github.com/KenSuenobu/rust-pushrod/issues/789) | 10.9 · `pushrod` | Y | M | Mesh primitive in the painter |
 | 335 | ✅ [#790](https://github.com/KenSuenobu/rust-pushrod/issues/790) | 10.10 · `pushrod` | Y | M | SDL canvas: draw with the SDL renderer inside a widget |
 | 336 | ⬜ [#791](https://github.com/KenSuenobu/rust-pushrod/issues/791) | 10.11 · `pushrod` | Y | L | pushrod-egui: egui inside a Pushrod widget |
-| 337 | ⬜ [#792](https://github.com/KenSuenobu/rust-pushrod/issues/792) | 10.12 · `pushrod` | Y | XL | GPU canvas: 3D through SDL3's GPU API |
+| 337 | ✅ [#792](https://github.com/KenSuenobu/rust-pushrod/issues/792) | 10.12 · `pushrod` | Y | XL | GPU canvas: 3D through SDL3's GPU API |
 | 338 | ⬜ [#793](https://github.com/KenSuenobu/rust-pushrod/issues/793) | 10.13 · `pushrod` | Y | L | 3D on SDL2: offscreen rendering copied into the canvas |
 | 319 | ✅ [#74](https://github.com/KenSuenobu/rust-pushrod/issues/74) | 8.1 · `pushrod` | ? | XL | Theme for colors and metrics (future) |
 | 320 | ✅ [#75](https://github.com/KenSuenobu/rust-pushrod/issues/75) | 8.2 · `pushrod` | ? | L | Skins: image-based widget rendering (future) |
@@ -6600,7 +6600,7 @@ A mesh primitive, an SDL canvas, egui inside Pushrod, and 3D: on SDL3's GPU API,
 
 **Effort:** XL
 
-**First:** a one-day trial of `wgpu` for this canvas ([why](ROADMAP_CHASSIS_WEB.md#the-gpu-canvas-decide-before-building)); it may change this step and step 338.
+**First:** a one-day trial of `wgpu` for this canvas ([why](ROADMAP_CHASSIS_WEB.md#the-gpu-canvas-decide-before-building)); it may change this step and step 338. Done: the canvas stays on SDL3's GPU API, and step 338 is still to be decided.
 
 **Delivers:** A widget that renders 3D with SDL3's GPU API into its own texture, composed with the rest of the window without a copy.
 
@@ -6608,9 +6608,9 @@ A mesh primitive, an SDL canvas, egui inside Pushrod, and 3D: on SDL3's GPU API,
 
 **Show on video:**
 
-- [ ] A spinning textured cube renders inside the widget on Linux, macOS and Windows
-- [ ] Resizing and high-DPI work
-- [ ] Other widgets draw over and around it correctly
+- [x] A spinning textured cube renders inside the widget on Linux, macOS and Windows (seen on Linux with Vulkan; the Metal and Direct3D 12 shaders ship, and are still to be seen on macOS and Windows)
+- [x] Resizing and high-DPI work
+- [x] Other widgets draw over and around it correctly
 
 ### Step 338: 3D on SDL2: offscreen rendering copied into the canvas
 

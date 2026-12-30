@@ -24,5 +24,25 @@ pub use pushrod_sdl3::{
     Sdl3Backend as SdlBackend, WindowSettings, run, sdl_canvas::SdlCanvas, sdl3 as sdl,
 };
 
+/// The environment variable that asks the Showcase to draw its window with `SDL3`'s GPU
+/// renderer, so the GPU Canvas page shows its cube: set it to `1`.  It has an effect only on the
+/// `SDL3` backend.
+pub const GPU_VARIABLE: &str = "PUSHROD_SHOWCASE_GPU";
+
+/// Asks for a GPU device before the window opens, if [`GPU_VARIABLE`] is set to `1` and the
+/// backend is `SDL3`.  The tour and the screenshots never call it, so their pictures are the same
+/// on every machine.
+pub fn use_gpu_if_asked() {
+    #[cfg(feature = "sdl3")]
+    if std::env::var(GPU_VARIABLE).is_ok_and(|value| value == "1") {
+        use pushrod_sdl3::sdl3::gpu::ShaderFormat;
+
+        // The formats the cube's shaders ship in.
+        pushrod_sdl3::gpu_canvas::use_gpu_device(
+            ShaderFormat::SPIRV | ShaderFormat::MSL | ShaderFormat::DXIL,
+        );
+    }
+}
+
 #[cfg(not(any(feature = "sdl2", feature = "sdl3")))]
 compile_error!("turn on the `sdl2` or the `sdl3` feature");

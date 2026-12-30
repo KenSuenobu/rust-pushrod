@@ -40,6 +40,7 @@ mod form_validation;
 mod frame;
 mod gestures;
 mod glyph_button;
+mod gpu_canvas;
 mod grid;
 mod group_box;
 mod icon_widget;
@@ -92,6 +93,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(focus::FocusPage);
     registry.register(layers::LayersPage);
     registry.register(sdl_canvas::SdlCanvasPage);
+    registry.register(gpu_canvas::GpuCanvasPage);
     registry.register(pointer_shapes::PointerShapesPage);
     registry.register(dialogs::DialogsPage);
     registry.register(localization::LocalizationPage);

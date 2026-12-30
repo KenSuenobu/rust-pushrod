@@ -573,6 +573,19 @@ The GPU canvas tickets, [#792](https://github.com/KenSuenobu/rust-pushrod/issues
 
 **Before either is started**, spend a day on a trial, as the first step of [#792](https://github.com/KenSuenobu/rust-pushrod/issues/792): draw a triangle with `wgpu` inside a Pushrod window on SDL2 and SDL3, and note the frame time, the added build size, and whether it can work with the Emscripten build. Then choose, and rewrite or close [#793](https://github.com/KenSuenobu/rust-pushrod/issues/793). If neither ticket ever feels needed, neither has to be built.
 
+**The trial was run on 2026-12-29**, as the first step of [#792](https://github.com/KenSuenobu/rust-pushrod/issues/792): a triangle drawn with `wgpu` 31 inside an `SdlCanvas`, on SDL2 and on SDL3 (Linux, Radeon 780M, Vulkan, release build, 300 frames).
+
+| Question | Finding |
+|---|---|
+| Can `wgpu` draw into the widget's texture? | No. It has a device of its own, which can't share a texture with SDL's renderer. Each frame is read back to memory and uploaded again. Sharing is possible in principle only on SDL3's Vulkan renderer, through unsafe handles, written again for each platform. |
+| Frame time of that copy | 1.0 ms on average at 640 x 480 (p95 3.5 ms) and 1.6 ms at 1280 x 960 (p95 3.9 ms), the same on SDL2 and SDL3. Rendering is 0.2 ms of it; the rest is the read-back and the upload. |
+| Added build size | 5.4 MB on a stripped release binary, 65 more crates, about 22 s more build time. |
+| Emscripten | `wgpu` builds for it with WebGL 2 only; it has no WebGPU backend on that target, and one example. Whether its context can live beside SDL2's was not tried: on the desktop, `wgpu`'s OpenGL backend failed beside SDL's OpenGL renderer (`BadAccess`). |
+
+**Chosen for [#792](https://github.com/KenSuenobu/rust-pushrod/issues/792):** SDL3's GPU interface, as the ticket was written. It composes the picture without a copy and adds nothing to the build, and the three shader formats come from one HLSL source and a script. `wgpu` gives the browser nothing that SDL does not already.
+
+**Still to choose for [#793](https://github.com/KenSuenobu/rust-pushrod/issues/793):** the SDL2 fallback copies each frame whichever library renders it, so `wgpu` is a candidate there (one set of shaders, the frame times above) beside OpenGL. That ticket was left as it is.
+
 ## Open Questions
 
 - **Where the sign-in helper runs (31.1).** It is a few lines and stores nothing, but someone must host it. The choices are a small free function run by the project, or only pasted tokens at first. Pasted tokens are the simpler start.
