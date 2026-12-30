@@ -19,6 +19,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 - [#74] `pushrod_widgets::theme`: a `Theme` of colors, border width and font the standard widgets take their defaults from, with `Theme::classic()` drawing today's look [kenji]
 - [#75] Skins: `Theme::skin` draws buttons, check boxes, text fields and progress bars from nine-slice pictures per state (`pushrod_widgets::skin`, `paint::nine_slice`), falling back to classic painting [kenji]
+- [#481] SDL3 tray icon (`pushrod::desktop::Tray`): 1x/2x artwork and a menu of actions [kenji]
 - [#790] `SdlCanvas` in `pushrod-sdl2` and `pushrod-sdl3` hands a closure the SDL renderer aimed at the widget's texture, redrawn on demand or every frame, through the new `Painter::native_target` [kenji]
 
 ## [1.2.1] - 2026-12-28

@@ -79,6 +79,7 @@ mod text_field;
 mod themes;
 mod toolbar;
 mod tooltip;
+mod tray;
 
 /// Registers every page.  Adding a page is one line here.
 ///
@@ -96,6 +97,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(localization::LocalizationPage);
     registry.register(gestures::GesturesPage);
     registry.register(system_preferences::SystemPreferencesPage::default());
+    registry.register(tray::TrayPage::default());
     registry.register(button::ButtonPage);
     registry.register(check_box::CheckBoxPage);
     registry.register(choice_button::ChoiceButtonPage);

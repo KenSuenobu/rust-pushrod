@@ -398,7 +398,7 @@ fn scale_surface(surface: &Surface<'_>, target: (u32, u32)) -> Result<Surface<'s
 /// # Errors
 ///
 /// Returns the `SDL3` message if the image cannot be read or decoded.
-fn load_surface(path: &str) -> Result<Surface<'static>, String> {
+pub(crate) fn load_surface(path: &str) -> Result<Surface<'static>, String> {
     match pushrod::image_data::get(path) {
         Some(data) => IOStream::from_bytes(&data).and_then(|stream| stream.load()),
         None => Surface::from_file(path),
