@@ -160,6 +160,7 @@ widget adds its row here when it is added.
 | [File Chooser](docs/widgets/file-chooser.md) | Shipped | File selectors on TOS, Motif, AmigaOS, Qt, and GTK. |
 | [Frame](pushrod-docs/docs/widgets/frame.md) | Shipped | Box objects in GEM; framed boxes in every toolkit. |
 | [Glyph Button](docs/widgets/glyph-button.md) | Shipped | Character boxes in GEM; arrow buttons in Motif. |
+| [GPU Canvas](pushrod-docs/docs/guides/canvases.md#gpu-canvas) | Shipped | 3D viewports that hand the application the GPU: Qt's QRhiWidget and QOpenGLWidget, and GTK's GtkGLArea. |
 | [Group Box](docs/widgets/group-box.md) | Shipped | Titled frames on NeXTSTEP, Motif, Windows, Qt, and GTK. |
 | [Icon](docs/widgets/icon.md) | Shipped | Desktop icons on TOS, the classic Mac Finder, AmigaOS Workbench, and Windows. |
 | [Image](docs/widgets/image.md) | Shipped | Image objects in GEM; image views in Qt and GTK. |

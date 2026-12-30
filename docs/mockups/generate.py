@@ -2463,6 +2463,43 @@ def sdl_canvas():
             ("3. Tab gives it the focus; keys reach its event closure", d, "KeyPressed(Up)"),
             ("4. Headless backend: a labelled placeholder", e, None)]
 
+@sb("10.12")
+def gpu_canvas():
+    import math
+    CLEAR = (230, 230, 230)
+    def cube(c, x, y, w, h, turn):
+        """The canvas: cleared to gray by its own render pass, with a checkered cube in perspective."""
+        c.rect(x, y, w, h, fill=CLEAR, outline=None)
+        sn, cs = math.sin(turn * 2 * math.pi), math.cos(turn * 2 * math.pi)
+        ts, tc = math.sin(0.5), math.cos(0.5)
+        focal = 1 / math.tan(math.pi / 8)
+        def place(p):
+            px, py, pz = p
+            px, pz = cs * px + sn * pz, -sn * px + cs * pz
+            py, pz = tc * py - ts * pz, ts * py + tc * pz
+            pz -= 3
+            return (x + w / 2 + focal * px / -pz * h / 2, y + h / 2 - focal * py / -pz * h / 2, pz)
+        faces = [((0, 0, 1), (1, 0, 0), (0, 1, 0)), ((0, 0, -1), (-1, 0, 0), (0, 1, 0)),
+                 ((1, 0, 0), (0, 0, -1), (0, 1, 0)), ((-1, 0, 0), (0, 0, 1), (0, 1, 0)),
+                 ((0, 1, 0), (1, 0, 0), (0, 0, -1)), ((0, -1, 0), (1, 0, 0), (0, 0, 1))]
+        def corner(out, right, up, u, v):
+            return place(tuple(out[i] * 0.5 + right[i] * (u - 0.5) + up[i] * (0.5 - v) for i in range(3)))
+        # Far faces first, as the depth buffer would leave them.
+        for out, right, up in sorted(faces, key=lambda f: corner(f[0], f[1], f[2], 0.5, 0.5)[2]):
+            for i in range(4):
+                for j in range(4):
+                    quad = [corner(out, right, up, (i + di) / 4, (j + dj) / 4) for di, dj in [(0, 0), (1, 0), (1, 1), (0, 1)]]
+                    c.poly([(q[0], q[1]) for q in quad], fill=WHITE if (i + j) % 2 == 0 else BLACK)
+    a = C(240, 150); cube(a, 15, 15, 210, 120, 0.1)
+    b = C(240, 150); cube(b, 15, 15, 210, 120, 0.2)
+    d = C(240, 150); cube(d, 15, 15, 210, 120, 0.1)
+    d.rect(21, 21, 64, 22, fill=WHITE, outline=None); d.checkbox(25, 24, "Spin", state="on")
+    e = C(240, 150); e.rect(15, 15, 210, 120, fill=WHITE); e.ctext(15, 15, 210, 120, "GPU canvas")
+    return [("1. The closure renders 3D with SDL3's GPU API, depth-tested, inside the widget", a, None),
+            ("2. Continuous: rendered again on every frame", b, "Tick"),
+            ("3. Other widgets draw over and around it", d, "Toggled"),
+            ("4. No GPU device, or the headless backend: a labelled placeholder", e, None)]
+
 # ---- Chassis 22.7: handler recipes in the Code tab ------------------------------------------
 def _recipes_button(c, x0):
     """The Recipes… button on the tab strip, after the Designer and Code tabs."""

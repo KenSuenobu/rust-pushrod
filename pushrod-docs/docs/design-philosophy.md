@@ -144,6 +144,7 @@ of each widget's documentation page. Every new widget adds its row here when it 
 | [File Chooser](./widgets/file-chooser.md) | Shipped | File selectors on TOS, Motif, AmigaOS, Qt, and GTK. |
 | [Frame](./widgets/frame.md) | Shipped | Box objects in GEM; framed boxes in every toolkit. |
 | [Glyph Button](./widgets/glyph-button.md) | Shipped | Character boxes in GEM; arrow buttons in Motif. |
+| [GPU Canvas](./guides/canvases.md#gpu-canvas) | Shipped | 3D viewports that hand the application the GPU: Qt's QRhiWidget and QOpenGLWidget, and GTK's GtkGLArea. |
 | [Group Box](./widgets/group-box.md) | Shipped | Titled frames on NeXTSTEP, Motif, Windows, Qt, and GTK. |
 | [Icon](./widgets/icon-widget.md) | Shipped | Desktop icons on TOS, the classic Mac Finder, AmigaOS Workbench, and Windows. |
 | [Image](./widgets/image-widget.md) | Shipped | Image objects in GEM; image views in Qt and GTK. |

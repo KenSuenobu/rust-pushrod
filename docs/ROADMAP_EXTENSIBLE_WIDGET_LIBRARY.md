@@ -3865,9 +3865,13 @@ Each image shows the widget step by step, drawn in Pushrod's current style; blue
 
 ### 10.12 (#792): GPU canvas: 3D through SDL3's GPU API
 
-> **Decide first:** a short `wgpu` trial comes before 10.12 and 10.13. See [The GPU canvas](ROADMAP_CHASSIS_WEB.md#the-gpu-canvas-decide-before-building).
+**Status:** done (#792). `pushrod_sdl3::gpu_canvas`: `use_gpu_device(formats)`, called before the first window opens, draws every window with SDL3's GPU renderer on one `sdl3::gpu::Device` shared by the process (`SDL_CreateGPURenderer`); if no device can be created, a warning is logged and the usual renderer is used. `GpuCanvas::new(origin, size, |frame, data| ..)` / `with_data`, with `on_event`, `with_event_mask`, `continuous()` / `set_continuous` / `is_continuous`, `data` / `data_mut` / `set_data` as for `SdlCanvas`. The closure gets a `GpuFrame` (`device`, `color`, `depth`, `size`, `pixel_size`, `scale`), records its own render pass into the canvas's color texture (`COLOR_FORMAT`, with a `DEPTH_FORMAT` depth buffer of the same size) and submits it; the canvas flushes the renderer first, then hands the color texture to the renderer as an `SDL_Texture` and draws it over the widget, so nothing is copied through memory. The textures follow the canvas's size and the scale factor. Without a device it draws a placeholder with its name, or "GPU canvas". Tests in `pushrod-sdl3/src/gpu_canvas.rs` and `pushrod-sdl3/tests/gpu_canvas.rs` (renders the cube on a real device where there is one); the `gpu_cube` example (`pushrod-sdl3/examples/gpu_cube`, with its shaders in SPIR-V, MSL and DXIL, compiled from HLSL); the Showcase GPU Canvas page. Docs: `pushrod-docs/docs/guides/canvases.md`.
+
+> **Decided:** the `wgpu` trial was run first, and the canvas stays on SDL3's GPU API. See [The GPU canvas](ROADMAP_CHASSIS_WEB.md#the-gpu-canvas-decide-before-building) for the measurements.
 
 **Problem Statement.** Viewers, editors and tools need 3D inside an application window.
+
+*Ideas from:* 3D viewports that hand the application the GPU: Qt's `QRhiWidget` and `QOpenGLWidget`, and GTK's `GtkGLArea`. Names, look, and behavior are Pushrod's own.
 
 **Solution / Scope.**
 
@@ -3888,10 +3892,18 @@ Each image shows the widget step by step, drawn in Pushrod's current style; blue
 
 **Documentation.** Add `pushrod-docs/docs/guides/canvases.md` ("Canvases: SDL, egui and 3D", in **Guides**).
 
+#### Look and behavior
+
+Each image shows the widget step by step, drawn in Pushrod's current style; blue notes name the event emitted. Mockups come from [`docs/mockups/generate.py`](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/mockups/generate.py): edit a frame there and re-run it to change the design, and update this section.
+
+**3D inside the widget, continuous redraw, another widget drawn over it, and the placeholder**
+
+![10.12 step set 1: 3D inside the widget, continuous redraw, another widget drawn over it, and the placeholder](mockups/10.12-1.png)
+
 
 ### 10.13 (#793): 3D on SDL2: offscreen rendering copied into the canvas
 
-> **Decide first:** a short `wgpu` trial comes before 10.12 and 10.13. See [The GPU canvas](ROADMAP_CHASSIS_WEB.md#the-gpu-canvas-decide-before-building).
+> **Decide first:** the `wgpu` trial is done (see [The GPU canvas](ROADMAP_CHASSIS_WEB.md#the-gpu-canvas-decide-before-building)): choose between OpenGL and `wgpu` for this fallback, or close the ticket, before it is started.
 
 **Problem Statement.** SDL2 apps can't safely mix raw OpenGL with SDL's renderer, but some still need a 3D view.
 

@@ -228,6 +228,7 @@ impl Drop for Sdl3Backend {
     fn drop(&mut self) {
         self.context.remove_window(self.window_id);
         self.release_dialogs();
+        crate::gpu_canvas::forget_renderer(self.canvas.raw());
 
         for store in self.textures.values_mut() {
             store.destroy();
@@ -487,7 +488,22 @@ impl Sdl3Backend {
             sdl3::hint::set("SDL_RENDER_DRIVER", "opengl,metal,software");
         }
 
-        let mut canvas = create_renderer(window, None).map_err(|e| e.to_string())?;
+        // On a GPU device, if the application asked for one and it can be had.
+        let gpu =
+            crate::gpu_canvas::requested_formats().and_then(|formats| context.gpu_device(formats));
+        let mut canvas = match gpu {
+            Some(device) => match crate::gpu_canvas::create_renderer(&device, window) {
+                Ok(canvas) => canvas,
+                Err((window, error)) => {
+                    log::warn!(
+                        target: crate::LOG_TARGET,
+                        "[backend::open] Could not create the GPU renderer, using the usual one: {error}"
+                    );
+                    create_renderer(window, None).map_err(|e| e.to_string())?
+                }
+            },
+            None => create_renderer(window, None).map_err(|e| e.to_string())?,
+        };
 
         // Present in step with the display: without it, frames drawn during a live resize reach
         // the screen a few events late and the window appears to zoom in and out.
