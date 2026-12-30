@@ -586,6 +586,8 @@ The GPU canvas tickets, [#792](https://github.com/KenSuenobu/rust-pushrod/issues
 
 **Still to choose for [#793](https://github.com/KenSuenobu/rust-pushrod/issues/793):** the SDL2 fallback copies each frame whichever library renders it, so `wgpu` is a candidate there (one set of shaders, the frame times above) beside OpenGL. That ticket was left as it is.
 
+**Chosen for [#793](https://github.com/KenSuenobu/rust-pushrod/issues/793):** OpenGL, on a context of the canvas's own. The copy costs about the same either way (0.3 ms at 640 x 480 and 0.9 ms at 1280 x 960 on the same machine), and OpenGL adds nothing to the build, where `wgpu` adds 5.4 MB. See [Frame time](../pushrod-docs/docs/guides/canvases.md#frame-time).
+
 ## Open Questions
 
 - **Where the sign-in helper runs (31.1).** It is a few lines and stores nothing, but someone must host it. The choices are a small free function run by the project, or only pasted tokens at first. Pasted tokens are the simpler start.

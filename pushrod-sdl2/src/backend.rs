@@ -984,6 +984,8 @@ impl Backend for Sdl2Backend {
             raw.splice(0..0, self.simulated.drain(..));
         }
 
+        crate::gl_canvas::quit_on_close(&mut raw, self.window_id);
+
         // A device reset freed every texture: forget the handles before anything draws again.
         if raw
             .iter()

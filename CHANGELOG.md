@@ -22,6 +22,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#481] SDL3 tray icon (`pushrod::desktop::Tray`): 1x/2x artwork and a menu of actions [kenji]
 - [#790] `SdlCanvas` in `pushrod-sdl2` and `pushrod-sdl3` hands a closure the SDL renderer aimed at the widget's texture, redrawn on demand or every frame, through the new `Painter::native_target` [kenji]
 - [#792] `GpuCanvas` in `pushrod-sdl3` renders 3D with SDL3's GPU API inside a widget, composed on the GPU, after `gpu_canvas::use_gpu_device` [kenji]
+- [#793] `GlCanvas` in `pushrod-sdl2` renders 3D with OpenGL offscreen and copies each frame into the widget, with its frame time [kenji]
 
 ## [1.2.1] - 2026-12-28
 

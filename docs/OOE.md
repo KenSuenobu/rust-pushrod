@@ -695,7 +695,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 335 | ✅ [#790](https://github.com/KenSuenobu/rust-pushrod/issues/790) | 10.10 · `pushrod` | Y | M | SDL canvas: draw with the SDL renderer inside a widget |
 | 336 | ⬜ [#791](https://github.com/KenSuenobu/rust-pushrod/issues/791) | 10.11 · `pushrod` | Y | L | pushrod-egui: egui inside a Pushrod widget |
 | 337 | ✅ [#792](https://github.com/KenSuenobu/rust-pushrod/issues/792) | 10.12 · `pushrod` | Y | XL | GPU canvas: 3D through SDL3's GPU API |
-| 338 | ⬜ [#793](https://github.com/KenSuenobu/rust-pushrod/issues/793) | 10.13 · `pushrod` | Y | L | 3D on SDL2: offscreen rendering copied into the canvas |
+| 338 | ✅ [#793](https://github.com/KenSuenobu/rust-pushrod/issues/793) | 10.13 · `pushrod` | Y | L | 3D on SDL2: offscreen rendering copied into the canvas |
 | 319 | ✅ [#74](https://github.com/KenSuenobu/rust-pushrod/issues/74) | 8.1 · `pushrod` | ? | XL | Theme for colors and metrics (future) |
 | 320 | ✅ [#75](https://github.com/KenSuenobu/rust-pushrod/issues/75) | 8.2 · `pushrod` | ? | L | Skins: image-based widget rendering (future) |
 
@@ -6600,7 +6600,7 @@ A mesh primitive, an SDL canvas, egui inside Pushrod, and 3D: on SDL3's GPU API,
 
 **Effort:** XL
 
-**First:** a one-day trial of `wgpu` for this canvas ([why](ROADMAP_CHASSIS_WEB.md#the-gpu-canvas-decide-before-building)); it may change this step and step 338. Done: the canvas stays on SDL3's GPU API, and step 338 is still to be decided.
+**First:** a one-day trial of `wgpu` for this canvas ([why](ROADMAP_CHASSIS_WEB.md#the-gpu-canvas-decide-before-building)); it may change this step and step 338. Done: the canvas stays on SDL3's GPU API, and step 338 is still to be decided (since built with OpenGL, #793).
 
 **Delivers:** A widget that renders 3D with SDL3's GPU API into its own texture, composed with the rest of the window without a copy.
 
@@ -6618,7 +6618,7 @@ A mesh primitive, an SDL canvas, egui inside Pushrod, and 3D: on SDL3's GPU API,
 
 **Effort:** L
 
-**Waits for** the `wgpu` trial at the start of step 337 ([why](ROADMAP_CHASSIS_WEB.md#the-gpu-canvas-decide-before-building)); it may no longer be needed.
+**Waits for** the `wgpu` trial at the start of step 337 ([why](ROADMAP_CHASSIS_WEB.md#the-gpu-canvas-decide-before-building)); it may no longer be needed. Done: built with OpenGL, not `wgpu`.
 
 **Delivers:** On SDL2, render 3D offscreen (OpenGL or wgpu) and copy each frame into the widget, slower but safe.
 
@@ -6626,8 +6626,8 @@ A mesh primitive, an SDL canvas, egui inside Pushrod, and 3D: on SDL3's GPU API,
 
 **Show on video:**
 
-- [ ] The cube example runs on SDL2 through the fallback
-- [ ] Frame time is measured and documented
+- [x] The cube example runs on SDL2 through the fallback (`gl_cube`, seen on Linux with OpenGL, on SDL2's OpenGL and software renderers)
+- [x] Frame time is measured and documented (`gl_cube --measure`; `pushrod-docs/docs/guides/canvases.md#frame-time`)
 
 ### Step 319: Theme for colors and metrics (future)
 

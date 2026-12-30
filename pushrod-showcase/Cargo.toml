@@ -25,6 +25,8 @@ pushrod-widgets = { path = "../pushrod-widgets", version = "1.2.1" }
 pushrod-icons = { path = "../pushrod-icons", version = "0.1.0" }
 pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.2.1", optional = true }
 pushrod-sdl3 = { path = "../pushrod-sdl3", version = "1.2.1", optional = true }
+# OpenGL bindings for the GL Canvas page's cube, on SDL2.
+glow = { version = "0.18", optional = true }
 # Installs a logger so `RUST_LOG=pushrod=debug` shows what Pushrod is doing.
 env_logger = { version = "0.11", default-features = false }
 # Logs a window state file that cannot be read or written.
@@ -37,7 +39,7 @@ png = "0.18"
 # `cargo run -p pushrod-showcase --no-default-features --features sdl3`.
 [features]
 default = ["sdl2"]
-sdl2 = ["dep:pushrod-sdl2"]
+sdl2 = ["dep:pushrod-sdl2", "dep:glow"]
 sdl3 = ["dep:pushrod-sdl3"]
 # The experimental browser build: SDL2 through Emscripten, with the browser's notes on the pages
 # (`src/web.rs`).  Build it with `scripts/build_web_showcase.sh`, or

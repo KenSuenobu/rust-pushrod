@@ -2463,33 +2463,34 @@ def sdl_canvas():
             ("3. Tab gives it the focus; keys reach its event closure", d, "KeyPressed(Up)"),
             ("4. Headless backend: a labelled placeholder", e, None)]
 
+def checkered_cube(c, x, y, w, h, turn):
+    """A 3D canvas: cleared to gray, with a checkered cube in perspective (10.12 and 10.13)."""
+    import math
+    c.rect(x, y, w, h, fill=(230, 230, 230), outline=None)
+    sn, cs = math.sin(turn * 2 * math.pi), math.cos(turn * 2 * math.pi)
+    ts, tc = math.sin(0.5), math.cos(0.5)
+    focal = 1 / math.tan(math.pi / 8)
+    def place(p):
+        px, py, pz = p
+        px, pz = cs * px + sn * pz, -sn * px + cs * pz
+        py, pz = tc * py - ts * pz, ts * py + tc * pz
+        pz -= 3
+        return (x + w / 2 + focal * px / -pz * h / 2, y + h / 2 - focal * py / -pz * h / 2, pz)
+    faces = [((0, 0, 1), (1, 0, 0), (0, 1, 0)), ((0, 0, -1), (-1, 0, 0), (0, 1, 0)),
+             ((1, 0, 0), (0, 0, -1), (0, 1, 0)), ((-1, 0, 0), (0, 0, 1), (0, 1, 0)),
+             ((0, 1, 0), (1, 0, 0), (0, 0, -1)), ((0, -1, 0), (1, 0, 0), (0, 0, 1))]
+    def corner(out, right, up, u, v):
+        return place(tuple(out[i] * 0.5 + right[i] * (u - 0.5) + up[i] * (0.5 - v) for i in range(3)))
+    # Far faces first, as the depth buffer would leave them.
+    for out, right, up in sorted(faces, key=lambda f: corner(f[0], f[1], f[2], 0.5, 0.5)[2]):
+        for i in range(4):
+            for j in range(4):
+                quad = [corner(out, right, up, (i + di) / 4, (j + dj) / 4) for di, dj in [(0, 0), (1, 0), (1, 1), (0, 1)]]
+                c.poly([(q[0], q[1]) for q in quad], fill=WHITE if (i + j) % 2 == 0 else BLACK)
+
 @sb("10.12")
 def gpu_canvas():
-    import math
-    CLEAR = (230, 230, 230)
-    def cube(c, x, y, w, h, turn):
-        """The canvas: cleared to gray by its own render pass, with a checkered cube in perspective."""
-        c.rect(x, y, w, h, fill=CLEAR, outline=None)
-        sn, cs = math.sin(turn * 2 * math.pi), math.cos(turn * 2 * math.pi)
-        ts, tc = math.sin(0.5), math.cos(0.5)
-        focal = 1 / math.tan(math.pi / 8)
-        def place(p):
-            px, py, pz = p
-            px, pz = cs * px + sn * pz, -sn * px + cs * pz
-            py, pz = tc * py - ts * pz, ts * py + tc * pz
-            pz -= 3
-            return (x + w / 2 + focal * px / -pz * h / 2, y + h / 2 - focal * py / -pz * h / 2, pz)
-        faces = [((0, 0, 1), (1, 0, 0), (0, 1, 0)), ((0, 0, -1), (-1, 0, 0), (0, 1, 0)),
-                 ((1, 0, 0), (0, 0, -1), (0, 1, 0)), ((-1, 0, 0), (0, 0, 1), (0, 1, 0)),
-                 ((0, 1, 0), (1, 0, 0), (0, 0, -1)), ((0, -1, 0), (1, 0, 0), (0, 0, 1))]
-        def corner(out, right, up, u, v):
-            return place(tuple(out[i] * 0.5 + right[i] * (u - 0.5) + up[i] * (0.5 - v) for i in range(3)))
-        # Far faces first, as the depth buffer would leave them.
-        for out, right, up in sorted(faces, key=lambda f: corner(f[0], f[1], f[2], 0.5, 0.5)[2]):
-            for i in range(4):
-                for j in range(4):
-                    quad = [corner(out, right, up, (i + di) / 4, (j + dj) / 4) for di, dj in [(0, 0), (1, 0), (1, 1), (0, 1)]]
-                    c.poly([(q[0], q[1]) for q in quad], fill=WHITE if (i + j) % 2 == 0 else BLACK)
+    cube = checkered_cube
     a = C(240, 150); cube(a, 15, 15, 210, 120, 0.1)
     b = C(240, 150); cube(b, 15, 15, 210, 120, 0.2)
     d = C(240, 150); cube(d, 15, 15, 210, 120, 0.1)
@@ -2499,6 +2500,20 @@ def gpu_canvas():
             ("2. Continuous: rendered again on every frame", b, "Tick"),
             ("3. Other widgets draw over and around it", d, "Toggled"),
             ("4. No GPU device, or the headless backend: a labelled placeholder", e, None)]
+
+@sb("10.13")
+def gl_canvas():
+    cube = checkered_cube
+    a = C(240, 170); cube(a, 15, 15, 210, 120, 0.1)
+    b = C(240, 170); cube(b, 15, 15, 210, 120, 0.2)
+    b.text(15, 143, "Render 0.29 ms, copy 0.28 ms", size=12)
+    d = C(240, 170); cube(d, 15, 15, 210, 120, 0.1)
+    d.rect(21, 21, 64, 22, fill=WHITE, outline=None); d.checkbox(25, 24, "Spin", state="on")
+    e = C(240, 170); e.rect(15, 15, 210, 120, fill=WHITE); e.ctext(15, 15, 210, 120, "GL canvas")
+    return [("1. The closure draws with OpenGL into an offscreen framebuffer, in a context of its own", a, None),
+            ("2. Each frame is read back and copied into the widget; frame_time() says what it cost", b, "Tick"),
+            ("3. Other widgets draw over and around it, on any SDL2 renderer", d, "Toggled"),
+            ("4. No OpenGL 3.2, or the headless backend: a labelled placeholder", e, None)]
 
 # ---- Chassis 22.7: handler recipes in the Code tab ------------------------------------------
 def _recipes_button(c, x0):

@@ -3903,9 +3903,13 @@ Each image shows the widget step by step, drawn in Pushrod's current style; blue
 
 ### 10.13 (#793): 3D on SDL2: offscreen rendering copied into the canvas
 
-> **Decide first:** the `wgpu` trial is done (see [The GPU canvas](ROADMAP_CHASSIS_WEB.md#the-gpu-canvas-decide-before-building)): choose between OpenGL and `wgpu` for this fallback, or close the ticket, before it is started.
+**Status:** done (#793). `pushrod_sdl2::gl_canvas`: `GlCanvas::new(origin, size, |frame, data| ..)` / `with_data`, with `on_event`, `with_event_mask`, `continuous()` / `set_continuous` / `is_continuous`, `data` / `data_mut` / `set_data` as for `SdlCanvas`, and `frame_time()` (a `FrameTime` of `render` and `copy`, with `total()`). The canvas creates an OpenGL 3.2 core profile context of its own on a hidden window, the first time it is painted, and keeps it for its life; the closure gets a `GlFrame` (`get_proc_address`, `framebuffer`, `size`, `pixel_size`, `scale`) with the canvas's framebuffer object (RGBA8, depth 24 and stencil 8) bound and the viewport over it. Afterward the canvas reads the picture back with `glReadPixels`, makes the context that was current before current again (SDL2's OpenGL renderer relies on it), uploads the pixels into a texture of the window's renderer, and draws it flipped over the widget, on any SDL2 renderer. The OpenGL functions it calls are loaded through SDL2, so it adds no dependency. Without OpenGL 3.2 it draws a placeholder with its name, or "GL canvas", and logs a warning once. Tests in `pushrod-sdl2/src/gl_canvas.rs` and `pushrod-sdl2/tests/gl_canvas.rs` (renders the cube where there is OpenGL); the `gl_cube` example (`pushrod-sdl2/examples/gl_cube`, with `--measure`); the Showcase GL Canvas page. Measured frame times and when to move to SDL3: `pushrod-docs/docs/guides/canvases.md#gl-canvas`.
+
+> **Decided:** OpenGL, not `wgpu`: the copy costs about the same, and OpenGL adds nothing to the build. See [The GPU canvas](ROADMAP_CHASSIS_WEB.md#the-gpu-canvas-decide-before-building).
 
 **Problem Statement.** SDL2 apps can't safely mix raw OpenGL with SDL's renderer, but some still need a 3D view.
+
+*Ideas from:* OpenGL views that render into a framebuffer object of their own and are composed with the window: Qt's `QOpenGLWidget` and `QQuickWidget`, and GTK's `GtkGLArea`. Names, look, and behavior are Pushrod's own.
 
 **Solution / Scope.**
 
@@ -3914,14 +3918,22 @@ Each image shows the widget step by step, drawn in Pushrod's current style; blue
 
 **Acceptance Criteria.**
 
-- The cube example runs on SDL2 through the fallback
-- Frame time is measured and documented
+- [x] The cube example runs on SDL2 through the fallback
+- [x] Frame time is measured and documented
 
 **Parallelism / Dependencies.** Parallelizable. After 10.10 (#790).
 
 **Technical Stack.** Rust, Pushrod, SDL2 or SDL3
 
 **Documentation.** Add `pushrod-docs/docs/guides/canvases.md` ("Canvases: SDL, egui and 3D", in **Guides**).
+
+#### Look and behavior
+
+Each image shows the widget step by step, drawn in Pushrod's current style; blue notes name the event emitted. Mockups come from [`docs/mockups/generate.py`](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/mockups/generate.py): edit a frame there and re-run it to change the design, and update this section.
+
+**3D drawn offscreen with OpenGL, copied in every frame, another widget drawn over it, and the placeholder**
+
+![10.13 step set 1: 3D drawn offscreen with OpenGL, copied in every frame, another widget drawn over it, and the placeholder](mockups/10.13-1.png)
 
 ## Epic 11: Chassis: code editor (chassis-code-editor) (#141)
 
