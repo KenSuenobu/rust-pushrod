@@ -101,6 +101,10 @@ impl Backend for NotifyingBackend {
         Ok(())
     }
 
+    fn set_window_visible(&mut self, visible: bool) {
+        self.inner.set_window_visible(visible);
+    }
+
     fn cache_policy(&self) -> CachePolicy {
         self.inner.cache_policy()
     }
@@ -273,6 +277,65 @@ fn with_the_window_in_the_background_the_system_shows_it_and_a_click_raises_the_
         ]
     );
     assert_eq!(seen.opened, 1, "the button's action runs");
+}
+
+/// Adds an action that hides (F6) or shows (F7) the window and sends a notification at once, before
+/// the backend can report the change of focus; returns its key press.
+fn add_visibility_action(engine: &mut Engine<Seen>, visible: bool) -> InputEvent {
+    let key = Key::F(if visible { 7 } else { 6 });
+    let action = engine
+        .add_action(Action::new("Visibility").shortcut(Shortcut::new(key, Modifiers::empty())));
+
+    engine.on_action(action, move |_, ui| {
+        ui.set_window_visible(visible);
+        ui.notify("Still running");
+    });
+
+    InputEvent::KeyDown {
+        key,
+        modifiers: Modifiers::empty(),
+        repeat: false,
+    }
+}
+
+#[test]
+fn a_notification_sent_while_hiding_the_window_goes_to_the_system() {
+    let (mut engine, _, toasts) = engine();
+    let mut backend = NotifyingBackend::new(true);
+    let hide = add_visibility_action(&mut engine, false);
+
+    backend.script([InputEvent::FocusChanged(true), hide]);
+    engine.run(&mut backend, Seen::default());
+
+    assert!(backend.inner.window_hidden);
+    assert!(toasts.borrow().is_empty());
+    assert_eq!(backend.sent.borrow().len(), 1);
+}
+
+#[test]
+fn once_the_window_is_shown_again_a_notification_is_a_toast() {
+    let shown_by_a_click = InputEvent::NotificationActivated {
+        id: NotificationId(1),
+        action: None,
+    };
+
+    for click in [false, true] {
+        let (mut engine, _, toasts) = engine();
+        let mut backend = NotifyingBackend::new(true);
+        let hide = add_visibility_action(&mut engine, false);
+        let show = add_visibility_action(&mut engine, true);
+
+        backend.script([InputEvent::FocusChanged(true), hide]);
+        backend.script(if click {
+            [shown_by_a_click.clone(), press_send()]
+        } else {
+            [show, InputEvent::Wake]
+        });
+        engine.run(&mut backend, Seen::default());
+
+        assert_eq!(toasts.borrow().len(), 1, "shown by a click: {click}");
+        assert_eq!(backend.sent.borrow().len(), 1, "shown by a click: {click}");
+    }
 }
 
 #[test]
