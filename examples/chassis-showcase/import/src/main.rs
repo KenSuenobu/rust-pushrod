@@ -92,6 +92,7 @@ fn symbols(form: &str) -> &'static [(&'static [usize], &'static str)] {
             (&[6], "TRUNCATE_START"),
             (&[7], "TRUNCATE_MIDDLE"),
             (&[9], "PARAGRAPH"),
+            (&[11], "SELECTABLE"),
         ],
         "ChoiceButtonPage" => &[
             (&[2], "SIZE_HOST"),
@@ -103,6 +104,37 @@ fn symbols(form: &str) -> &'static [(&'static [usize], &'static str)] {
             (&[5], "SIZE_HOST"),
             (&[7], "DISABLED_HOST"),
         ],
+        "SdlCanvasPage" => &[
+            (&[1], "WAVE_HOST"),
+            (&[2], "CONTINUOUS"),
+            (&[4], "KEYED_HOST"),
+        ],
+        "GpuCanvasPage" => &[(&[1], "CANVAS_HOST")],
+        "GlCanvasPage" => &[(&[1], "CANVAS_HOST"), (&[2], "SPIN")],
+        "MeshesPage" => &[(&[1], "MESH_HOST")],
+        "EguiPage" => &[
+            (&[1], "NAME"),
+            (&[2], "SEND"),
+            (&[3], "STATUS"),
+            (&[4], "PANEL_HOST"),
+        ],
+        "TrayIconPage" => &[
+            (&[1], "STATUS"),
+            (&[2], "SHOW"),
+            (&[3], "PAUSE"),
+            (&[5], "CHOSEN"),
+        ],
+        "SpinnerPage" => &[(&[1], "BUSY"), (&[7], "OUTLINE")],
+        "SpinBoxPage" => &[(&[6], "EXPRESSION"), (&[7], "WHOLE_NUMBER")],
+        "MessageBarPage" => &[(&[1], "BAR_HOST"), (&[2], "SHOW"), (&[3], "HIDE")],
+        "BadgesPage" => &[
+            (&[3], "COUNT"),
+            (&[4], "CAPPED"),
+            (&[5], "TABS"),
+            (&[6], "ROWS"),
+        ],
+        "ThemesPage" => &[(&[3], "SAND_HOST")],
+        "SkinsPage" => &[(&[3], "PEBBLE_HOST")],
         "TextAreaPage" => &[(&[1], "NOTES_HOST"), (&[3], "LOG_HOST")],
         "StatusBarPage" => &[
             (&[1], "SAVED_HOST"),
@@ -185,6 +217,7 @@ fn symbols(form: &str) -> &'static [(&'static [usize], &'static str)] {
             (&[3], "HIDE"),
             (&[4], "REFRESH"),
             (&[5], "READOUT"),
+            (&[7], "REDRAWS"),
         ],
         "DialogsAndAlertsPage" => &[
             (&[1], "INFORMATION"),
@@ -313,6 +346,10 @@ fn extras(form: &str) -> Vec<(&'static [usize], &'static str, String)> {
                 .join("\n"),
         )],
         "ContextMenuPage" => vec![(&[1], "items", FRUIT.to_string())],
+        "BadgesPage" => vec![
+            (&[5], "pages", "Inbox\nDrafts\nSent".to_string()),
+            (&[6], "items", "Inbox\nUpdates\nArchive".to_string()),
+        ],
         "TabViewPage" => vec![(&[1], "pages", "Profile\nReports\nAbout".to_string())],
         _ => Vec::new(),
     }
@@ -413,6 +450,7 @@ fn form_types() -> HashSet<TypeId> {
     [
         TypeId::of::<Button>(),
         TypeId::of::<CheckBox>(),
+        TypeId::of::<Switch>(),
         TypeId::of::<RadioButton>(),
         TypeId::of::<Text>(),
         TypeId::of::<BoxedLabel>(),
@@ -423,7 +461,9 @@ fn form_types() -> HashSet<TypeId> {
         TypeId::of::<ImageButton>(),
         TypeId::of::<LinkLabel>(),
         TypeId::of::<ProgressBar>(),
+        TypeId::of::<Spinner>(),
         TypeId::of::<Slider>(),
+        TypeId::of::<SpinBox>(),
         TypeId::of::<Separator>(),
         TypeId::of::<TextField>(),
         TypeId::of::<Frame>(),

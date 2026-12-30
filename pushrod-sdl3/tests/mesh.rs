@@ -12,10 +12,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! The mesh primitive (issue #789): the mesh scene drawn by `SDL3` matches the goldens that
-//! `pushrod-sdl2/tests/mesh.rs` checks `SDL2` and the headless backend against, at 1x and 2x, so
-//! the same mesh draws the same on all three.  The scene reaches past the surface and draws
+//! The mesh primitive (issue #789): the mesh scene of `pushrod-sdl2/tests/mesh.rs` drawn by
+//! `SDL3` matches its goldens, at 1x and 2x.  The scene reaches past the surface and draws
 //! through a clip rectangle, so clipping is compared too.
+//!
+//! `SDL3` has goldens of its own (`mesh-sdl3`), because its software renderer samples a textured
+//! triangle differently: `SDL2` pulls the largest texture coordinate in by one texel, and
+//! `SDL3` 3.4 does not, so only `SDL3` shows the texture's last column there.  The rest of the
+//! scene is the same.
 //!
 //! The SDL checks share one test function because SDL's video subsystem is initialized once.
 
@@ -64,7 +68,7 @@ fn render(backend: &mut dyn Backend, scale: f32) -> Pixels {
 }
 
 #[test]
-fn the_same_mesh_draws_the_same_on_sdl3_as_on_sdl2_and_headless() {
+fn the_mesh_scene_matches_its_goldens_on_sdl3() {
     if std::env::var_os("SDL_VIDEODRIVER").is_none() {
         // SAFETY: set before any other thread in this test binary reads the environment.
         unsafe { std::env::set_var("SDL_VIDEODRIVER", "dummy") };
@@ -77,7 +81,7 @@ fn the_same_mesh_draws_the_same_on_sdl3_as_on_sdl2_and_headless() {
 
     let mut sdl3 = Sdl3Backend::new(&WindowSettings::new("mesh", support::mesh::SIZE)).unwrap();
     let textures = sdl3.live_textures();
-    let failures: Vec<String> = [("mesh", 1.0), ("mesh-2x", 2.0)]
+    let failures: Vec<String> = [("mesh-sdl3", 1.0), ("mesh-sdl3-2x", 2.0)]
         .into_iter()
         .filter_map(|(name, scale)| check_golden(name, &render(&mut sdl3, scale)))
         .collect();

@@ -15,6 +15,10 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-29
+
+Version 1.2.1 was never published to crates.io: this release also holds everything listed under it.
+
 ### Added
 
 - [#74] `pushrod_widgets::theme`: a `Theme` of colors, border width and font the standard widgets take their defaults from, with `Theme::classic()` drawing today's look [kenji]
@@ -31,6 +35,11 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 ### Fixed
 
 - [#791] `EventCtx::modifiers` is also right while a widget handles a focus change or a tick [kenji]
+- [0] Chassis's palette lists Switch and Spinner with icons of their own, and its assistant knows the methods added in 1.2.1 [kenji]
+
+### Examples, tests, and CI
+
+- [0] The Chassis Showcase has every page of the hand-written Showcase again, and SDL3's mesh test has goldens of its own, so the release build passes [kenji]
 
 ## [1.2.1] - 2026-12-28
 

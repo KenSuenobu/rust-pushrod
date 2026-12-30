@@ -131,7 +131,7 @@ impl Widget for Checkerboard {
 | `HeadlessBackend` | A software rasterizer that follows the rules of SDL's software renderer, so `render_to_image` gives the same picture as SDL. `RecordingPainter` records `PaintCall::Mesh` and the texture calls. |
 | A painter that draws no meshes | `Error::Backend` |
 
-The same mesh draws the same on SDL2, SDL3 and headless. The golden-image tests `pushrod-sdl2/tests/mesh.rs` and `pushrod-sdl3/tests/mesh.rs` draw one mesh scene, at 1x and 2x, and compare all three backends with the same golden images.
+The same mesh draws the same on SDL2 and headless, and on SDL3 except for one detail: in a textured triangle, the software renderer of SDL2 pulls the largest texture coordinate in by one texel, and the one of SDL3 3.4 does not. The golden-image tests `pushrod-sdl2/tests/mesh.rs` and `pushrod-sdl3/tests/mesh.rs` draw one mesh scene, at 1x and 2x, and compare it with golden images; SDL3 has its own.
 
 Under high contrast ([System preferences](./system-preferences.md)), meshes are drawn as they are, like images: a mesh is another library's picture.
 

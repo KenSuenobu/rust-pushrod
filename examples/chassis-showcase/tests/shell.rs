@@ -35,7 +35,7 @@ use pushrod_widgets::text::Text;
 use std::path::{Path, PathBuf};
 
 /// A window tall enough to show every page button without scrolling the list.
-const TALL: Size = Size { w: 1180, h: 1700 };
+const TALL: Size = Size { w: 1180, h: 2100 };
 
 /// Builds the window without a display and runs the first idle pass.
 fn start(settings_path: Option<PathBuf>) -> (Engine<AppState>, AppState) {
