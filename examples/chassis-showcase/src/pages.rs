@@ -146,7 +146,7 @@ pub static PAGES: &[PageInfo] = &[
         "Text",
         Core,
         ["pushrod.text"],
-        "Static text: justification, truncation, and wrapping.",
+        "Static text: justification, truncation, wrapping, and copyable text.",
         setup
     ),
     page!(
@@ -179,6 +179,37 @@ pub static PAGES: &[PageInfo] = &[
         Core,
         [],
         "Cache hints decide which widgets keep a texture of their own.",
+        setup,
+        event
+    ),
+    page!(
+        sdl_canvas_page,
+        sdl_canvas_page_wiring,
+        SDL_CANVAS_PAGE,
+        "SDL Canvas",
+        Core,
+        [],
+        "Draw with the SDL renderer inside a widget, on demand or on every frame.",
+        setup
+    ),
+    page!(
+        gpu_canvas_page,
+        gpu_canvas_page_wiring,
+        GPU_CANVAS_PAGE,
+        "GPU Canvas",
+        Core,
+        [],
+        "Render 3D with SDL3's GPU API inside a widget, under and beside other widgets.",
+        setup
+    ),
+    page!(
+        gl_canvas_page,
+        gl_canvas_page_wiring,
+        GL_CANVAS_PAGE,
+        "GL Canvas",
+        Core,
+        [],
+        "Render 3D with OpenGL offscreen on SDL2, copied into a widget under and beside others.",
         setup
     ),
     page!(
@@ -192,6 +223,27 @@ pub static PAGES: &[PageInfo] = &[
         setup,
         event,
         leave
+    ),
+    page!(
+        meshes_page,
+        meshes_page_wiring,
+        MESHES_PAGE,
+        "Meshes",
+        Core,
+        [],
+        "Triangles with blended colors and a texture, as libraries such as egui draw them.",
+        setup
+    ),
+    page!(
+        egui_page,
+        egui_page_wiring,
+        EGUI_PAGE,
+        "egui",
+        Core,
+        [],
+        "An egui panel inside a Pushrod widget, with text input, the clipboard, and an egui window.",
+        setup,
+        event
     ),
     page!(
         dialogs_and_alerts_page,
@@ -236,6 +288,17 @@ pub static PAGES: &[PageInfo] = &[
         "The system's high contrast, reduced motion, text size, and dark mode; each can be ignored.",
         event,
         enter,
+        leave
+    ),
+    page!(
+        tray_icon_page,
+        tray_icon_page_wiring,
+        TRAY_ICON_PAGE,
+        "Tray Icon",
+        Core,
+        [],
+        "An icon in the system tray with Pushrod's own artwork at 1x and 2x, a status change, and a menu whose items run actions. SDL3 only.",
+        event,
         leave
     ),
     page!(
@@ -307,6 +370,16 @@ pub static PAGES: &[PageInfo] = &[
         setup
     ),
     page!(
+        spinner_page,
+        spinner_page_wiring,
+        SPINNER_PAGE,
+        "Spinner",
+        Standard,
+        ["pushrod.spinner"],
+        "A compact busy indicator for waits of unknown length.",
+        setup
+    ),
+    page!(
         separator_page,
         separator_page_wiring,
         SEPARATOR_PAGE,
@@ -362,13 +435,33 @@ pub static PAGES: &[PageInfo] = &[
         setup
     ),
     page!(
+        switch_page,
+        switch_page_wiring,
+        SWITCH_PAGE,
+        "Switch",
+        Standard,
+        ["pushrod.switch"],
+        "A sliding on/off toggle for settings that apply at once."
+    ),
+    page!(
+        message_bar_page,
+        message_bar_page_wiring,
+        MESSAGE_BAR_PAGE,
+        "Message Bar",
+        Standard,
+        [],
+        "A banner for a message that does not block the window: an icon, text, action buttons, and a close box; it slides open and closed.",
+        setup
+    ),
+    page!(
         spin_box_page,
         spin_box_page_wiring,
         SPIN_BOX_PAGE,
         "Spin Box",
         Standard,
         ["pushrod.spin_box"],
-        "Adjust a number with arrows, keys, or the wheel; typed values clamp to the range."
+        "Adjust a number with arrows, keys, or the wheel; typed values clamp to the range, and expression fields work out a typed calculation.",
+        setup
     ),
     page!(
         table_view_page,
@@ -645,6 +738,36 @@ pub static PAGES: &[PageInfo] = &[
         Standard,
         [],
         "Short help shown after the pointer rests on a widget: rest on a button, then move to hide it."
+    ),
+    page!(
+        badges_page,
+        badges_page_wiring,
+        BADGES_PAGE,
+        "Badges",
+        Standard,
+        [],
+        "A count, dot, or short word on the corner of a button or tab, or at the end of a row.",
+        setup
+    ),
+    page!(
+        themes_page,
+        themes_page_wiring,
+        THEMES_PAGE,
+        "Themes",
+        Standard,
+        [],
+        "The colors and metrics widgets draw with: the classic theme beside a custom one.",
+        setup
+    ),
+    page!(
+        skins_page,
+        skins_page_wiring,
+        SKINS_PAGE,
+        "Skins",
+        Standard,
+        [],
+        "Pictures in place of painting: the classic look beside a sample nine-slice skin.",
+        setup
     ),
 ];
 

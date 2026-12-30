@@ -14,6 +14,8 @@
 
 //! What the pages keep between events: the state a handler needs that no widget holds.
 
+use pushrod::desktop::Tray;
+use pushrod::geometry::Rect;
 use pushrod::preferences::{Preferences, SystemPreferences};
 
 /// The pages' own state, kept in [`AppState`](crate::app::AppState).
@@ -22,4 +24,10 @@ pub struct PageData {
     /// System Preferences: what the system reported and what the application followed when the
     /// page was shown, so leaving the page puts both back.
     pub saved_preferences: Option<(SystemPreferences, Preferences)>,
+    /// Layers: how many partial redraws were seen, and the area of the last one.
+    pub partial_redraws: (usize, Option<Rect>),
+    /// Tray Icon: the tray while the page shows it.
+    pub tray: Option<Tray>,
+    /// Tray Icon: whether the pretend syncing is paused.
+    pub tray_paused: bool,
 }

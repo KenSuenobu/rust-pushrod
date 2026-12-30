@@ -1,7 +1,8 @@
-//! The `TextPage` form: static text that is justified, truncated, and wrapped.
+//! The `TextPage` form: static text that is justified, truncated, wrapped, and selectable.
 //!
 //! The form holds every text and where it sits.  A form file stores a text's words and color,
-//! but not how it is justified, truncated, or wrapped, so [`setup`] sets those.
+//! but not how it is justified, truncated, or wrapped, or whether it can be selected, so
+//! [`setup`] sets those.
 
 use crate::app::{AppState, rebuild};
 use crate::generated::ids::text_page as w;
@@ -10,7 +11,7 @@ use pushrod::form::FormHandle;
 use pushrod::paint::{Truncate, Wrap};
 use pushrod_widgets::text::{Text, TextJustify};
 
-/// Justifies, truncates, and wraps the page's samples.
+/// Justifies, truncates, and wraps the page's samples, and makes the last one selectable.
 pub fn setup(engine: &mut Engine<AppState>, _state: &mut AppState, form: &FormHandle) {
     let cache = engine.widgets();
 
@@ -42,5 +43,12 @@ pub fn setup(engine: &mut Engine<AppState>, _state: &mut AppState, form: &FormHa
     {
         text.set_wrap(Wrap::Word);
         text.set_max_lines(Some(4));
+    }
+
+    if let Some(text) = form
+        .widget(w::SELECTABLE)
+        .and_then(|id| cache.get_as_mut::<Text>(id))
+    {
+        text.set_selectable(true);
     }
 }

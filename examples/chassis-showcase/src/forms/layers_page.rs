@@ -7,8 +7,9 @@ use crate::app::AppState;
 use crate::generated::ids::layers_page as w;
 use pushrod::cache::{CacheHint, WidgetCache};
 use pushrod::engine::{Engine, Ui};
+use pushrod::event::{EngineEvent, Event};
 use pushrod::form::FormHandle;
-use pushrod::geometry::point;
+use pushrod::geometry::{Rect, point};
 use pushrod_widgets::text::Text;
 
 /// How far each press of Move box moves the box, in pixels.
@@ -34,7 +35,27 @@ pub fn readout(cache: &WidgetCache) -> String {
     )
 }
 
-/// Shows the texture count and memory on the readout line.
+/// Describes the partial redraws seen so far.
+///
+/// # Arguments
+///
+/// * `count` - How many there were.
+/// * `last` - The area of the last one.
+///
+/// # Returns
+///
+/// The readout text, such as `Partial redraws: 3    Last: 80 x 40 at (262, 180)`.
+fn redraw_readout(count: usize, last: Option<Rect>) -> String {
+    match last {
+        Some(area) => format!(
+            "Partial redraws: {count}    Last: {} x {} at ({}, {})",
+            area.w, area.h, area.x, area.y
+        ),
+        None => format!("Partial redraws: {count}"),
+    }
+}
+
+/// Shows the texture count and memory, and the partial redraws, on the readout lines.
 ///
 /// # Arguments
 ///
@@ -48,6 +69,15 @@ fn refresh(state: &AppState, ui: &mut Ui<AppState>) {
         .and_then(|id| ui.get_mut::<Text>(id))
     {
         line.set_text(text);
+    }
+
+    let (count, last) = state.page_data.partial_redraws;
+
+    if let Some(line) = state
+        .widget(w::REDRAWS)
+        .and_then(|id| ui.get_mut::<Text>(id))
+    {
+        line.set_text(redraw_readout(count, last));
     }
 }
 
@@ -98,4 +128,15 @@ pub fn on_hide_clicked(state: &mut AppState, ui: &mut Ui<AppState>) {
 /// Refresh was clicked: the readout counts the textures.
 pub fn on_refresh_clicked(state: &mut AppState, ui: &mut Ui<AppState>) {
     refresh(state, ui);
+}
+
+/// Counts the partial redraws.  They are shown only when a button is pressed, so showing them
+/// never causes another one to count.
+pub fn event(state: &mut AppState, ui: &mut Ui<AppState>, event: &Event) {
+    if let Event::Engine(EngineEvent::PartialRedraw { area }) = event {
+        let (count, last) = &mut state.page_data.partial_redraws;
+
+        *count += 1;
+        *last = Some(*area);
+    }
 }

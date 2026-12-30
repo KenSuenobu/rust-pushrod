@@ -52,7 +52,7 @@ pub fn slug(name: &str) -> String {
 }
 
 /// Chooses the drivers that make rendering deterministic and windowless, unless the
-/// environment already chose.
+/// environment already chose, and leaves the 3D canvases on their placeholders.
 pub fn prepare_sdl() {
     // SAFETY: called from the main thread before SDL starts, and nothing else reads these.
     unsafe {
@@ -63,6 +63,9 @@ pub fn prepare_sdl() {
         if std::env::var_os("SDL_RENDER_DRIVER").is_none() {
             std::env::set_var("SDL_RENDER_DRIVER", "software");
         }
+
+        // The 3D canvases show their placeholders, whatever the shell asked for.
+        std::env::remove_var(crate::custom::GPU_VARIABLE);
     }
 }
 

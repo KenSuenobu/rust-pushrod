@@ -76,6 +76,8 @@ pub const ICONS: &[(&str, &[u8])] = &[
     embed!("palette/slider.png"),
     embed!("palette/spacer.png"),
     embed!("palette/spin_box.png"),
+    embed!("palette/spinner.png"),
+    embed!("palette/switch.png"),
     embed!("palette/tab_view.png"),
     embed!("palette/table_view.png"),
     embed!("palette/text_field.png"),

@@ -27,13 +27,15 @@ use pushrod::geometry::{Point, point, size};
 use pushrod::input::{InputEvent, MouseButton};
 use pushrod::widget::WidgetId;
 use pushrod_widgets::alert::Alert;
+use pushrod_widgets::button::Button;
 use pushrod_widgets::check_box::CheckBox;
+use pushrod_widgets::message_bar::MessageBar;
 use pushrod_widgets::text::Text;
 use pushrod_widgets::text_field::TextField;
 
 /// Builds the application in a window tall enough to show any page whole.
 fn start() -> (Engine<AppState>, AppState) {
-    let mut engine: Engine<AppState> = Engine::new(size(1100, 1600), 30);
+    let mut engine: Engine<AppState> = Engine::new(size(1100, 2100), 30);
     let mut state = app::build(&mut engine, None).expect("the project's forms load");
 
     engine.run_idle(&mut state);
@@ -43,7 +45,7 @@ fn start() -> (Engine<AppState>, AppState) {
 
 /// Draws a few frames, so layouts run and animations finish.
 fn settle(engine: &mut Engine<AppState>) {
-    let mut backend = HeadlessBackend::new(size(1100, 1600));
+    let mut backend = HeadlessBackend::new(size(1100, 2100));
 
     for _ in 0..3 {
         engine.widgets().draw_loop(&mut backend);
@@ -466,4 +468,81 @@ fn the_resource_form_page_shows_the_contact_form_inside_its_host() {
 
     assert_eq!(forms.len(), 1, "the contact form is loaded into the host");
     assert!(!engine.widgets().children_of(forms[0]).is_empty());
+}
+
+#[test]
+fn the_message_bar_page_hides_and_shows_its_bar() {
+    use ids::message_bar_page as w;
+
+    let (mut engine, mut state) = start();
+
+    engine.set_reduced_motion(true);
+    open(&mut engine, &mut state, "Message Bar");
+
+    let bar = state.built("message_bar.bar").expect("setup built the bar");
+
+    let is_open = |engine: &mut Engine<AppState>| {
+        engine
+            .widgets()
+            .get_as::<MessageBar>(bar)
+            .unwrap()
+            .is_open()
+    };
+
+    assert!(is_open(&mut engine));
+
+    click(&mut engine, &mut state, w::HIDE);
+    assert!(!is_open(&mut engine));
+
+    click(&mut engine, &mut state, w::SHOW);
+    assert!(is_open(&mut engine));
+}
+
+#[test]
+fn the_egui_page_sends_the_fields_text_to_the_panel() {
+    use ids::egui_page as w;
+
+    let (mut engine, mut state) = start();
+
+    open(&mut engine, &mut state, "egui");
+
+    let field = widget(&state, w::NAME);
+    let status = widget(&state, w::STATUS);
+
+    engine
+        .widgets()
+        .get_as_mut::<TextField>(field)
+        .unwrap()
+        .set_text("Grace");
+    click(&mut engine, &mut state, w::SEND);
+
+    assert_eq!(text_of(&mut engine, status), "egui says: Grace, 6.0");
+}
+
+#[test]
+fn the_tray_page_shows_pauses_and_puts_everything_back_on_leaving() {
+    use ids::tray_icon_page as w;
+
+    let (mut engine, mut state) = start();
+
+    open(&mut engine, &mut state, "Tray Icon");
+
+    let (show, pause) = (widget(&state, w::SHOW), widget(&state, w::PAUSE));
+    let label = |engine: &mut Engine<AppState>, id| {
+        engine.widgets().get_as::<Button>(id).unwrap().get_text()
+    };
+
+    click(&mut engine, &mut state, w::SHOW);
+    click(&mut engine, &mut state, w::PAUSE);
+
+    assert!(state.page_data.tray.is_some());
+    assert_eq!(label(&mut engine, show), "Remove tray icon");
+    assert_eq!(label(&mut engine, pause), "Resume syncing");
+
+    open(&mut engine, &mut state, "Text");
+
+    assert!(state.page_data.tray.is_none());
+    assert!(!state.page_data.tray_paused);
+    assert_eq!(label(&mut engine, show), "Show tray icon");
+    assert_eq!(label(&mut engine, pause), "Pause syncing");
 }

@@ -15,7 +15,7 @@
 //! The mesh primitive (issue #789): one mesh scene drawn by `SDL2` matches its golden image, and
 //! the headless backend's software rasterizer matches the same golden, at 1x and 2x.  The scene
 //! reaches past the surface and draws through a clip rectangle, so the goldens also show that
-//! clipping holds.  `pushrod-sdl3/tests/mesh.rs` compares `SDL3` with the same goldens.
+//! clipping holds.  `pushrod-sdl3/tests/mesh.rs` draws the same scene with `SDL3`.
 //!
 //! The SDL checks share one test function because SDL's video subsystem is initialized once.
 

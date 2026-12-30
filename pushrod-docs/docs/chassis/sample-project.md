@@ -1,14 +1,14 @@
 ---
 sidebar_position: 0.7
 title: "The sample project: the Chassis Showcase"
-description: The Pushrod Showcase rebuilt as a Chassis project in examples/chassis-showcase — how to open, build, and run it, how its main window and its 48 pages are forms with handler files, where code stands in for what a form file cannot hold yet, and how CI keeps it identical to the hand-written Showcase.
+description: The Pushrod Showcase rebuilt as a Chassis project in examples/chassis-showcase — how to open, build, and run it, how its main window and its 63 pages are forms with handler files, where code stands in for what a form file cannot hold yet, and how CI keeps it identical to the hand-written Showcase.
 ---
 
 # The sample project: the Chassis Showcase
 
-`examples/chassis-showcase/` is the [Pushrod Showcase](../guides/showcase.md) rebuilt as a Chassis project. It is the largest project made with Chassis: one resource file with 50 forms, one handler file per form, and the code Chassis generates from them. Use it to see how a real application is put together, and as a source of examples to copy.
+`examples/chassis-showcase/` is the [Pushrod Showcase](../guides/showcase.md) rebuilt as a Chassis project. It is the largest project made with Chassis: one resource file with 65 forms, one handler file per form, and the code Chassis generates from them. Use it to see how a real application is put together, and as a source of examples to copy.
 
-It shows the same 48 pages as the hand-written Showcase in `pushrod-showcase/`, which stays in the repository. A test compares every page of the two, pixel by pixel.
+It shows the same 63 pages as the hand-written Showcase in `pushrod-showcase/`, which stays in the repository. A test compares every page of the two, pixel by pixel.
 
 ## Open, build, and run it
 
@@ -44,12 +44,12 @@ The window's size, the last page, and the position of each divider are remembere
 | `src/main.rs`, `src/app.rs` | Opens the window, loads the forms, and switches pages | You |
 | `src/pages.rs` | The list of pages: name, group, description, form, and hooks | You |
 | `src/property_panel.rs`, `src/event_log.rs` | The property panel and the event log, with the logic of the hand-written Showcase | You |
-| `src/custom.rs` | The three widgets the pages draw themselves | You |
+| `src/custom.rs` | The five widgets the pages draw themselves | You |
 | `import/` | The tool that made the first version of the resource file | You |
 
 ```mermaid
 flowchart LR
-    P["showcase.prsc<br/>50 forms, strings, images"] --> G["chassis generate"]
+    P["showcase.prsc<br/>65 forms, strings, images"] --> G["chassis generate"]
     H["src/forms/*.rs<br/>handlers"] --> G
     G --> I["src/generated/ids.rs"]
     G --> W["src/generated/*_wiring.rs"]
@@ -200,7 +200,7 @@ Each row is something Chassis or the form format could not do while this project
 
 | What the project does in code | Issue |
 |---|---|
-| Builds table views, split views, expanders, menus, toolbars, status bars, choice buttons, combo boxes, and text areas in host panels | [#590](https://github.com/KenSuenobu/rust-pushrod/issues/590) |
+| Builds table views, split views, expanders, message bars, canvases, menus, toolbars, status bars, choice buttons, combo boxes, and text areas in host panels | [#590](https://github.com/KenSuenobu/rust-pushrod/issues/590) |
 | Builds its own widgets (`src/custom.rs`) in host panels | [#591](https://github.com/KenSuenobu/rust-pushrod/issues/591) |
 | Sets text field labels, placeholders, masks, and password mode with `app::rebuild` | [#592](https://github.com/KenSuenobu/rust-pushrod/issues/592) |
 | Sets fonts, and a text's justification, truncation, and wrapping | [#593](https://github.com/KenSuenobu/rust-pushrod/issues/593) |
@@ -208,7 +208,7 @@ Each row is something Chassis or the form format could not do while this project
 | Selects list rows and fills tab pages; the import tool adds `items` and `pages` to the form file | [#595](https://github.com/KenSuenobu/rust-pushrod/issues/595) |
 | Sets Flow layouts | [#596](https://github.com/KenSuenobu/rust-pushrod/issues/596) |
 | Names widgets so their state is remembered; sets direction, cursors, and drag and drop | [#597](https://github.com/KenSuenobu/rust-pushrod/issues/597) |
-| Loads all 48 pages at startup, because a handler cannot load a form | [#598](https://github.com/KenSuenobu/rust-pushrod/issues/598) |
+| Loads all 63 pages at startup, because a handler cannot load a form | [#598](https://github.com/KenSuenobu/rust-pushrod/issues/598) |
 | Keeps a map from form object to widget (`AppState::widget`), and one handler per widget for shared actions | [#599](https://github.com/KenSuenobu/rust-pushrod/issues/599) |
 | Has an `event` hook per page for engine events and menu items | [#600](https://github.com/KenSuenobu/rust-pushrod/issues/600) |
 | Loads `ContactForm` into a host panel; sets validation on panels inside a form | [#601](https://github.com/KenSuenobu/rust-pushrod/issues/601) |

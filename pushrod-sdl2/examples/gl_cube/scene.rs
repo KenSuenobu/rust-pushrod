@@ -331,7 +331,7 @@ fn checkerboard() -> Vec<u8> {
     (0..PICTURE * PICTURE)
         .flat_map(|at| {
             let (x, y) = (at % PICTURE, at / PICTURE);
-            let value = if (x / SQUARE + y / SQUARE) % 2 == 0 {
+            let value = if (x / SQUARE + y / SQUARE).is_multiple_of(2) {
                 255
             } else {
                 0

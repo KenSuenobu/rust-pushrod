@@ -175,6 +175,8 @@ pub const STANDARD: &[StandardType] = &[
         Category::Basic,
         "validation_summary",
     ),
+    ("switch", "Switch", Category::Basic, "switch"),
+    ("spinner", "Spinner", Category::Basic, "spinner"),
     ("slider", "Slider", Category::Values, "slider"),
     ("spin_box", "Spin Box", Category::Values, "spin_box"),
     (
