@@ -1989,6 +1989,9 @@ pub struct Engine<S = ()> {
     standard_history_actions: Option<(ActionId, ActionId)>,
     /// Whether the window is active (has the keyboard focus), as the backend last reported.
     window_active: bool,
+    /// Whether the application hid the window with [`Engine::set_window_visible`].  Known before
+    /// the backend reports that the window lost the keyboard focus.
+    window_hidden: bool,
     /// The accessibility tree, built only while assistive technology is active.
     accessibility: Option<AccessTree>,
     timers: TimerSchedule,
@@ -2130,6 +2133,7 @@ impl<S> Engine<S> {
             primary_selection: DEFAULT_PRIMARY_SELECTION,
             standard_history_actions: None,
             window_active: true,
+            window_hidden: false,
             accessibility: None,
             timers: TimerSchedule::default(),
             timer_callbacks: HashMap::new(),
@@ -3158,6 +3162,7 @@ impl<S> Engine<S> {
 
         if let Some(visible) = self.widget_cache.take_window_visible() {
             backend.set_window_visible(visible);
+            self.window_hidden = !visible;
             self.queue_engine_event(EngineEvent::WindowVisibilityChanged { visible });
         }
     }
@@ -5300,8 +5305,9 @@ impl<S> Engine<S> {
     fn deliver_notifications(&mut self, backend: &mut dyn Backend) {
         while let Some((id, notification)) = self.notifications.pending.pop_front() {
             let now = Instant::now();
+            let in_front = self.window_active && !self.window_hidden;
 
-            if self.notifications.destination(self.window_active, now) == Destination::System {
+            if self.notifications.destination(in_front, now) == Destination::System {
                 let buttons: Vec<(ActionId, String)> = notification
                     .actions
                     .iter()
@@ -5905,6 +5911,7 @@ impl<S> Engine<S> {
         // Secure event input follows the window's activation, even with window events masked.
         if let InputEvent::FocusChanged(focused) = event {
             self.window_active = focused;
+            self.window_hidden &= !focused;
         }
 
         if let Some(class) = event.class()
@@ -5994,8 +6001,10 @@ impl<S> Engine<S> {
             // A wake-up only ends the wait; the posted events are drained by the loop.
             InputEvent::Wake => Vec::new(),
 
-            // The backend has raised the window already.
+            // The backend has shown and raised the window already.
             InputEvent::NotificationActivated { id, action } => {
+                self.window_hidden = false;
+
                 if let Some(action) = action {
                     self.actions.trigger(&mut self.widget_cache, action);
                 }

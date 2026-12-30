@@ -37,8 +37,11 @@ pub(crate) struct Notifier {
     /// The clicks reported since the last [`Notifier::take_activations`]: the notification and
     /// the key of what was clicked.
     activations: Arc<Mutex<Vec<(NotificationId, String)>>>,
-    /// Wakes the window's loop when a click is reported.
-    #[cfg_attr(not(feature = "notifications"), allow(dead_code))]
+    /// Wakes the window's loop when a click is reported.  macOS reports none.
+    #[cfg_attr(
+        any(not(feature = "notifications"), target_os = "macos"),
+        allow(dead_code)
+    )]
     waker: Option<Waker>,
 }
 
