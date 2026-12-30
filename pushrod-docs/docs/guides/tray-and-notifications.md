@@ -10,9 +10,11 @@ Applications that keep running in the background (sync tools, timers, monitors, 
 
 The tray lives outside the application's window, where the operating system is in charge. Pushrod works with the system there, and supplies its own artwork where it can: the icon is the application's own image, given at 1x and 2x so it is sharp at every scale factor, and the menu is built from the same items and actions as the application's other menus.
 
-![A tray icon and its menu. Left: a desktop whose application window is hidden, with a white square-in-a-frame icon highlighted among the status icons beside the clock. Right: the same icon clicked, and a menu above it with Open Sync Tool, Pause syncing (highlighted), a divider, Settings… and Quit. Under it: TrayClicked; then Triggered(pause).](/img/screenshots/tray-icon.png)
+The sample sync tool on macOS, while syncing and while paused, with its window closed:
 
-*The roadmap mockup, until a screenshot of the running example replaces it.*
+![The tray icon while syncing: a black square in a white square with a black outline.](/img/screenshots/tray-icon.png) ![The tray icon while paused: two black bars in the same white square.](/img/screenshots/tray-icon-paused.png)
+
+![The icon's menu, drawn by macOS: Open Sync Tool, Pause syncing, a divider, Settings…, and Quit.](/img/screenshots/tray-menu.png)
 
 ## Which backends have a tray
 
