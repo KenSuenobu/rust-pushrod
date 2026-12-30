@@ -2445,6 +2445,24 @@ def system_notifications():
     b.text(112, 50, "Sync Tool", DARK, 12); b.text(112, 70, "Sync finished", BLACK, 13); b.text(112, 108, "drawn by the operating system", WHITE, 11)
     return [("Window visible: ui.notify() shows a toast", a, "ToastShown"), ("Window hidden: the same call uses the system's notification", b, "NotificationSent")]
 
+@sb("10.10")
+def sdl_canvas():
+    import math
+    def wave(c, x, y, w, h, cycles, phase):
+        c.rect(x, y, w, h, fill=WHITE)
+        mid = y + h / 2; amp = h / 2 - 8
+        c.line(x + 1, mid, x + w - 2, mid, MID)
+        pts = [(x + 1 + i, mid - math.sin(((i / (w - 2)) * cycles + phase) * 2 * math.pi) * amp) for i in range(w - 2)]
+        c.d.line([(px * S, py * S) for px, py in pts], fill=BLACK, width=S)
+    a = C(240, 120); wave(a, 15, 15, 210, 90, 2, 0.0)
+    b = C(240, 120); wave(b, 15, 15, 210, 90, 2, 0.25)
+    d = C(240, 120); wave(d, 15, 15, 210, 90, 3, 0.0); d.dotted(17, 17, 206, 86)
+    e = C(240, 120); e.rect(15, 15, 210, 90, fill=WHITE); e.ctext(15, 15, 210, 90, "SDL canvas")
+    return [("1. The closure draws with the SDL2 or SDL3 renderer, inside the widget", a, None),
+            ("2. Continuous: drawn again on every frame", b, "Tick"),
+            ("3. Tab gives it the focus; keys reach its event closure", d, "KeyPressed(Up)"),
+            ("4. Headless backend: a labelled placeholder", e, None)]
+
 # ---- Chassis 22.7: handler recipes in the Code tab ------------------------------------------
 def _recipes_button(c, x0):
     """The Recipes… button on the tab strip, after the Designer and Code tabs."""

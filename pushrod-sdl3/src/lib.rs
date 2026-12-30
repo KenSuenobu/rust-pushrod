@@ -91,6 +91,7 @@ pub mod image_cache;
 mod input;
 pub mod ledger;
 pub mod painter;
+pub mod sdl_canvas;
 pub mod texture;
 mod tray;
 pub mod ttf_layout;

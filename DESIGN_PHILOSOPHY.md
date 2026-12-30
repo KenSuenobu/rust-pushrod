@@ -172,6 +172,7 @@ widget adds its row here when it is added.
 | [Progress Bar](docs/widgets/progress-bar.md) | Shipped | The HTML progress element; progress bars on every desktop system. |
 | [Radio Button](docs/widgets/radio-button.md) | Shipped | Radio button groups on every system. |
 | [Scroll Bar](docs/widgets/scroll-bar.md) | Shipped | Proportional scroll bars on AmigaOS, Motif, NeXTSTEP, and later the Mac. |
+| [SDL Canvas](pushrod-docs/docs/guides/canvases.md#sdl-canvas) | Shipped | Drawing areas that hand the application the native renderer: GTK's GtkDrawingArea and GtkGLArea, Qt's QOpenGLWidget, and render targets in SDL itself. |
 | [Separator](docs/widgets/separator.md) | Shipped | Separators in Qt, GTK, Windows, and the classic Mac. |
 | [Slider](docs/widgets/slider.md) | Shipped | Sliders on AmigaOS, Motif, NeXTSTEP, Qt, and GTK. |
 | [Spin Box](docs/widgets/spin-box.md) | Shipped | Spin buttons in Motif, Windows, Qt, and GTK; little arrows on the Mac; numeric fields on AmigaOS; inline calculations in WinUI's number box and in design and 3D tools' numeric fields. |

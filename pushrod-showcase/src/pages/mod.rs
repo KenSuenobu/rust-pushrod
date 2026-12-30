@@ -61,6 +61,7 @@ mod resources_by_id;
 mod right_to_left;
 mod row_and_column;
 mod scroll_bar;
+mod sdl_canvas;
 mod separator;
 mod skins;
 mod slider;
@@ -90,6 +91,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(appearance::AppearancePage);
     registry.register(focus::FocusPage);
     registry.register(layers::LayersPage);
+    registry.register(sdl_canvas::SdlCanvasPage);
     registry.register(pointer_shapes::PointerShapesPage);
     registry.register(dialogs::DialogsPage);
     registry.register(localization::LocalizationPage);

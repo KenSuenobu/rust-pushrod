@@ -92,6 +92,7 @@ mod native_dialogs;
 pub mod painter;
 pub mod preferences;
 pub mod scale;
+pub mod sdl_canvas;
 pub mod texture;
 pub mod ttf_layout;
 mod windows;
