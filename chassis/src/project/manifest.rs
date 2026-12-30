@@ -14,11 +14,12 @@
 
 //! # The crate's `Cargo.toml`
 //!
-//! Chassis reads the manifest with `toml_edit`.  It writes three things: the backend feature,
+//! Chassis reads the manifest with `toml_edit`.  It writes four things: the backend feature,
 //! `[features] default`, when the backend is chosen
 //! ([`Project::set_backend`](super::Project::set_backend)), the file chooser setting
-//! ([`Project::set_file_chooser`](super::Project::set_file_chooser)), and a Flatpak's filesystem
-//! access ([`Project::set_filesystem`](super::Project::set_filesystem)).
+//! ([`Project::set_file_chooser`](super::Project::set_file_chooser)), a Flatpak's filesystem
+//! access ([`Project::set_filesystem`](super::Project::set_filesystem)), and the run settings
+//! ([`Project::set_run_settings`](super::Project::set_run_settings)).
 
 use std::path::Path;
 
@@ -28,6 +29,7 @@ use toml_edit::DocumentMut;
 use crate::build::backend::{self, Backend};
 
 use super::error::ProjectError;
+use super::run::{self, RunSettings};
 use super::settings::{self, FlatpakSettings};
 use super::storage::ProjectStorage;
 
@@ -54,6 +56,9 @@ pub struct Package {
     pub file_chooser: FileChooserStyle,
     /// How the project is packaged as a Flatpak, from `[package.metadata.chassis.flatpak]`.
     pub flatpak: FlatpakSettings,
+    /// How the application is started, from `[package.metadata.chassis.run]` (see
+    /// [`run`](super::run)).
+    pub run: RunSettings,
 }
 
 impl Package {
@@ -95,7 +100,7 @@ impl Package {
     ///
     /// [`ProjectError::Manifest`] if the text is not TOML, has no `[package]` with a `name`,
     /// its `windows` setting is not a list of form names, its `file_chooser` setting is not
-    /// `"pushrod"` or `"native"`, or a `flatpak` setting has the wrong type.
+    /// `"pushrod"` or `"native"`, or a `flatpak` or `run` setting has the wrong type.
     pub fn parse(text: &str) -> Result<Self, ProjectError> {
         let doc: DocumentMut =
             text.parse()
@@ -156,6 +161,7 @@ impl Package {
             backend: backend::read(&doc),
             file_chooser: settings::read_file_chooser(chassis)?,
             flatpak: settings::read_flatpak(chassis)?,
+            run: run::read_run(chassis)?,
         })
     }
 }

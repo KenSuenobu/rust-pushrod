@@ -181,6 +181,7 @@ Chassis remembers how you left it, so restarting brings the same workspace back:
 - **Each project's form and tab.** A project opens with the form you had open and the Designer or Code tab you were on.
 - **The editor theme.** The Code tab's colors, chosen in **View ▸ Editor Theme** (see [Editor themes](./events-and-code.md#editor-themes)). This one is saved as soon as you choose it.
 - **The assistant settings.** Whether AI assistants may connect, where Chassis listens for them, and their token (see [Working with an AI assistant](./assistant.md#where-the-settings-live)). These are saved as soon as you change them.
+- **The debugging settings.** The preferred IDE, which IDEs get debug configurations, and VS Code's debugger, chosen in **Run ▸ Debug Settings…** (see [Debugging](./debugging.md#debug-settings)). These are saved as soon as you click **OK**.
 - **Recent projects.** **File ▸ Open Recent** lists the last eight projects you opened, newest first. Choose one to open it; like **Open**, it first asks to save unsaved changes. A project that can no longer be opened is dropped from the list.
 
 Chassis saves them when it closes (**File ▸ Quit** or the window's close button), in a file named `settings.json` in your configuration folder, never in the project:
@@ -247,7 +248,7 @@ Click a menu's title to open it, then click an item; or press, drag to the item,
 | **View** | Toggle Inspector, Toggle Output, Switch Tab, Show Grid, Larger Grid, Smaller Grid, Preview Language ▸ (see [Languages](./projects-and-resources.md#languages)), Editor Theme ▸ (see [Editor themes](./events-and-code.md#editor-themes)) |
 | **Form** | Bring to Front, Send to Back, Tab Order, Preview, [Check Accessibility](./designing-forms.md#accessibility-and-usability-checks), Column Layout, Row Layout, Form Layout, No Layout, [Suggest a Layout](./import-forms.md#suggest-a-layout), Align Left, Align Right, Align Top, Align Bottom, Align Centers, Align Middles, Make Same Width, Make Same Height, Distribute Horizontally, Distribute Vertically, Orphaned Handlers…, Recipes… |
 | **Project** | Generate Code, Check Project, Project Settings… (see [File chooser](./projects-and-resources.md#file-chooser)), Package as Flatpak, Check Flatpak Permissions (see [Packaging for Linux](./packaging-for-linux.md)) |
-| **Run** | Run, Stop |
+| **Run** | Run, Stop, SDL2, SDL3, Debug Settings… (see [Debugging](./debugging.md)) |
 | **Tools** | Assistant ▸ Allow Connections, Connect…, Activity…, Settings… (see [Working with an AI assistant](./assistant.md#letting-an-assistant-connect)), and Chat…, New Chat, Remove Chat Key (see [Chatting inside Chassis](./assistant.md#chatting-inside-chassis)) |
 | **Help** | About Chassis |
 

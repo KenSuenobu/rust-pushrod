@@ -53,6 +53,7 @@ On Windows and Linux the command key is **Ctrl**; on macOS it is **Cmd** (the sc
 | Run | Run | Run ▶ | **F5** | **F5** | a project is open, and nothing is being built or run ([Build and run](./getting-started.md#build-and-run)) |
 | Stop | Run | | **Shift+F5** | **Shift+F5** | a build or the application is running |
 | SDL2, SDL3 | Run | SDL2, SDL3 | | | a project is open, and nothing is being built or run; the project's backend is the one checked ([Choosing the backend](./getting-started.md#choosing-the-backend-sdl2-or-sdl3)) |
+| Debug Settings… | Run | | | | a project is open, and nothing is being built or run ([Debugging](./debugging.md)) |
 | About Chassis | Help | | | | always |
 | Command palette | | | **Ctrl+Shift+P** | **Ctrl+Shift+P** | always |
 | Nudge the selection one grid step | | | **Arrow keys** | **Arrow keys** | widgets are selected on the design surface, and it has the keyboard |

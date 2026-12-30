@@ -51,6 +51,7 @@ pub mod io;
 pub mod languages;
 mod manifest;
 pub mod resources;
+pub mod run;
 pub mod settings;
 pub mod storage;
 pub mod templates;

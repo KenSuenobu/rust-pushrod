@@ -47,6 +47,7 @@
 //! | Run | F5 | a project is open, and no build or application is running |
 //! | Stop | Shift+F5 | a build or the application is running |
 //! | SDL2, SDL3 | | a project is open, and no build or application is running |
+//! | Debug Settings… | | a project is open, and no build or application is running |
 //! | About Chassis | | always |
 //!
 //! **SDL2** and **SDL3** choose the project's backend ([`backend`](crate::build::backend)).  They
@@ -258,6 +259,10 @@ pub enum Command {
     BackendSdl2,
     /// Chooses SDL3 as the project's backend.
     BackendSdl3,
+    /// Opens the run and debugging settings: the application's arguments, environment, and
+    /// working directory, and the debug configurations Chassis writes for the developer's IDE
+    /// ([`debug_settings`](crate::debug_settings)).
+    DebugSettings,
     /// Opens the project's settings, such as which file chooser its application shows
     /// ([`project_settings`](crate::project_settings)).
     ProjectSettings,
@@ -299,7 +304,7 @@ pub struct CommandContext {
 
 impl Command {
     /// Every command, in menu order.
-    pub const ALL: [Command; 65 + web::BROWSER as usize] = [
+    pub const ALL: [Command; 66 + web::BROWSER as usize] = [
         Command::New,
         Command::NewFromTemplate,
         Command::Open,
@@ -363,6 +368,7 @@ impl Command {
         Command::Stop,
         Command::BackendSdl2,
         Command::BackendSdl3,
+        Command::DebugSettings,
         Command::ProjectSettings,
         Command::PackageFlatpak,
         Command::FlatpakPermissions,
@@ -440,6 +446,7 @@ impl Command {
             Command::Stop => "Stop",
             Command::BackendSdl2 => Backend::Sdl2.label(),
             Command::BackendSdl3 => Backend::Sdl3.label(),
+            Command::DebugSettings => "Debug Settings…",
             Command::ProjectSettings => "Project Settings…",
             Command::PackageFlatpak => "Package as Flatpak",
             Command::FlatpakPermissions => "Check Flatpak Permissions",
@@ -544,6 +551,7 @@ impl Command {
             | Command::CheckProject
             | Command::BackendSdl2
             | Command::BackendSdl3
+            | Command::DebugSettings
             | Command::ProjectSettings
             | Command::PackageFlatpak
             | Command::FlatpakPermissions
@@ -665,6 +673,7 @@ impl Command {
             Command::Stop => context.running,
             Command::BackendSdl2
             | Command::BackendSdl3
+            | Command::DebugSettings
             | Command::ProjectSettings
             | Command::PackageFlatpak
             | Command::FlatpakPermissions => context.project_open && !context.running,
@@ -879,6 +888,8 @@ pub const MENUS: [(&str, &[MenuEntry]); 8] = {
                 Separator,
                 Item(BackendSdl2),
                 Item(BackendSdl3),
+                Separator,
+                Item(DebugSettings),
             ],
         ),
         ("Tools", &[Assistant]),

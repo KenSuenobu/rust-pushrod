@@ -387,6 +387,41 @@ fn edit_chassis(
     Ok(doc.to_string())
 }
 
+/// Changes a table inside `[package.metadata.chassis]` in manifest text, such as `run`, adding
+/// it when it is missing and removing it when the change leaves it empty.  Nothing else changes,
+/// comments and layout included.
+///
+/// # Arguments
+///
+/// * `text` - The contents of the project's `Cargo.toml`.
+/// * `key` - The table's name in `[package.metadata.chassis]`.
+/// * `edit` - Changes the table.
+///
+/// # Returns
+///
+/// The new contents.
+///
+/// # Errors
+///
+/// The errors of [`edit_chassis`], and [`ProjectError::Manifest`] if `key` is not a table.
+pub(super) fn edit_chassis_table(
+    text: &str,
+    key: &str,
+    edit: &mut dyn FnMut(&mut dyn TableLike),
+) -> Result<String, ProjectError> {
+    edit_chassis(text, |chassis, inline| {
+        let (table, _) = child_table(chassis, key, inline)?;
+
+        edit(table);
+
+        if table.is_empty() {
+            chassis.remove(key);
+        }
+
+        Ok(())
+    })
+}
+
 /// Sets the file chooser setting in manifest text.  Pushrod's chooser, the default, removes the
 /// setting.
 ///
@@ -466,8 +501,8 @@ fn write_filesystem(
 }
 
 impl Project {
-    /// Reads the file chooser and the Flatpak settings again, as `Cargo.toml` may have been edited
-    /// by hand since the project was opened.
+    /// Reads the file chooser, the Flatpak, and the [run](super::run) settings again, as
+    /// `Cargo.toml` may have been edited by hand since the project was opened.
     ///
     /// # Returns
     ///
@@ -482,6 +517,7 @@ impl Project {
 
         self.package.file_chooser = package.file_chooser;
         self.package.flatpak = package.flatpak;
+        self.package.run = package.run;
         Ok(())
     }
 

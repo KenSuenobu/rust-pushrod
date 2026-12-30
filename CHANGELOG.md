@@ -23,6 +23,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#790] `SdlCanvas` in `pushrod-sdl2` and `pushrod-sdl3` hands a closure the SDL renderer aimed at the widget's texture, redrawn on demand or every frame, through the new `Painter::native_target` [kenji]
 - [#792] `GpuCanvas` in `pushrod-sdl3` renders 3D with SDL3's GPU API inside a widget, composed on the GPU, after `gpu_canvas::use_gpu_device` [kenji]
 - [#793] `GlCanvas` in `pushrod-sdl2` renders 3D with OpenGL offscreen and copies each frame into the widget, with its frame time [kenji]
+- [#815] Chassis writes and keeps current VS Code and RustRover debug configurations, with run arguments, environment, and working directory in **Run ▸ Debug Settings…** [kenji]
 
 ## [1.2.1] - 2026-12-28
 

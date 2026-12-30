@@ -108,6 +108,8 @@ flowchart LR
 
 *Issue [#815](https://github.com/KenSuenobu/rust-pushrod/issues/815) `chassis: [10.1] Debug configurations for VS Code and RustRover` · Chassis v3, phase V3.1 (Debug, reload, and targets) · MVP*
 
+**Status:** done (#815). `chassis/src/debug/ide_config.rs` writes `.vscode/launch.json` (one `Chassis: <binary>` entry, CodeLLDB or `lldb-dap`, marked `chassisGenerated`) and `.idea/runConfigurations/Chassis__<binary>.xml` (a Cargo command), each only when it changes, when a project opens and when **Run ▸ Debug Settings…** (`chassis/src/debug_settings.rs`) is accepted. The run settings (arguments, environment, working directory) are new, in `[package.metadata.chassis.run]` (`chassis/src/project/run.rs`), and **Run** uses them too. The preferred IDE, the per-IDE switches, and VS Code's debugger are workspace settings (`chassis/src/debug/mod.rs`, which also detects installed IDEs and suggests CodeLLDB). **Share with Git** un-ignores `.idea/runConfigurations`. The devtools feature (10.4) and one entry per run configuration (16.5) wait for those issues. Tests: `chassis/tests/debug_configurations.rs`, `chassis/tests/build_run.rs`. Docs: `pushrod-docs/docs/chassis/debugging.md`.
+
 **Problem Statement.** Setting up a Rust debugger by hand is fiddly: the right extension, a `launch.json` that builds with Cargo first, the working directory, environment variables, and arguments. Developers coming from Delphi or Visual Studio expect debugging to just work. VS Code and RustRover already debug Rust well, so Chassis shouldn't build another debugger; it should set theirs up.
 
 **Solution / Scope.**
