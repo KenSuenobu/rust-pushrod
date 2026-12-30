@@ -15,6 +15,10 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-29
+
+Version 1.2.1 was never published to crates.io: this release also holds everything listed under it.
+
 ### Added
 
 - [#74] `pushrod_widgets::theme`: a `Theme` of colors, border width and font the standard widgets take their defaults from, with `Theme::classic()` drawing today's look [kenji]
