@@ -20,10 +20,6 @@ use crate::backend::Sdl3Backend;
 use crate::context::SdlContext;
 use crate::input::DROP_POSITION;
 use crate::input::Wake;
-use crate::tray::{self, SdlTray};
-use pushrod::action::ActionId;
-use pushrod::backend::Waker;
-use pushrod::desktop::tray::TrayContent;
 use pushrod::error::Error;
 use pushrod::preferences::SystemPreferences;
 use pushrod::window::{LiveEvents, WindowId, WindowOptions, WindowSystem};
@@ -53,8 +49,6 @@ struct Entry {
 /// Opens the windows of a [`WindowSet`](pushrod::window::WindowSet) with `SDL3`.  An application
 /// uses it through [`Application`](crate::Application).
 pub struct Sdl3Windows {
-    // Declared first so the icon is removed before `SDL3` shuts down.
-    tray: Option<SdlTray>,
     context: Rc<SdlContext>,
     entries: Vec<Entry>,
 }
@@ -90,7 +84,6 @@ impl Sdl3Windows {
     /// exists.
     pub fn new() -> Result<Self, Error> {
         Ok(Self {
-            tray: None,
             context: SdlContext::new().map_err(Error::backend)?,
             entries: Vec::new(),
         })
@@ -153,35 +146,6 @@ impl WindowSystem for Sdl3Windows {
         }
 
         sorted.quit
-    }
-
-    fn supports_tray() -> bool {
-        tray::is_supported()
-    }
-
-    fn show_tray(&mut self, content: &TrayContent) -> Result<(), Error> {
-        match &mut self.tray {
-            Some(tray) => tray.update(content),
-            None => {
-                self.tray = Some(SdlTray::new(content, self.waker())?);
-                Ok(())
-            }
-        }
-    }
-
-    fn hide_tray(&mut self) {
-        self.tray = None;
-    }
-
-    fn take_tray_choices(&mut self) -> Vec<ActionId> {
-        self.tray
-            .as_mut()
-            .map(SdlTray::take_choices)
-            .unwrap_or_default()
-    }
-
-    fn waker(&self) -> Option<Waker> {
-        self.context.waker.clone()
     }
 }
 

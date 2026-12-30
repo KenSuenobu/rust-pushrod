@@ -1,4 +1,4 @@
-// Tray
+// pushrod-sdl3
 // Pushrod
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -13,61 +13,418 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! The tray icon, on `SDL3`'s tray API: the icon, its tooltip, and the system's own menu.
+//! The tray icon ([`pushrod::desktop::Tray`]) on `SDL3`'s tray API, which `SDL3` has had since
+//! 3.2 and the safe `sdl3` crate does not wrap yet.
 //!
-//! `SDL3` 3.4 doesn't report a click on the icon, only a choice from the menu, so the system draws
-//! the menu.
+//! The icon is the application's own artwork, the image for the window's scale factor.  `SDL3`
+//! 3.4 reports no left click on the icon, so the menu is the system's tray menu, built from the
+//! same items as the application's other menus.  Choosing an entry queues the item's action
+//! name, which [`SdlTray::take_events`] hands to the engine as
+//! [`InputEvent::TrayItemChosen`], and wakes a waiting loop.
+//!
+//! When the desktop has no tray (on Linux, without the AppIndicator library or a status icon
+//! host), `SDL_CreateTray` fails, and the tray is reported as unsupported.
 
-use crate::image_cache::load_surface;
-use pushrod::action::ActionId;
-use pushrod::backend::Waker;
-use pushrod::desktop::tray::{TrayContent, TrayItem};
-use pushrod::error::Error;
-use sdl3::sys::surface::SDL_Surface;
-use sdl3::sys::tray::{
-    SDL_CreateTray, SDL_CreateTrayMenu, SDL_CreateTraySubmenu, SDL_DestroyTray,
-    SDL_InsertTrayEntryAt, SDL_RemoveTrayEntry, SDL_SetTrayEntryCallback, SDL_SetTrayIcon,
-    SDL_SetTrayTooltip, SDL_TRAYENTRY_BUTTON, SDL_TRAYENTRY_CHECKBOX, SDL_TRAYENTRY_CHECKED,
-    SDL_TRAYENTRY_DISABLED, SDL_TRAYENTRY_SUBMENU, SDL_Tray, SDL_TrayEntry, SDL_TrayMenu,
-};
 use std::cell::RefCell;
-use std::ffi::{CString, c_void};
+use std::ffi::{CStr, CString, c_void};
 use std::rc::Rc;
 
-/// The choices from the menu that the application hasn't taken yet.
-type Choices = Rc<RefCell<Vec<ActionId>>>;
+use pushrod::accessibility::strip_mnemonic;
+use pushrod::backend::Waker;
+use pushrod::desktop::Tray;
+use pushrod::form::MenuItem;
+use pushrod::input::InputEvent;
+use sdl3::sys::surface::SDL_Surface;
+use sdl3::sys::tray::{
+    SDL_CreateTray, SDL_CreateTrayMenu, SDL_CreateTraySubmenu, SDL_DestroyTray, SDL_GetTrayEntries,
+    SDL_GetTrayMenu, SDL_InsertTrayEntryAt, SDL_RemoveTrayEntry, SDL_SetTrayEntryCallback,
+    SDL_SetTrayIcon, SDL_SetTrayTooltip, SDL_Tray, SDL_TrayEntry, SDL_TrayEntryFlags, SDL_TrayMenu,
+};
 
-/// What a menu entry's callback needs.
-struct Choice {
-    action: ActionId,
-    choices: Choices,
-    /// Ends the wait for input: a choice is not an event of `SDL3`'s queue.
-    waker: Option<Waker>,
+use crate::image_cache::load_surface;
+
+/// The menu choices waiting for the engine, by action name.
+type Chosen = Rc<RefCell<Vec<String>>>;
+
+/// What one menu entry's callback needs.  Kept behind an `Rc`, so its address stays the same
+/// while the entry lives.
+struct EntryTarget {
+    /// The command's action name.
+    action: String,
+    /// Where the choice is queued.
+    chosen: Chosen,
+    /// Wakes the loop, so a choice is handled at once even while the loop waits.
+    wake: Option<Waker>,
 }
 
-/// Called by `SDL3` when the user chooses a menu entry.
+/// The tray icon this backend shows.
+pub(crate) struct SdlTray {
+    /// The `SDL3` tray; never null.
+    raw: *mut SDL_Tray,
+    /// The menu items as last built, so the menu is rebuilt only when they change.
+    menu: Vec<MenuItem>,
+    /// The targets of the entries' callbacks, kept until the entries are removed.
+    targets: Vec<Rc<EntryTarget>>,
+    /// The menu choices waiting for the engine.
+    chosen: Chosen,
+    /// Wakes the loop when an entry is chosen.
+    wake: Option<Waker>,
+}
+
+impl std::fmt::Debug for SdlTray {
+    /// Formats the tray's menu size and waiting choices for debugging.
+    ///
+    /// # Arguments
+    ///
+    /// * `f` - The formatter.
+    ///
+    /// # Returns
+    ///
+    /// The formatting result.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SdlTray")
+            .field("menu_items", &self.menu.len())
+            .field("chosen", &self.chosen.borrow().len())
+            .finish()
+    }
+}
+
+impl SdlTray {
+    /// Creates the tray icon and its menu.
+    ///
+    /// # Arguments
+    ///
+    /// * `tray` - What to show.
+    /// * `scale` - The window's scale factor, which picks the image.
+    /// * `wake` - Wakes the loop when an entry is chosen.
+    ///
+    /// # Returns
+    ///
+    /// The tray icon.
+    ///
+    /// # Errors
+    ///
+    /// Returns `SDL3`'s message when the desktop has no tray.
+    pub(crate) fn create(tray: &Tray, scale: f32, wake: Option<Waker>) -> Result<Self, String> {
+        let icon = load_icon(tray, scale);
+        let tooltip = c_text(&tray.tooltip());
+        let surface = icon
+            .as_ref()
+            .map_or(std::ptr::null_mut(), |surface| surface.raw());
+
+        // SAFETY: called on the main thread, where the backend lives; the surface (or null) and
+        // the tooltip outlive the call, and `SDL3` copies both.
+        let raw = unsafe { SDL_CreateTray(surface, tooltip.as_ptr()) };
+
+        if raw.is_null() {
+            return Err(sdl_error());
+        }
+
+        let mut created = Self {
+            raw,
+            menu: Vec::new(),
+            targets: Vec::new(),
+            chosen: Chosen::default(),
+            wake,
+        };
+
+        created.build_menu(tray.menu());
+        Ok(created)
+    }
+
+    /// Changes the icon, the tooltip, and (when it changed) the menu to the tray's.
+    ///
+    /// # Arguments
+    ///
+    /// * `tray` - What to show.
+    /// * `scale` - The window's scale factor, which picks the image.
+    pub(crate) fn update(&mut self, tray: &Tray, scale: f32) {
+        let icon = load_icon(tray, scale);
+        let tooltip = c_text(&tray.tooltip());
+        let surface: *mut SDL_Surface = icon
+            .as_ref()
+            .map_or(std::ptr::null_mut(), |surface| surface.raw());
+
+        // SAFETY: `raw` is a live tray created on this thread; `SDL3` copies the surface and the
+        // tooltip, which outlive the calls.
+        unsafe {
+            SDL_SetTrayIcon(self.raw, surface);
+            SDL_SetTrayTooltip(self.raw, tooltip.as_ptr());
+        }
+
+        let menu = tray.menu();
+
+        if menu != self.menu {
+            self.build_menu(menu);
+        }
+    }
+
+    /// Takes the menu choices made since the last call.
+    ///
+    /// # Returns
+    ///
+    /// One [`InputEvent::TrayItemChosen`] for each, in order.
+    pub(crate) fn take_events(&self) -> Vec<InputEvent> {
+        self.chosen
+            .borrow_mut()
+            .drain(..)
+            .map(|action| InputEvent::TrayItemChosen { action })
+            .collect()
+    }
+
+    /// Replaces the menu's entries with the items.
+    ///
+    /// # Arguments
+    ///
+    /// * `items` - The menu's items.
+    fn build_menu(&mut self, items: Vec<MenuItem>) {
+        // SAFETY: `raw` is a live tray created on this thread.
+        let menu = unsafe {
+            let existing = SDL_GetTrayMenu(self.raw);
+
+            if existing.is_null() {
+                SDL_CreateTrayMenu(self.raw)
+            } else {
+                existing
+            }
+        };
+
+        if menu.is_null() {
+            log::warn!(
+                target: crate::LOG_TARGET,
+                "[tray::build_menu] Could not create the tray menu: {}",
+                sdl_error()
+            );
+            return;
+        }
+
+        clear_menu(menu);
+        // The entries that pointed at the old targets are gone.
+        self.targets.clear();
+        self.add_items(menu, &items);
+        self.menu = items;
+    }
+
+    /// Adds entries for items, and their submenus, to the end of a menu.
+    ///
+    /// # Arguments
+    ///
+    /// * `menu` - The `SDL3` menu.
+    /// * `items` - The items.
+    fn add_items(&mut self, menu: *mut SDL_TrayMenu, items: &[MenuItem]) {
+        for item in items {
+            match item {
+                MenuItem::Command {
+                    label,
+                    action,
+                    enabled,
+                    checkable,
+                    checked,
+                    ..
+                } => {
+                    let flags = command_flags(*enabled, *checkable, *checked);
+                    let entry = insert_entry(menu, Some(label), flags);
+
+                    if !entry.is_null() {
+                        self.connect(entry, action);
+                    }
+                }
+                MenuItem::Separator => {
+                    insert_entry(menu, None, SDL_TrayEntryFlags::BUTTON);
+                }
+                MenuItem::Submenu { label, items, .. } => {
+                    let entry = insert_entry(menu, Some(label), SDL_TrayEntryFlags::SUBMENU);
+
+                    if entry.is_null() {
+                        continue;
+                    }
+
+                    // SAFETY: `entry` was just created with the submenu flag on this thread.
+                    let submenu = unsafe { SDL_CreateTraySubmenu(entry) };
+
+                    if !submenu.is_null() {
+                        self.add_items(submenu, items);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// Makes choosing an entry queue its action name.
+    ///
+    /// # Arguments
+    ///
+    /// * `entry` - The entry.
+    /// * `action` - The command's action name.
+    fn connect(&mut self, entry: *mut SDL_TrayEntry, action: &str) {
+        let target = Rc::new(EntryTarget {
+            action: action.to_string(),
+            chosen: Rc::clone(&self.chosen),
+            wake: self.wake.clone(),
+        });
+        let userdata = Rc::as_ptr(&target).cast_mut().cast::<c_void>();
+
+        // SAFETY: `entry` is a live entry; the target is shared and kept in `targets` until the
+        // entry is removed (`build_menu`) or the tray destroyed (`Drop`), so the pointer stays
+        // valid for as long as `SDL3` may call back with it.
+        unsafe { SDL_SetTrayEntryCallback(entry, Some(entry_chosen), userdata) };
+        self.targets.push(target);
+    }
+}
+
+impl Drop for SdlTray {
+    /// Destroys the tray, with its menu, before the callback targets are freed.
+    fn drop(&mut self) {
+        // SAFETY: `raw` is a live tray created on this thread, destroyed only here.
+        unsafe { SDL_DestroyTray(self.raw) };
+    }
+}
+
+/// Called by `SDL3`, on the main thread while it pumps events, when an entry is chosen.
 ///
 /// # Arguments
 ///
-/// * `userdata` - The entry's [`Choice`].
+/// * `userdata` - The entry's [`EntryTarget`].
 /// * `_entry` - The entry.
-unsafe extern "C" fn chosen(userdata: *mut c_void, _entry: *mut SDL_TrayEntry) {
-    // SAFETY: `SdlTray::insert` gave the entry a pointer to a `Choice`, which `SdlTray`
-    // keeps until the entry is removed.  `SDL3` calls this on the main thread, while it pumps
-    // events, so nothing else uses the `Choice`.
-    let choice = unsafe { &*userdata.cast::<Choice>() };
-
-    // A panic must not unwind into C, so a borrow that can't happen drops the choice instead.
-    if let Ok(mut choices) = choice.choices.try_borrow_mut() {
-        choices.push(choice.action);
+unsafe extern "C" fn entry_chosen(userdata: *mut c_void, _entry: *mut SDL_TrayEntry) {
+    if userdata.is_null() {
+        return;
     }
 
-    if let Some(waker) = &choice.waker {
-        waker();
+    // SAFETY: `userdata` is the `EntryTarget` given in `SdlTray::connect`, alive until the
+    // entry is removed or the tray destroyed, after which `SDL3` no longer calls back.
+    let target = unsafe { &*userdata.cast::<EntryTarget>() };
+
+    // Never panic across the C boundary: a choice made while the queue is borrowed is dropped.
+    if let Ok(mut chosen) = target.chosen.try_borrow_mut() {
+        chosen.push(target.action.clone());
+    }
+
+    if let Some(wake) = &target.wake {
+        wake();
     }
 }
 
-/// Converts text for `SDL3`, leaving out NUL characters, which C strings can't hold.
+/// Returns the flags of a command's entry.
+///
+/// # Arguments
+///
+/// * `enabled` - Whether it can be chosen.
+/// * `checkable` - Whether it is a check item.
+/// * `checked` - Whether a check item starts checked.
+///
+/// # Returns
+///
+/// The flags.
+fn command_flags(enabled: bool, checkable: bool, checked: bool) -> SDL_TrayEntryFlags {
+    let mut flags = if checkable {
+        SDL_TrayEntryFlags::CHECKBOX
+    } else {
+        SDL_TrayEntryFlags::BUTTON
+    };
+
+    if checkable && checked {
+        flags = SDL_TrayEntryFlags(flags.0 | SDL_TrayEntryFlags::CHECKED.0);
+    }
+
+    if !enabled {
+        flags = SDL_TrayEntryFlags(flags.0 | SDL_TrayEntryFlags::DISABLED.0);
+    }
+
+    flags
+}
+
+/// Adds an entry to the end of a menu.
+///
+/// # Arguments
+///
+/// * `menu` - The `SDL3` menu.
+/// * `label` - The label, with any `_` mnemonic marker (removed, as the system menu has its
+///   own), or `None` for a separator.
+/// * `flags` - The entry's flags.
+///
+/// # Returns
+///
+/// The entry, or null if `SDL3` could not add it.
+fn insert_entry(
+    menu: *mut SDL_TrayMenu,
+    label: Option<&str>,
+    flags: SDL_TrayEntryFlags,
+) -> *mut SDL_TrayEntry {
+    let text = label.map(|label| c_text(&strip_mnemonic(label)));
+    let pointer = text.as_ref().map_or(std::ptr::null(), |text| text.as_ptr());
+
+    // SAFETY: `menu` is a live menu of a tray created on this thread; the label (or null, for a
+    // separator) outlives the call, and `SDL3` copies it.
+    let entry = unsafe { SDL_InsertTrayEntryAt(menu, -1, pointer, flags) };
+
+    if entry.is_null() {
+        log::warn!(
+            target: crate::LOG_TARGET,
+            "[tray::insert_entry] Could not add {label:?} to the tray menu: {}",
+            sdl_error()
+        );
+    }
+
+    entry
+}
+
+/// Removes every entry of a menu, with their submenus.
+///
+/// # Arguments
+///
+/// * `menu` - The `SDL3` menu.
+fn clear_menu(menu: *mut SDL_TrayMenu) {
+    loop {
+        let mut count = 0;
+
+        // SAFETY: `menu` is a live menu; the returned array is read before the menu changes.
+        let first = unsafe {
+            let entries = SDL_GetTrayEntries(menu, &mut count);
+
+            if entries.is_null() || count <= 0 {
+                break;
+            }
+
+            *entries
+        };
+
+        if first.is_null() {
+            break;
+        }
+
+        // SAFETY: `first` is a live entry of the menu; removing it frees it and its submenu.
+        unsafe { SDL_RemoveTrayEntry(first.cast_mut()) };
+    }
+}
+
+/// Loads the tray's image for the scale factor.  An image that can't be loaded is logged, and
+/// the icon is shown without artwork.
+///
+/// # Arguments
+///
+/// * `tray` - The tray.
+/// * `scale` - The window's scale factor.
+///
+/// # Returns
+///
+/// The image, or `None` if it could not be loaded.
+fn load_icon(tray: &Tray, scale: f32) -> Option<sdl3::surface::Surface<'static>> {
+    let icon = tray.icon();
+    let image = icon.image_for_scale(scale);
+
+    load_surface(image)
+        .inspect_err(|error| {
+            log::warn!(
+                target: crate::LOG_TARGET,
+                "[tray::load_icon] Could not load the tray icon {image:?}: {error}"
+            );
+        })
+        .ok()
+}
+
+/// Converts text for `SDL3`, dropping any NUL characters, which C strings can't hold.
 ///
 /// # Arguments
 ///
@@ -76,290 +433,72 @@ unsafe extern "C" fn chosen(userdata: *mut c_void, _entry: *mut SDL_TrayEntry) {
 /// # Returns
 ///
 /// The C string.
-fn c_string(text: &str) -> CString {
+fn c_text(text: &str) -> CString {
     CString::new(text.replace('\0', "")).unwrap_or_default()
 }
 
-/// The icon in the system tray, removed when dropped.  It must be dropped before `SDL3` shuts
-/// down.
-pub(crate) struct SdlTray {
-    tray: *mut SDL_Tray,
-    menu: *mut SDL_TrayMenu,
-    /// The top-level entries, in order; a submenu's go away with the entry that opens it.
-    entries: Vec<*mut SDL_TrayEntry>,
-    /// What the entries' callbacks point to.  Each is allocated on its own, so that it stays
-    /// where it is as the list grows.
-    targets: Vec<Rc<Choice>>,
-    choices: Choices,
-    waker: Option<Waker>,
-    /// What shows now.
-    shown: TrayContent,
-}
-
-impl SdlTray {
-    /// Shows an icon in the tray.
-    ///
-    /// # Arguments
-    ///
-    /// * `content` - The icon, tooltip, and menu.
-    /// * `waker` - Ends a wait for input.
-    ///
-    /// # Returns
-    ///
-    /// The tray.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::Image`] if the picture can't be loaded, or [`Error::Backend`] with the
-    /// `SDL3` message if there is no tray.
-    pub(crate) fn new(content: &TrayContent, waker: Option<Waker>) -> Result<Self, Error> {
-        let icon = load_surface(&content.icon).map_err(|m| Error::image(&content.icon, m))?;
-        let tooltip = c_string(&content.tooltip);
-
-        // SAFETY: the surface and the string live through the call, which copies both.  The
-        // window system calls this on the main thread, with `SDL3`'s video subsystem running.
-        let tray = unsafe { SDL_CreateTray(icon.raw(), tooltip.as_ptr()) };
-
-        if tray.is_null() {
-            return Err(Error::backend(sdl3::get_error().to_string()));
-        }
-
-        // SAFETY: the tray was just created and has no menu yet.
-        let menu = unsafe { SDL_CreateTrayMenu(tray) };
-        let mut tray = Self {
-            tray,
-            menu,
-            entries: Vec::new(),
-            targets: Vec::new(),
-            choices: Choices::default(),
-            waker,
-            shown: content.clone(),
-        };
-
-        if menu.is_null() {
-            return Err(Error::backend(sdl3::get_error().to_string()));
-        }
-
-        tray.fill(&content.items);
-        Ok(tray)
-    }
-
-    /// Changes what shows.
-    ///
-    /// # Arguments
-    ///
-    /// * `content` - The icon, tooltip, and menu to show.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::Image`] if the picture can't be loaded; the old one stays, and the rest
-    /// is changed.
-    pub(crate) fn update(&mut self, content: &TrayContent) -> Result<(), Error> {
-        // Even when the items are the same: a check mark flips when its entry is chosen, whatever
-        // the application makes of it.
-        self.fill(&content.items);
-
-        if content.tooltip != self.shown.tooltip {
-            let tooltip = c_string(&content.tooltip);
-
-            // SAFETY: the tray exists until `self` is dropped; the string is copied.
-            unsafe { SDL_SetTrayTooltip(self.tray, tooltip.as_ptr()) };
-        }
-
-        let old = std::mem::replace(&mut self.shown, content.clone());
-
-        if content.icon != old.icon {
-            let icon = match load_surface(&content.icon) {
-                Ok(icon) => icon,
-                Err(message) => return Err(Error::image(&content.icon, message)),
-            };
-            let icon: *mut SDL_Surface = icon.raw();
-
-            // SAFETY: the tray exists until `self` is dropped, and the surface until the end of
-            // this block; the picture is copied.
-            unsafe { SDL_SetTrayIcon(self.tray, icon) };
-        }
-
-        Ok(())
-    }
-
-    /// Returns what the user chose since the last call.
-    ///
-    /// # Returns
-    ///
-    /// The actions, in order.
-    pub(crate) fn take_choices(&mut self) -> Vec<ActionId> {
-        self.choices.take()
-    }
-
-    /// Replaces the menu's entries.
-    ///
-    /// # Arguments
-    ///
-    /// * `items` - The new items.
-    fn fill(&mut self, items: &[TrayItem]) {
-        for entry in self.entries.drain(..) {
-            // SAFETY: the entry is in the menu, and is forgotten here.  No menu callback is
-            // running: they run only while the window system waits for events.
-            unsafe { SDL_RemoveTrayEntry(entry) };
-        }
-
-        // No entry points to these any more.
-        self.targets.clear();
-        self.entries = self.insert(self.menu, items);
-    }
-
-    /// Adds items to the end of a menu.
-    ///
-    /// # Arguments
-    ///
-    /// * `menu` - The menu, or a submenu.
-    /// * `items` - The items.
-    ///
-    /// # Returns
-    ///
-    /// The entries added.  One that `SDL3` refuses, for lack of memory, is left out.
-    fn insert(&mut self, menu: *mut SDL_TrayMenu, items: &[TrayItem]) -> Vec<*mut SDL_TrayEntry> {
-        let mut entries = Vec::with_capacity(items.len());
-
-        for item in items {
-            let (label, flags) = match item {
-                TrayItem::Command {
-                    label,
-                    enabled,
-                    checked,
-                    ..
-                } => {
-                    let mut flags = match checked {
-                        None => SDL_TRAYENTRY_BUTTON,
-                        Some(false) => SDL_TRAYENTRY_CHECKBOX,
-                        Some(true) => SDL_TRAYENTRY_CHECKBOX | SDL_TRAYENTRY_CHECKED,
-                    };
-
-                    if !enabled {
-                        flags |= SDL_TRAYENTRY_DISABLED;
-                    }
-
-                    (Some(c_string(label)), flags)
-                }
-                TrayItem::Submenu { label, .. } => (Some(c_string(label)), SDL_TRAYENTRY_SUBMENU),
-                // `SDL3` draws an entry without a label as a divider.
-                _ => (None, SDL_TRAYENTRY_BUTTON),
-            };
-            let label = label.as_ref().map_or(std::ptr::null(), |l| l.as_ptr());
-
-            // SAFETY: the menu belongs to the tray, which exists; the label is null or a string
-            // that lives through the call, which copies it.
-            let entry = unsafe { SDL_InsertTrayEntryAt(menu, -1, label, flags) };
-
-            if entry.is_null() {
-                log::warn!(
-                    target: crate::LOG_TARGET,
-                    "[tray::insert] Could not add a menu entry: {}",
-                    sdl3::get_error()
-                );
-                continue;
-            }
-
-            entries.push(entry);
-
-            match item {
-                TrayItem::Command {
-                    action: Some(action),
-                    ..
-                } => {
-                    let target = Rc::new(Choice {
-                        action: *action,
-                        choices: Rc::clone(&self.choices),
-                        waker: self.waker.clone(),
-                    });
-                    let userdata = Rc::as_ptr(&target).cast_mut().cast::<c_void>();
-
-                    self.targets.push(target);
-                    // SAFETY: the entry was just added.  The target doesn't move and is kept until the
-                    // entry is removed (`fill`) or the tray destroyed (`drop`).
-                    unsafe { SDL_SetTrayEntryCallback(entry, Some(chosen), userdata) };
-                }
-                TrayItem::Submenu { items, .. } => {
-                    // SAFETY: the entry was just added as a submenu entry and has no submenu yet.
-                    let submenu = unsafe { SDL_CreateTraySubmenu(entry) };
-
-                    if !submenu.is_null() {
-                        self.insert(submenu, items);
-                    }
-                }
-                _ => {}
-            }
-        }
-
-        entries
-    }
-}
-
-impl Drop for SdlTray {
-    /// Takes the icon out of the tray.
-    fn drop(&mut self) {
-        // SAFETY: the tray was created by `new` and is destroyed only here, with its menu, before
-        // the callbacks' targets are freed and before `SDL3` shuts down (see `Sdl3Windows`).
-        unsafe { SDL_DestroyTray(self.tray) };
-    }
-}
-
-/// Returns whether the system has a tray.
+/// Returns `SDL3`'s last error message.
 ///
 /// # Returns
 ///
-/// `true` on macOS and Windows, and on Linux and BSD when the libraries `SDL3` shows status icons
-/// with are installed; `false` with a video driver that has no display.
-pub(crate) fn is_supported() -> bool {
-    // SAFETY: returns null or a string that `SDL3` keeps while the video subsystem runs, which is
-    // read here at once.
-    let driver = unsafe {
-        let name = sdl3::sys::video::SDL_GetCurrentVideoDriver();
-
-        if name.is_null() {
-            return false;
-        }
-
-        std::ffi::CStr::from_ptr(name).to_bytes().to_vec()
-    };
-
-    !matches!(driver.as_slice(), b"dummy" | b"offscreen") && has_libraries()
+/// The message.
+fn sdl_error() -> String {
+    // SAFETY: `SDL_GetError` always returns a valid, NUL-terminated string owned by `SDL3`.
+    unsafe { CStr::from_ptr(sdl3::sys::error::SDL_GetError()) }
+        .to_string_lossy()
+        .into_owned()
 }
 
-/// Returns whether the system's own tray can be used: always, on macOS and Windows.
-#[cfg(any(target_os = "macos", target_os = "windows"))]
-fn has_libraries() -> bool {
-    true
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-/// Returns whether the libraries `SDL3` shows status icons with can be loaded.  They stay loaded:
-/// GTK can't be unloaded safely, and the tray needs them next.
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
-fn has_libraries() -> bool {
-    use std::sync::OnceLock;
+    #[test]
+    fn command_flags_follow_the_item() {
+        assert_eq!(
+            command_flags(true, false, false).0,
+            SDL_TrayEntryFlags::BUTTON.0
+        );
+        assert_eq!(
+            command_flags(false, false, false).0,
+            SDL_TrayEntryFlags::BUTTON.0 | SDL_TrayEntryFlags::DISABLED.0
+        );
+        assert_eq!(
+            command_flags(true, true, true).0,
+            SDL_TrayEntryFlags::CHECKBOX.0 | SDL_TrayEntryFlags::CHECKED.0
+        );
+        assert_eq!(
+            command_flags(true, true, false).0,
+            SDL_TrayEntryFlags::CHECKBOX.0
+        );
+    }
 
-    /// The names `SDL3` tries, GTK first; one of each row is needed.
-    #[cfg(target_os = "openbsd")]
-    const LIBRARIES: [&[&std::ffi::CStr]; 2] = [
-        &[c"libgtk-3.so"],
-        &[c"libayatana-appindicator3.so", c"libappindicator3.so"],
-    ];
-    #[cfg(not(target_os = "openbsd"))]
-    const LIBRARIES: [&[&std::ffi::CStr]; 2] = [
-        &[c"libgtk-3.so.0"],
-        &[c"libayatana-appindicator3.so.1", c"libappindicator3.so.1"],
-    ];
+    #[test]
+    fn text_for_sdl_drops_nul_characters() {
+        assert_eq!(c_text("Sync\0 Tool").as_bytes(), b"Sync Tool");
+    }
 
-    static FOUND: OnceLock<bool> = OnceLock::new();
+    #[test]
+    fn a_choice_is_queued_and_wakes_the_loop() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicUsize, Ordering};
 
-    *FOUND.get_or_init(|| {
-        LIBRARIES.iter().all(|names| {
-            names.iter().any(|name| {
-                // SAFETY: the name is a C string; loading these libraries only runs their own
-                // initializers, as `SDL3` does when it creates a tray.
-                unsafe { !sdl3::sys::loadso::SDL_LoadObject(name.as_ptr()).is_null() }
-            })
-        })
-    })
+        let woken = Arc::new(AtomicUsize::new(0));
+        let counter = Arc::clone(&woken);
+        let chosen = Chosen::default();
+        let target = Rc::new(EntryTarget {
+            action: "pause".to_string(),
+            chosen: Rc::clone(&chosen),
+            wake: Some(Arc::new(move || {
+                counter.fetch_add(1, Ordering::SeqCst);
+            })),
+        });
+        let userdata = Rc::as_ptr(&target).cast_mut().cast::<c_void>();
+
+        // SAFETY: the target outlives the call; the entry isn't read.
+        unsafe { entry_chosen(userdata, std::ptr::null_mut()) };
+
+        assert_eq!(*chosen.borrow(), ["pause"]);
+        assert_eq!(woken.load(Ordering::SeqCst), 1);
+    }
 }

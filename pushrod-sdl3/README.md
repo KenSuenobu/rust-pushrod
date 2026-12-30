@@ -26,7 +26,7 @@ Run the reference application from the repository root:
 cargo run -p pushrod-sdl3 --example contacts_sdl3
 ```
 
-The `sync_tool` example keeps running in the system tray after its window closes:
+A sample sync tool shows a tray icon (SDL3 only) and keeps running with its window closed:
 
 ```bash
 cargo run -p pushrod-sdl3 --example sync_tool

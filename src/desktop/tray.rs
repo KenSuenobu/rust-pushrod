@@ -1,4 +1,3 @@
-// Tray
 // Pushrod
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -13,521 +12,452 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! # Tray icon
+//! A tray icon: how an application that keeps running in the background (a sync tool, a timer, a
+//! monitor, a chat client) stays within reach while its window is closed.
 //!
-//! A [`Tray`] is an icon in the system tray (the notification area on Windows, the menu bar on
-//! macOS, the status icons on Linux) with a menu, so that a program can be reached while all its
-//! windows are closed.
+//! The tray lives outside the application's window, where the operating system is in charge, so
+//! Pushrod works with the system there and supplies its own artwork where it can:
 //!
-//! The tray has an [`Engine`](crate::engine::Engine) of its own, without a window.  Its actions
-//! are what the menu runs, and its timers and [`Sender`](crate::engine::Sender) keep working
-//! while no window is open:
+//! * The icon is the application's own artwork, an image resource or file, given at 1x and 2x so
+//!   it is sharp at every scale factor ([`TrayIcon`]).  [`Tray::set_icon`] changes it, to show a
+//!   status (syncing, paused, error).
+//! * The menu is built from the same [`MenuItem`]s as the application's other menus, so its items
+//!   are bound to the application's actions by name.  Choosing an item triggers the registered
+//!   [`Action`](crate::action::Action) of that name
+//!   ([`EngineEvent::ActionInvoked`](crate::event::EngineEvent::ActionInvoked), and its
+//!   `on_action` callbacks), and emits [`Event::Triggered`](crate::event::Event::Triggered) with
+//!   the name either way.
+//! * A backend that reports clicks on the icon delivers them as
+//!   [`EngineEvent::TrayClicked`](crate::event::EngineEvent::TrayClicked) and
+//!   [`EngineEvent::TrayDoubleClicked`](crate::event::EngineEvent::TrayDoubleClicked).
+//!
+//! | Backend | Tray |
+//! |---|---|
+//! | `pushrod-sdl3` | Shown with `SDL3`'s tray API; the menu is the system's tray menu, built from the same items, because `SDL3` (3.4) reports no left click on the icon |
+//! | `pushrod-sdl2` | Not supported: [`Tray::is_supported`] is `false` |
+//! | Headless | Recorded, for tests; supported when the test turns it on |
+//!
+//! On Linux, tray support varies by desktop (some hide status icons without an extension).
+//! [`Tray::is_supported`] tells an application whether the icon is shown, so it can keep its
+//! window open instead.
 //!
 //! ```text
-//!   MenuResource           the menu: labels, separators, submenus, action names
-//!     + Engine's actions   label, enabled and checked state, on_action callbacks
-//!     = the tray's menu    choosing an item triggers its action
+//!   Tray::new(icon, tooltip)      the application's artwork and tooltip
+//!     -> Tray::set_menu(items)    the menu, from menu resources
+//!     -> Engine::set_tray(tray)   the run loop gives it to the backend
+//!     -> Tray::is_supported()     whether the icon is showing
+//!     -> Tray::set_icon(icon)     a status change; shown on the next frame
 //! ```
-//!
-//! Open it with [`App::open_tray`](crate::window::App::open_tray) from a callback, or with the
-//! backend crate's `Application::open_tray` before the loop runs.  Keep a clone of the `Tray` in
-//! the application state to change the icon from any callback.
-//!
-//! The system draws the menu.  [`EngineEvent::ActionInvoked`](crate::event::EngineEvent) reports
-//! each choice, as it does for any control bound to an action.
 //!
 //! # Examples
 //!
 //! ```rust
-//! use pushrod::action::Action;
-//! use pushrod::desktop::tray::Tray;
-//! use pushrod::form::{MenuItem, MenuKind, MenuResource};
-//! use pushrod::prelude::*;
+//! use pushrod::backend::headless::HeadlessBackend;
+//! use pushrod::desktop::{Tray, TrayIcon};
+//! use pushrod::engine::Engine;
+//! use pushrod::form::MenuItem;
+//! use pushrod::geometry::size;
+//! use pushrod::input::InputEvent;
 //!
-//! // The tray's engine draws nothing, so its size doesn't matter.
-//! let mut engine: Engine<u32> = Engine::new(size(1, 1), 30);
-//! let pause = engine.add_action(Action::new("Pause syncing").named("pause"));
+//! let tray = Tray::new(
+//!     TrayIcon::new("assets/sync.png").with_high_density("assets/sync@2x.png"),
+//!     "Sync Tool",
+//! );
 //!
-//! engine.on_action(pause, |pauses, _ui| *pauses += 1);
+//! tray.set_menu(vec![
+//!     MenuItem::command("Pause syncing", "pause"),
+//!     MenuItem::Separator,
+//!     MenuItem::command("Quit", "quit"),
+//! ]);
 //!
-//! let tray = Tray::new("assets/tray/idle.png", "Sync Tool").menu(MenuResource::new(
-//!     MenuKind::Context,
-//!     vec![
-//!         MenuItem::command("Pause syncing", "pause"),
-//!         MenuItem::Separator,
-//!         MenuItem::command("Quit", "quit"),
-//!     ],
-//! ));
+//! let mut engine: Engine<()> = Engine::new(size(320, 200), 30);
 //!
-//! // Later, from any callback:
-//! tray.set_icon("assets/tray/paused.png");
+//! engine.set_tray(tray.clone());
+//!
+//! let mut backend = HeadlessBackend::new(size(320, 200));
+//!
+//! backend.tray_supported = true;
+//! backend.push_event(InputEvent::Quit);
+//! engine.run(&mut backend, ());
+//!
+//! assert!(tray.is_supported());
+//! assert_eq!(backend.tray_tooltip.as_deref(), Some("Sync Tool"));
 //! ```
 
-use crate::action::{ActionId, Actions};
-use crate::backend::{Backend, Waker};
-use crate::color::Color;
-use crate::event::{EngineEvent, EventMask};
-use crate::form::{MenuItem, MenuResource};
-use crate::geometry::{Rect, Size};
-use crate::input::{InputEvent, TextInputPurpose};
-use crate::paint::{CachePolicy, Painter, parse_mnemonic};
-use crate::widget::WidgetId;
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::rc::Rc;
-use std::time::Duration;
 
-thread_local! {
-    /// Asks the current application's window system whether there is a tray.
-    static SUPPORTED: Cell<fn() -> bool> = const { Cell::new(|| false) };
-}
+use crate::form::MenuItem;
 
-/// Notes how to ask the application's window system for a tray, for [`Tray::is_supported`].
+/// The scale factor from which a tray icon's high-density image is used.
+const HIGH_DENSITY_SCALE: f32 = 1.5;
+
+/// A tray icon's artwork: an image at 1x, and optionally the same picture drawn at twice the
+/// size for high-density displays.
 ///
-/// # Arguments
+/// Each image is named the way every Pushrod image is: a file path, or a key from
+/// [`image_data`](crate::image_data) for an image resource.  The backend picks the image for the
+/// display's scale factor with [`TrayIcon::image_for_scale`].
 ///
-/// * `supported` - The window system's `supports_tray`.
-pub(crate) fn set_support(supported: fn() -> bool) {
-    SUPPORTED.set(supported);
-}
-
-/// What a [`Tray`] and its clones share.
-#[derive(Debug, Default)]
-struct Shared {
-    icon: String,
-    tooltip: String,
-    items: Vec<MenuItem>,
-    /// Whether [`Tray::close`] was called since the tray was opened.
-    closed: bool,
-}
-
-/// An icon in the system tray, with a tooltip and a menu.
+/// ```rust
+/// use pushrod::desktop::TrayIcon;
 ///
-/// It is a handle: clones name the same icon, so the application state can keep one while the
-/// application shows it.  An application has one tray icon at a time.  See the
-/// [module documentation](self) for an example.
-#[derive(Debug, Clone)]
-pub struct Tray {
-    shared: Rc<RefCell<Shared>>,
+/// let icon = TrayIcon::new("assets/sync.png").with_high_density("assets/sync@2x.png");
+///
+/// assert_eq!(icon.image_for_scale(1.0), "assets/sync.png");
+/// assert_eq!(icon.image_for_scale(2.0), "assets/sync@2x.png");
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TrayIcon {
+    /// The image at 1x.
+    image: String,
+    /// The image at 2x, if there is one.
+    high_density: Option<String>,
 }
 
-impl Tray {
-    /// Describes a tray icon without a menu.  Nothing shows until it is opened.
+impl TrayIcon {
+    /// Builds a tray icon from one image, used at every scale factor.
     ///
     /// # Arguments
     ///
-    /// * `icon` - The picture: an image file's path, an image resource's
-    ///   [`key`](crate::resource::ImageHandle::key), or an [`image_data`](crate::image_data) key.
-    ///   The system scales it to its tray, so give one square picture big enough for a 2x
-    ///   display: 44 by 44 pixels on macOS, 32 by 32 or more elsewhere.
-    /// * `tooltip` - The text shown while the pointer rests on the icon.  Linux shows none.
+    /// * `image` - The image at 1x: a file path, or an [`image_data`](crate::image_data) key.
+    ///
+    /// # Returns
+    ///
+    /// The icon.
+    pub fn new(image: &str) -> Self {
+        Self {
+            image: image.to_string(),
+            high_density: None,
+        }
+    }
+
+    /// Adds the image drawn at twice the size, used on displays with a scale factor of 1.5 or
+    /// more, so the icon stays sharp there.
+    ///
+    /// # Arguments
+    ///
+    /// * `image` - The image at 2x: a file path, or an [`image_data`](crate::image_data) key.
+    ///
+    /// # Returns
+    ///
+    /// The icon.
+    pub fn with_high_density(mut self, image: &str) -> Self {
+        self.high_density = Some(image.to_string());
+        self
+    }
+
+    /// Returns the image to show on a display with the given scale factor: the high-density
+    /// image from a scale of 1.5, when there is one, and the 1x image otherwise.
+    ///
+    /// # Arguments
+    ///
+    /// * `scale` - Physical pixels per logical pixel.
+    ///
+    /// # Returns
+    ///
+    /// The image's name.
+    pub fn image_for_scale(&self, scale: f32) -> &str {
+        match &self.high_density {
+            Some(image) if scale >= HIGH_DENSITY_SCALE => image,
+            _ => &self.image,
+        }
+    }
+}
+
+/// What a [`Tray`] handle shares with its clones.
+#[derive(Debug)]
+struct TrayState {
+    /// The artwork.
+    icon: TrayIcon,
+    /// The text shown when the pointer rests on the icon.
+    tooltip: String,
+    /// The menu's items.
+    menu: Vec<MenuItem>,
+    /// Whether the backend showed the icon the last time it was given the tray.
+    supported: bool,
+    /// Whether something changed since the backend was last given the tray.
+    changed: bool,
+}
+
+/// An icon in the system tray, with Pushrod's own artwork, a tooltip, and a menu.  See the
+/// [module documentation](self).
+///
+/// A `Tray` is a handle: its clones share one icon, so an application keeps a clone (in a
+/// callback, a timer, its state) and calls [`Tray::set_icon`] when its status changes.  Give one
+/// clone to the window with [`Engine::set_tray`](crate::engine::Engine::set_tray) or
+/// [`Ui::set_tray`](crate::engine::Ui::set_tray); the run loop shows the tray, and every change,
+/// before the next frame.  A tray belongs to one window.
+#[derive(Clone)]
+pub struct Tray {
+    shared: Rc<RefCell<TrayState>>,
+}
+
+impl std::fmt::Debug for Tray {
+    /// Formats the tray's icon, tooltip, menu size, and support for debugging.
+    ///
+    /// # Arguments
+    ///
+    /// * `f` - The formatter.
+    ///
+    /// # Returns
+    ///
+    /// The formatting result.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let state = self.shared.borrow();
+
+        f.debug_struct("Tray")
+            .field("icon", &state.icon)
+            .field("tooltip", &state.tooltip)
+            .field("menu_items", &state.menu.len())
+            .field("supported", &state.supported)
+            .finish()
+    }
+}
+
+impl Tray {
+    /// Builds a tray icon with no menu.  It is shown once given to a window with
+    /// [`Engine::set_tray`](crate::engine::Engine::set_tray).
+    ///
+    /// # Arguments
+    ///
+    /// * `icon` - The application's artwork.
+    /// * `tooltip` - The text shown when the pointer rests on the icon (not every system shows
+    ///   it).
     ///
     /// # Returns
     ///
     /// The tray.
-    pub fn new(icon: impl Into<String>, tooltip: impl Into<String>) -> Self {
+    pub fn new(icon: TrayIcon, tooltip: &str) -> Self {
         Self {
-            shared: Rc::new(RefCell::new(Shared {
-                icon: icon.into(),
-                tooltip: tooltip.into(),
-                ..Shared::default()
+            shared: Rc::new(RefCell::new(TrayState {
+                icon,
+                tooltip: tooltip.to_string(),
+                menu: Vec::new(),
+                supported: false,
+                changed: true,
             })),
         }
     }
 
-    /// Sets the menu a click on the icon opens.
-    ///
-    /// Each command names an action of the tray's engine
-    /// ([`Action::named`](crate::action::Action::named)) and follows it: the item shows the
-    /// action's label, and is enabled and checked as the action is.  A command whose action the
-    /// engine doesn't have is shown disabled.
+    /// Changes the artwork, for a status change (syncing, paused, error).  The run loop shows it
+    /// before the next frame.
     ///
     /// # Arguments
     ///
-    /// * `menu` - The menu, built in code or loaded from a resource file
-    ///   ([`Resources::menu`](crate::resource::Resources::menu)).
-    ///
-    /// # Returns
-    ///
-    /// The tray.
-    pub fn menu(self, menu: MenuResource) -> Self {
-        self.shared.borrow_mut().items = menu.items;
-        self
+    /// * `icon` - The new artwork.
+    pub fn set_icon(&self, icon: TrayIcon) {
+        let mut state = self.shared.borrow_mut();
+
+        if state.icon != icon {
+            state.icon = icon;
+            state.changed = true;
+        }
     }
 
-    /// Returns whether the icon can be shown, so an application without a tray can keep a window
-    /// open instead.  Ask after creating the application.
-    ///
-    /// # Returns
-    ///
-    /// `false` with a backend that has no tray (`pushrod-sdl2`), on a system without one, and
-    /// before an application exists.  On Linux it is `true` when the libraries for status icons
-    /// are installed; a desktop that hides those icons, such as GNOME without an extension, can't
-    /// be told apart.
-    pub fn is_supported() -> bool {
-        SUPPORTED.get()()
-    }
-
-    /// Changes the picture, for example to show that the program is paused.
-    ///
-    /// If the picture can't be loaded, the icon stays as it was and the tray's engine gets
-    /// [`EngineEvent::Error`].
-    ///
-    /// # Arguments
-    ///
-    /// * `icon` - The picture, as in [`Tray::new`].
-    pub fn set_icon(&self, icon: impl Into<String>) {
-        self.shared.borrow_mut().icon = icon.into();
-    }
-
-    /// Changes the text shown while the pointer rests on the icon.
+    /// Changes the tooltip.  The run loop shows it before the next frame.
     ///
     /// # Arguments
     ///
     /// * `tooltip` - The new text.
-    pub fn set_tooltip(&self, tooltip: impl Into<String>) {
-        self.shared.borrow_mut().tooltip = tooltip.into();
+    pub fn set_tooltip(&self, tooltip: &str) {
+        let mut state = self.shared.borrow_mut();
+
+        if state.tooltip != tooltip {
+            state.tooltip = tooltip.to_string();
+            state.changed = true;
+        }
     }
 
-    /// Takes the icon out of the tray, which ends the tray's engine.  The tray can be opened again
-    /// with a new engine.
-    pub fn close(&self) {
-        self.shared.borrow_mut().closed = true;
-    }
-
-    /// Returns whether [`Tray::close`] was called since the tray was opened.
-    ///
-    /// # Returns
-    ///
-    /// `true` if the icon should go away.
-    pub(crate) fn is_closed(&self) -> bool {
-        self.shared.borrow().closed
-    }
-
-    /// Forgets an earlier [`Tray::close`], as the tray opens.
-    pub(crate) fn reopen(&self) {
-        self.shared.borrow_mut().closed = false;
-    }
-
-    /// Works out what the system should show now.
+    /// Replaces the menu.  Use the items of a menu resource
+    /// ([`MenuResource::items`](crate::form::MenuResource::items)) to share the application's
+    /// other menus.  Choosing a command triggers the registered action of its `action` name; a
+    /// disabled command can't be chosen; a check item's mark flips each time it is chosen.
     ///
     /// # Arguments
     ///
-    /// * `actions` - The actions of the tray's engine.
+    /// * `items` - The menu's items, top to bottom.
+    pub fn set_menu(&self, items: Vec<MenuItem>) {
+        let mut state = self.shared.borrow_mut();
+
+        if state.menu != items {
+            state.menu = items;
+            state.changed = true;
+        }
+    }
+
+    /// Returns the artwork.
     ///
     /// # Returns
     ///
-    /// The icon, tooltip, and menu.
-    pub(crate) fn content(&self, actions: &Actions) -> TrayContent {
-        let shared = self.shared.borrow();
+    /// The icon last set.
+    pub fn icon(&self) -> TrayIcon {
+        self.shared.borrow().icon.clone()
+    }
 
-        TrayContent {
-            icon: shared.icon.clone(),
-            tooltip: shared.tooltip.clone(),
-            items: resolve(&shared.items, actions),
-        }
+    /// Returns the tooltip.
+    ///
+    /// # Returns
+    ///
+    /// The text last set.
+    pub fn tooltip(&self) -> String {
+        self.shared.borrow().tooltip.clone()
+    }
+
+    /// Returns the menu's items.
+    ///
+    /// # Returns
+    ///
+    /// The items last set; empty when the tray has no menu.
+    pub fn menu(&self) -> Vec<MenuItem> {
+        self.shared.borrow().menu.clone()
+    }
+
+    /// Returns whether the icon is showing in the system tray.
+    ///
+    /// It is `false` on a backend without a tray (`pushrod-sdl2`), on a desktop without one (some
+    /// Linux desktops hide status icons without an extension), and until the run loop has given
+    /// the tray to the backend.  A tray given with
+    /// [`Engine::set_tray`](crate::engine::Engine::set_tray) before the loop starts is shown
+    /// before the `on_start` callbacks run, so they can read it and keep the window open when it
+    /// is `false`.  [`EngineEvent::TrayUpdated`](crate::event::EngineEvent::TrayUpdated) reports
+    /// it too.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the icon is showing.
+    pub fn is_supported(&self) -> bool {
+        self.shared.borrow().supported
+    }
+
+    /// Takes the changed flag: whether the backend must be given the tray again.
+    ///
+    /// # Returns
+    ///
+    /// `true` once after each change.
+    pub(crate) fn take_changed(&self) -> bool {
+        std::mem::take(&mut self.shared.borrow_mut().changed)
+    }
+
+    /// Marks the tray changed, so the next pass gives it to the backend.
+    pub(crate) fn mark_changed(&self) {
+        self.shared.borrow_mut().changed = true;
+    }
+
+    /// Records whether the backend showed the icon.
+    ///
+    /// # Arguments
+    ///
+    /// * `supported` - What the backend answered.
+    pub(crate) fn set_supported(&self, supported: bool) {
+        self.shared.borrow_mut().supported = supported;
+    }
+
+    /// Returns whether the menu has an enabled command with the given action name, at any depth,
+    /// so a stale choice (an item removed or disabled since the menu opened) is ignored.
+    ///
+    /// # Arguments
+    ///
+    /// * `action` - The action name.
+    ///
+    /// # Returns
+    ///
+    /// `true` if such a command exists.
+    pub(crate) fn has_enabled_command(&self, action: &str) -> bool {
+        has_enabled_command(&self.shared.borrow().menu, action)
     }
 }
 
-/// Gives each menu item the state of its action.
+/// Looks for an enabled command with the given action name in a list of items and their
+/// submenus.
 ///
 /// # Arguments
 ///
-/// * `items` - The menu's items.
-/// * `actions` - The actions of the tray's engine.
+/// * `items` - The items.
+/// * `name` - The action name.
 ///
 /// # Returns
 ///
-/// The items to show.
-fn resolve(items: &[MenuItem], actions: &Actions) -> Vec<TrayItem> {
-    items
-        .iter()
-        .map(|item| match item {
-            MenuItem::Command { label, action, .. } => {
-                let found = actions
-                    .find_by_name(action)
-                    .and_then(|action| actions.get(action));
-
-                TrayItem::Command {
-                    label: parse_mnemonic(found.map_or(label, |action| &action.label)).0,
-                    action: found.map(|action| action.id),
-                    enabled: found.is_some_and(|action| action.enabled),
-                    checked: found
-                        .filter(|action| action.checkable)
-                        .map(|action| action.checked),
-                }
-            }
-            MenuItem::Separator => TrayItem::Separator,
-            MenuItem::Submenu { label, items } => TrayItem::Submenu {
-                label: parse_mnemonic(label).0,
-                items: resolve(items, actions),
-            },
-        })
-        .collect()
-}
-
-/// What a backend shows in the system tray; see
-/// [`WindowSystem::show_tray`](crate::window::WindowSystem::show_tray).  Only a backend crate
-/// needs it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct TrayContent {
-    /// The picture: an [`image_data`](crate::image_data) key or a file's path.
-    pub icon: String,
-    /// The text shown while the pointer rests on the icon.
-    pub tooltip: String,
-    /// The menu, top to bottom; empty for an icon without one.
-    pub items: Vec<TrayItem>,
-}
-
-/// One item of the tray's menu, as a backend shows it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum TrayItem {
-    /// An item that runs an action.
-    #[non_exhaustive]
-    Command {
-        /// The text shown.
-        label: String,
-        /// The action to report when the user chooses the item
-        /// ([`WindowSystem::take_tray_choices`](crate::window::WindowSystem::take_tray_choices));
-        /// `None` if the tray's engine doesn't have it.
-        action: Option<ActionId>,
-        /// Whether the item can be chosen.
-        enabled: bool,
-        /// Whether a check mark shows; `None` for an item that never has one.
-        checked: Option<bool>,
-    },
-    /// A divider line.
-    Separator,
-    /// An item that opens a submenu.
-    #[non_exhaustive]
-    Submenu {
-        /// The text shown.
-        label: String,
-        /// The submenu's items.
-        items: Vec<TrayItem>,
-    },
-}
-
-/// The backend of a tray's engine, which has no window: it draws nothing and has no input.
-pub(crate) struct TrayBackend {
-    /// The icon the engine belongs to.
-    pub(crate) tray: Tray,
-    /// What the system was last told to show.
-    pub(crate) shown: TrayContent,
-    /// Whether the system's menu may differ from `shown`: choosing a check item flips the
-    /// system's check mark, whatever the action does.
-    pub(crate) stale: bool,
-    /// Wakes the loop from another thread.
-    pub(crate) waker: Option<Waker>,
-}
-
-impl Backend for TrayBackend {
-    /// Returns [`CachePolicy::TextureCache`]; nothing is cached.
-    ///
-    /// # Returns
-    ///
-    /// The policy.
-    fn cache_policy(&self) -> CachePolicy {
-        CachePolicy::TextureCache
-    }
-
-    /// Returns a size of one pixel.
-    ///
-    /// # Returns
-    ///
-    /// The size.
-    fn window_size(&self) -> Size {
-        Size::new(1, 1)
-    }
-
-    /// Does nothing: there is no window.
-    ///
-    /// # Arguments
-    ///
-    /// * `_size` - Ignored.
-    fn resize_window(&mut self, _size: Size) {}
-
-    /// Does nothing: there is no input.
-    ///
-    /// # Arguments
-    ///
-    /// * `_mask` - Ignored.
-    fn set_event_mask(&mut self, _mask: EventMask) {}
-
-    /// Does nothing: there is no text input.
-    ///
-    /// # Arguments
-    ///
-    /// * `_active` - Ignored.
-    /// * `_purpose` - Ignored.
-    fn set_text_input(&mut self, _active: bool, _purpose: TextInputPurpose) {}
-
-    /// Returns no input.
-    ///
-    /// # Arguments
-    ///
-    /// * `_wait` - Ignored: this returns at once.
-    ///
-    /// # Returns
-    ///
-    /// An empty list.
-    fn poll_events(&mut self, _wait: Option<Duration>) -> Vec<InputEvent> {
-        Vec::new()
-    }
-
-    /// Returns the window system's waker.
-    ///
-    /// # Returns
-    ///
-    /// The waker, if the window system has one.
-    fn waker(&self) -> Option<Waker> {
-        self.waker.clone()
-    }
-
-    /// Paints nothing.
-    ///
-    /// # Arguments
-    ///
-    /// * `_id` - Ignored.
-    /// * `_size` - Ignored.
-    /// * `_paint` - Never called.
-    fn paint_widget(
-        &mut self,
-        _id: WidgetId,
-        _size: Size,
-        _paint: &mut dyn FnMut(&mut dyn Painter),
-    ) {
-    }
-
-    /// Measures nothing.
-    ///
-    /// # Arguments
-    ///
-    /// * `_measure` - Never called.
-    fn measure(&mut self, _measure: &mut dyn FnMut(&mut dyn Painter)) {}
-
-    /// Draws nothing.
-    ///
-    /// # Arguments
-    ///
-    /// * `_clear` - Ignored.
-    fn begin_frame(&mut self, _clear: Color) {}
-
-    /// Draws nothing.
-    ///
-    /// # Arguments
-    ///
-    /// * `_id` - Ignored.
-    /// * `_source` - Ignored.
-    /// * `_dest` - Ignored.
-    fn draw_widget(&mut self, _id: WidgetId, _source: Rect, _dest: Rect) {}
-
-    /// Shows nothing.
-    fn present(&mut self) {}
-
-    /// Returns no notices.
-    ///
-    /// # Returns
-    ///
-    /// An empty list.
-    fn take_notices(&mut self) -> Vec<EngineEvent> {
-        Vec::new()
-    }
-
-    /// Returns no text: the clipboard belongs to the windows.
-    ///
-    /// # Returns
-    ///
-    /// `None`.
-    fn clipboard_text(&mut self) -> Option<String> {
-        None
-    }
-
-    /// Returns `false`.
-    ///
-    /// # Returns
-    ///
-    /// `false`.
-    fn has_clipboard_text(&mut self) -> bool {
-        false
-    }
-
-    /// Does nothing.
-    ///
-    /// # Arguments
-    ///
-    /// * `_text` - Ignored.
-    fn set_clipboard_text(&mut self, _text: &str) {}
-
-    /// Refuses: only a window opens addresses.
-    ///
-    /// # Arguments
-    ///
-    /// * `url` - The address.
-    ///
-    /// # Returns
-    ///
-    /// Always an error, which says what to do instead.
-    fn open_url(&mut self, url: &str) -> Result<(), String> {
-        Err(format!(
-            "the tray's engine can't open {url}; open it from a window's callback"
-        ))
-    }
+/// `true` if such a command exists.
+fn has_enabled_command(items: &[MenuItem], name: &str) -> bool {
+    items.iter().any(|item| match item {
+        MenuItem::Command {
+            action, enabled, ..
+        } => *enabled && action == name,
+        MenuItem::Submenu { items, .. } => has_enabled_command(items, name),
+        _ => false,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::action::Action;
-    use crate::form::MenuKind;
 
     #[test]
-    fn items_follow_their_actions() {
-        let mut actions = Actions::default();
-        let pause = actions.add(Action::new("_Resume").named("pause").checkable(true));
-        let tray = Tray::new("icon", "Tip").menu(MenuResource::new(
-            MenuKind::Context,
-            vec![
-                MenuItem::command("Pause", "pause"),
-                MenuItem::Separator,
-                MenuItem::submenu("_More", vec![MenuItem::command("_Lost", "missing")]),
-            ],
-        ));
+    fn icon_picks_the_image_for_the_scale() {
+        let plain = TrayIcon::new("a.png");
 
-        assert_eq!(
-            tray.content(&actions).items,
-            [
-                TrayItem::Command {
-                    label: "Resume".into(),
-                    action: Some(pause),
-                    enabled: true,
-                    checked: Some(true),
-                },
-                TrayItem::Separator,
-                TrayItem::Submenu {
-                    label: "More".into(),
-                    items: vec![TrayItem::Command {
-                        label: "Lost".into(),
-                        action: None,
-                        enabled: false,
-                        checked: None,
-                    }],
-                },
-            ]
-        );
+        assert_eq!(plain.image_for_scale(2.0), "a.png");
+
+        let both = plain.with_high_density("a@2x.png");
+
+        assert_eq!(both.image_for_scale(1.0), "a.png");
+        assert_eq!(both.image_for_scale(1.25), "a.png");
+        assert_eq!(both.image_for_scale(1.5), "a@2x.png");
+        assert_eq!(both.image_for_scale(3.0), "a@2x.png");
     }
 
     #[test]
-    fn clones_name_the_same_icon() {
-        let tray = Tray::new("idle", "Idle");
-        let kept = tray.clone();
+    fn clones_share_one_tray() {
+        let tray = Tray::new(TrayIcon::new("idle.png"), "Sync");
+        let clone = tray.clone();
 
-        kept.set_icon("paused");
-        kept.set_tooltip("Paused");
+        assert!(tray.take_changed());
+        clone.set_icon(TrayIcon::new("syncing.png"));
+        clone.set_tooltip("Syncing");
 
-        let content = tray.content(&Actions::default());
+        assert_eq!(tray.icon(), TrayIcon::new("syncing.png"));
+        assert_eq!(tray.tooltip(), "Syncing");
+        assert!(tray.take_changed());
+        assert!(!tray.take_changed());
+    }
 
-        assert_eq!((&*content.icon, &*content.tooltip), ("paused", "Paused"));
+    #[test]
+    fn setting_the_same_value_changes_nothing() {
+        let tray = Tray::new(TrayIcon::new("idle.png"), "Sync");
+
+        tray.take_changed();
+        tray.set_icon(TrayIcon::new("idle.png"));
+        tray.set_tooltip("Sync");
+        tray.set_menu(Vec::new());
+
+        assert!(!tray.take_changed());
+    }
+
+    #[test]
+    fn finds_enabled_commands_in_submenus_only() {
+        let tray = Tray::new(TrayIcon::new("idle.png"), "Sync");
+
+        tray.set_menu(vec![
+            MenuItem::command("Pause", "pause"),
+            MenuItem::command("Resume", "resume").with_enabled(false),
+            MenuItem::Separator,
+            MenuItem::submenu("More", vec![MenuItem::command("Settings…", "settings")]),
+        ]);
+
+        assert!(tray.has_enabled_command("pause"));
+        assert!(tray.has_enabled_command("settings"));
+        assert!(!tray.has_enabled_command("resume"));
+        assert!(!tray.has_enabled_command("quit"));
+    }
+
+    #[test]
+    fn unsupported_until_a_backend_shows_it() {
+        let tray = Tray::new(TrayIcon::new("idle.png"), "Sync");
+
+        assert!(!tray.is_supported());
+        tray.set_supported(true);
+        assert!(tray.is_supported());
+        assert!(format!("{tray:?}").contains("supported: true"));
     }
 }

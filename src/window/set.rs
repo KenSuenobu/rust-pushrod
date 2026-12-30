@@ -17,9 +17,7 @@
 //! [`WindowSystem`] a backend crate implements to open windows and collect their input.
 
 use super::{AppLink, Request, WindowId, WindowInfo, WindowOptions};
-use crate::action::ActionId;
-use crate::backend::{Backend, Waker};
-use crate::desktop::tray::{Tray, TrayBackend, TrayContent, set_support};
+use crate::backend::Backend;
 use crate::engine::{Engine, EventQueue};
 use crate::error::Error;
 use crate::event::{EngineEvent, Event, EventMask};
@@ -77,65 +75,6 @@ pub trait WindowSystem {
     ///
     /// `true` if the user asked the whole application to quit.
     fn collect(&mut self, wait: Option<Duration>, live: &mut LiveEvents<'_>) -> bool;
-
-    /// Returns whether the system has a tray to show an icon in, which
-    /// [`Tray::is_supported`] reports.  A window system that returns `true` implements the other
-    /// tray methods too.
-    ///
-    /// # Returns
-    ///
-    /// `false` unless the window system says otherwise.
-    fn supports_tray() -> bool
-    where
-        Self: Sized,
-    {
-        false
-    }
-
-    /// Shows the application's tray icon, or changes the one that shows.  It is called again
-    /// after each change, and after each choice from the menu.
-    ///
-    /// # Arguments
-    ///
-    /// * `content` - The icon, tooltip, and menu to show from now on.
-    ///
-    /// # Returns
-    ///
-    /// `Ok` once it shows.
-    ///
-    /// # Errors
-    ///
-    /// Returns why it can't be shown.  A picture that can't be loaded leaves the old one, with
-    /// the rest changed.
-    fn show_tray(&mut self, content: &TrayContent) -> Result<(), Error> {
-        let _ = content;
-
-        Err(Error::backend("this backend has no system tray"))
-    }
-
-    /// Takes the tray icon away.
-    fn hide_tray(&mut self) {}
-
-    /// Returns what the user chose from the tray's menu since the last call, during
-    /// [`WindowSystem::collect`].
-    ///
-    /// # Returns
-    ///
-    /// The actions of the chosen items, in order.
-    fn take_tray_choices(&mut self) -> Vec<ActionId> {
-        Vec::new()
-    }
-
-    /// Returns a function other threads call to end a [`WindowSystem::collect`] wait early, for
-    /// the tray's engine, which has no window to wake.
-    ///
-    /// # Returns
-    ///
-    /// The waker, or `None` if the window system can't be woken: the tray's engine then notices
-    /// what other threads send within a second.
-    fn waker(&self) -> Option<Waker> {
-        None
-    }
 }
 
 /// How the loop hands events to the application.
@@ -147,43 +86,12 @@ enum Style {
     Events,
 }
 
-/// What an engine of the application runs on.
-enum Surface<B> {
-    /// A window.
-    Window(B),
-    /// The tray icon.
-    Tray(TrayBackend),
-}
-
-impl<B: Backend> Surface<B> {
-    /// Returns the backend, whichever it is.
-    fn backend(&mut self) -> &mut dyn Backend {
-        match self {
-            Surface::Window(backend) => backend,
-            Surface::Tray(backend) => backend,
-        }
-    }
-
-    /// Returns the current time, as the backend tells it.
-    fn now(&self) -> Instant {
-        match self {
-            Surface::Window(backend) => backend.now(),
-            Surface::Tray(backend) => backend.now(),
-        }
-    }
-
-    /// Returns whether this is a window.
-    fn is_window(&self) -> bool {
-        matches!(self, Surface::Window(_))
-    }
-}
-
-/// One open window, or the tray icon, which has an engine but no window.
+/// One open window.
 struct OpenWindow<S, B> {
     id: WindowId,
     parent: Option<WindowId>,
     engine: Engine<S>,
-    surface: Surface<B>,
+    backend: B,
     /// The mask the backend is configured for.
     applied_mask: EventMask,
     /// The events waiting to be returned, in the event-loop style.
@@ -260,8 +168,6 @@ impl<S, W: WindowSystem> WindowSet<S, W> {
     ///
     /// The application.  Open its first window with [`WindowSet::open_window`].
     pub fn new(system: W, state: S) -> Self {
-        set_support(W::supports_tray);
-
         Self {
             windows: Vec::new(),
             system,
@@ -313,7 +219,7 @@ impl<S, W: WindowSystem> WindowSet<S, W> {
         let backend = self.system.open(id, &options)?;
 
         // An application that had ended starts over.
-        if !self.has_window() {
+        if self.windows.is_empty() {
             self.quitting = false;
             self.stopping = false;
         }
@@ -331,7 +237,7 @@ impl<S, W: WindowSystem> WindowSet<S, W> {
             id,
             parent: options.parent,
             engine,
-            surface: Surface::Window(backend),
+            backend,
             applied_mask: EventMask::ALL,
             queue: EventQueue::default(),
             begun: false,
@@ -341,78 +247,6 @@ impl<S, W: WindowSystem> WindowSet<S, W> {
         });
 
         Ok(id)
-    }
-
-    /// Shows an icon in the system tray.  A callback does it with
-    /// [`App::open_tray`](super::App::open_tray) instead.
-    ///
-    /// The tray's engine runs without a window, so its actions, timers, and
-    /// [`Sender`](crate::engine::Sender) work while every window is closed.  It gets
-    /// [`EngineEvent::WindowOpened`] when the icon shows and [`EngineEvent::WindowClosed`] when it
-    /// is taken away.  Its `Widget`s are never drawn, and its frame rate counts only while
-    /// something in it is animated.
-    ///
-    /// The icon stays until [`Tray::close`], until a callback of the engine calls
-    /// [`Ui::shutdown`](crate::engine::Ui::shutdown), or until the application ends.  It does not
-    /// keep the application running by itself: see
-    /// [`WindowSet::set_quit_on_last_window_closed`].
-    ///
-    /// # Arguments
-    ///
-    /// * `engine` - The tray's own engine, with the actions its menu names.
-    /// * `tray` - The icon and its menu.
-    ///
-    /// # Returns
-    ///
-    /// `Ok` once the icon shows.
-    ///
-    /// # Errors
-    ///
-    /// [`Error::Backend`] if there is no tray ([`Tray::is_supported`]) or the application already
-    /// has an icon in it, or the backend's error if the picture can't be loaded.
-    pub fn open_tray(&mut self, mut engine: Engine<S>, tray: &Tray) -> Result<(), Error> {
-        if !W::supports_tray() {
-            return Err(Error::backend("there is no system tray to show an icon in"));
-        }
-
-        if self.windows.iter().any(|w| !w.surface.is_window()) {
-            return Err(Error::backend("the application already has a tray icon"));
-        }
-
-        let shown = tray.content(engine.actions());
-
-        if let Err(error) = self.system.show_tray(&shown) {
-            self.system.hide_tray();
-            return Err(error);
-        }
-
-        tray.reopen();
-        engine.join_app(self.app.clone());
-        // There is no input, and nothing here needs a tick every frame: without `TIMER`, the loop
-        // sleeps until a timer is due.
-        engine.set_event_mask(
-            EventMask::WINDOW | EventMask::LIFECYCLE | EventMask::CUSTOM | EventMask::ENGINE,
-        );
-
-        self.windows.push(OpenWindow {
-            id: engine.window_id(),
-            parent: None,
-            engine,
-            surface: Surface::Tray(TrayBackend {
-                tray: tray.clone(),
-                shown,
-                stale: false,
-                waker: self.system.waker(),
-            }),
-            applied_mask: EventMask::ALL,
-            queue: EventQueue::default(),
-            begun: false,
-            closing: false,
-            last_frame: None,
-            had_events: false,
-        });
-
-        Ok(())
     }
 
     /// Asks a window to close, as if the user had: its
@@ -481,10 +315,7 @@ impl<S, W: WindowSystem> WindowSet<S, W> {
     ///
     /// The backend, or `None` if the window is not open.
     pub fn backend(&mut self, id: WindowId) -> Option<&mut W::Backend> {
-        match &mut self.windows.iter_mut().find(|w| w.id == id)?.surface {
-            Surface::Window(backend) => Some(backend),
-            Surface::Tray(_) => None,
-        }
+        self.index(id).map(|index| &mut self.windows[index].backend)
     }
 
     /// Returns the window system.
@@ -570,13 +401,11 @@ impl<S, W: WindowSystem> WindowSet<S, W> {
 
         for window in &mut self.windows {
             window.engine.begin_frame(
-                window.surface.backend(),
+                &mut window.backend,
                 &mut window.applied_mask,
                 &mut self.state,
             );
         }
-
-        self.sync_tray();
 
         let wait = self.step_wait();
         let windows = &mut self.windows;
@@ -585,11 +414,9 @@ impl<S, W: WindowSystem> WindowSet<S, W> {
             if let Some(window) = windows.iter_mut().find(|w| w.id == id && w.begun) {
                 window
                     .engine
-                    .handle_live(window.surface.backend(), events, state);
+                    .handle_live(&mut window.backend, events, state);
             }
         });
-
-        self.take_tray_choices();
 
         for index in 0..self.windows.len() {
             let batch = self.take_input(index);
@@ -598,7 +425,7 @@ impl<S, W: WindowSystem> WindowSet<S, W> {
             window.had_events |= !batch.is_empty();
             window
                 .engine
-                .handle_batch(window.surface.backend(), batch, &mut self.state);
+                .handle_batch(&mut window.backend, batch, &mut self.state);
 
             // Windows can have different frame rates; one that drew too recently waits.
             let due = window
@@ -607,7 +434,7 @@ impl<S, W: WindowSystem> WindowSet<S, W> {
 
             if due {
                 let had_events = std::mem::take(&mut window.had_events);
-                let now = window.surface.backend().now();
+                let now = window.backend.now();
 
                 window
                     .engine
@@ -617,7 +444,7 @@ impl<S, W: WindowSystem> WindowSet<S, W> {
                 if window.engine.is_running() {
                     window
                         .engine
-                        .draw_frame(window.surface.backend(), &mut window.applied_mask);
+                        .draw_frame(&mut window.backend, &mut window.applied_mask);
                 }
             }
 
@@ -694,7 +521,7 @@ impl<S, W: WindowSystem> WindowSet<S, W> {
             for window in self.windows.iter_mut().filter(|window| window.begun) {
                 if let Some(event) = window.engine.take_queued(
                     &mut window.queue,
-                    window.surface.backend(),
+                    &mut window.backend,
                     &mut self.state,
                 ) {
                     return Some((window.id, event));
@@ -715,10 +542,10 @@ impl<S, W: WindowSystem> WindowSet<S, W> {
             for window in &mut self.windows {
                 waiting |= window
                     .engine
-                    .show_file_dialog(window.surface.backend(), &mut self.state);
+                    .show_file_dialog(&mut window.backend, &mut self.state);
                 window
                     .engine
-                    .draw_frame(window.surface.backend(), &mut window.applied_mask);
+                    .draw_frame(&mut window.backend, &mut window.applied_mask);
                 waiting |= window
                     .engine
                     .tick_queued(&mut window.queue, now, &mut self.state);
@@ -732,16 +559,12 @@ impl<S, W: WindowSystem> WindowSet<S, W> {
                 window.engine.idle_queued(&mut self.state);
             }
 
-            self.sync_tray();
-
             // An idle application waits long; otherwise it wakes at most once per frame.
             let wait = self.wait_time().unwrap_or_else(|| self.shortest_frame());
 
             if self.system.collect(Some(wait), &mut |_, _| {}) {
                 self.ask_all_to_close();
             }
-
-            self.take_tray_choices();
 
             for index in 0..self.windows.len() {
                 let batch = self.take_input(index);
@@ -762,64 +585,6 @@ impl<S, W: WindowSystem> WindowSet<S, W> {
     /// Its index, or `None` if it is not open.
     fn index(&self, id: WindowId) -> Option<usize> {
         self.windows.iter().position(|window| window.id == id)
-    }
-
-    /// Returns whether a window is open; the tray icon doesn't count.
-    fn has_window(&self) -> bool {
-        self.windows.iter().any(|w| w.surface.is_window())
-    }
-
-    /// Brings the system's tray icon up to date with the [`Tray`] and its engine's actions, or
-    /// ends the engine if the tray was closed.
-    fn sync_tray(&mut self) {
-        for window in &mut self.windows {
-            let Surface::Tray(shown) = &mut window.surface else {
-                continue;
-            };
-
-            if !window.engine.is_running() {
-                continue;
-            }
-
-            if shown.tray.is_closed() {
-                window.engine.shutdown();
-                continue;
-            }
-
-            let content = shown.tray.content(window.engine.actions());
-
-            if !shown.stale && content == shown.shown {
-                continue;
-            }
-
-            if let Err(error) = self.system.show_tray(&content) {
-                window
-                    .engine
-                    .queue_engine_event(EngineEvent::Error { error });
-            }
-
-            shown.stale = false;
-            shown.shown = content;
-        }
-    }
-
-    /// Triggers the actions the user chose from the tray's menu.
-    fn take_tray_choices(&mut self) {
-        let choices = self.system.take_tray_choices();
-
-        if choices.is_empty() {
-            return;
-        }
-
-        for window in &mut self.windows {
-            if let Surface::Tray(shown) = &mut window.surface {
-                shown.stale = true;
-
-                for action in &choices {
-                    window.engine.trigger_action(*action);
-                }
-            }
-        }
     }
 
     /// Returns whether the application has ended: no window is left, and nothing keeps it
@@ -847,7 +612,7 @@ impl<S, W: WindowSystem> WindowSet<S, W> {
 
         self.windows
             .iter()
-            .map(|window| window.engine.idle_wait(window.surface.now()))
+            .map(|window| window.engine.idle_wait(window.backend.now()))
             .try_fold(NO_WINDOW_WAIT, |shortest, wait| {
                 wait.map(|wait| wait.min(shortest))
             })
@@ -907,14 +672,14 @@ impl<S, W: WindowSystem> WindowSet<S, W> {
     ///
     /// The events to dispatch, in order.
     fn take_input(&mut self, index: usize) -> Vec<InputEvent> {
-        let mut batch = self.windows[index].surface.backend().poll_events(None);
+        let mut batch = self.windows[index].backend.poll_events(None);
 
         let Some(dialog) = self.top_dialog(self.windows[index].id) else {
             return batch;
         };
 
         if batch.iter().any(wants_attention) {
-            self.windows[dialog].surface.backend().raise_window();
+            self.windows[dialog].backend.raise_window();
         }
 
         let pressing = self.windows[index].engine.widgets().is_pressing();
@@ -946,13 +711,7 @@ impl<S, W: WindowSystem> WindowSet<S, W> {
     /// Asks every window to close, the newest first, so that a dialog is asked before its parent.
     fn ask_all_to_close(&mut self) {
         self.quitting = true;
-        self.quit_queue = self
-            .windows
-            .iter()
-            .rev()
-            .filter(|window| window.surface.is_window())
-            .map(|window| window.id)
-            .collect();
+        self.quit_queue = self.windows.iter().rev().map(|window| window.id).collect();
     }
 
     /// Does everything the callbacks asked for, in the callback style.
@@ -1003,15 +762,9 @@ impl<S, W: WindowSystem> WindowSet<S, W> {
             return true;
         }
 
-        if self.has_window() {
-            // Everyone was asked, and someone stays: the application keeps running.
+        // Everyone was asked, and someone stays: the application keeps running.
+        if !self.windows.is_empty() {
             self.quitting = false;
-        } else if (self.quit_on_last || self.quitting)
-            && let Some(tray) = self.windows.first_mut()
-        {
-            // Only the tray icon is left, and it doesn't keep the application running.
-            tray.engine.shutdown();
-            return true;
         }
 
         false
@@ -1065,7 +818,7 @@ impl<S, W: WindowSystem> WindowSet<S, W> {
 
             // `on_start` never ran, so nothing that opened is closed.
             if window.begun {
-                window.engine.queue_closed(window.surface.backend());
+                window.engine.queue_closed(&mut window.backend);
             }
 
             if style == Style::Events {
@@ -1081,17 +834,13 @@ impl<S, W: WindowSystem> WindowSet<S, W> {
 
         let parent = closed.parent.and_then(|parent| self.index(parent));
 
-        if !closed.surface.is_window() {
-            self.system.hide_tray();
-        }
-
         drop(closed);
 
         // The system may give the focus to another window, or to another program.
         if let Some(parent) = parent
             && self.windows[parent].engine.is_running()
         {
-            self.windows[parent].surface.backend().raise_window();
+            self.windows[parent].backend.raise_window();
         }
 
         true
@@ -1109,21 +858,19 @@ impl<S, W: WindowSystem> WindowSet<S, W> {
         };
 
         // The locale is shared, so it is taken from the system once, and not if the application
-        // chose one through any window.  Only a window's backend knows the system's.
-        let is_window = self.windows[index].surface.is_window();
-        let adopt_locale = is_window
-            && !self.locale_adopted
+        // chose one through any window.
+        let adopt_locale = !self.locale_adopted
             && !self
                 .windows
                 .iter()
                 .any(|window| window.engine.chose_locale());
         let window = &mut self.windows[index];
 
-        self.locale_adopted |= is_window;
+        self.locale_adopted = true;
         window.begun = true;
         window
             .engine
-            .begin(window.surface.backend(), adopt_locale, &mut self.state);
+            .begin(&mut window.backend, adopt_locale, &mut self.state);
         window.engine.queue_engine_event(EngineEvent::WindowOpened);
 
         true
@@ -1152,34 +899,15 @@ impl<S, W: WindowSystem> WindowSet<S, W> {
                 if let Err(error) = self.open_window(*engine, options) {
                     log::warn!("[WindowSet::answer] Could not open window {id}: {error}");
                     self.app.borrow_mut().remove(id);
-                    self.report(by, error);
-                }
-            }
-            Request::OpenTray { engine, tray, by } => {
-                if self.stopping {
-                    return;
-                }
 
-                if let Err(error) = self.open_tray(*engine, &tray) {
-                    log::warn!("[WindowSet::answer] Could not open the tray icon: {error}");
-                    self.report(by, error);
+                    if let Some(index) = self.index(by) {
+                        self.windows[index]
+                            .engine
+                            .queue_engine_event(EngineEvent::Error { error });
+                    }
                 }
             }
             Request::Close(id) => self.ask_to_close(id, style),
-        }
-    }
-
-    /// Tells the window that asked for something that it can't be done.
-    ///
-    /// # Arguments
-    ///
-    /// * `by` - The window; nothing happens if it closed meanwhile.
-    /// * `error` - What went wrong.
-    fn report(&mut self, by: WindowId, error: Error) {
-        if let Some(index) = self.index(by) {
-            self.windows[index]
-                .engine
-                .queue_engine_event(EngineEvent::Error { error });
         }
     }
 

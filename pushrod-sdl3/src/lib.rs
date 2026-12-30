@@ -35,8 +35,7 @@
 //! ```
 //!
 //! An application with several windows creates an [`Application`] instead and opens each window
-//! with its own engine; all of them share one state.  [`Application::open_tray`] shows an icon in
-//! the system tray.
+//! with its own engine; all of them share one state.
 //!
 //! Moving an application from `pushrod-sdl2` to this crate is a change of dependency: the types
 //! have the same shape, with `Sdl3` in place of `Sdl2` in their names.

@@ -65,7 +65,6 @@ mod set;
 pub use set::{LiveEvents, WindowSet, WindowSystem};
 
 use crate::cache::WidgetCache;
-use crate::desktop::tray::Tray;
 use crate::engine::{Engine, Sender};
 use crate::error::Error;
 use crate::event::{EngineEvent, Event};
@@ -244,15 +243,6 @@ pub(crate) enum Request<S> {
         /// The window whose callback asked, which hears of a failure.
         by: WindowId,
     },
-    /// Show an icon in the system tray.
-    OpenTray {
-        /// The tray's engine.
-        engine: Box<Engine<S>>,
-        /// The icon and its menu.
-        tray: Tray,
-        /// The window whose callback asked, which hears of a failure.
-        by: WindowId,
-    },
     /// Close a window, after asking its close-request callbacks.
     Close(WindowId),
 }
@@ -419,7 +409,11 @@ impl<'a, S> App<'a, S> {
         let id = engine.window_id();
         let options = options.into();
         let Some(link) = self.link else {
-            self.refuse("this engine runs without an application, so it can't open windows");
+            self.widgets.queue_event(Event::Engine(EngineEvent::Error {
+                error: Error::backend(
+                    "this engine runs without an application, so it can't open windows",
+                ),
+            }));
 
             return id;
         };
@@ -433,41 +427,6 @@ impl<'a, S> App<'a, S> {
         });
 
         id
-    }
-
-    /// Shows an icon in the system tray after the callback returns, for example when the user
-    /// turns it on in the settings.  [`Tray::close`] takes it away again.
-    ///
-    /// If it can't be shown (there is no tray, the application already has an icon in it, or the
-    /// picture can't be loaded), this callback's window gets [`EngineEvent::Error`].
-    ///
-    /// # Arguments
-    ///
-    /// * `engine` - The tray's own engine, with the actions its menu names; see
-    ///   [`WindowSet::open_tray`].
-    /// * `tray` - The icon and its menu.
-    pub fn open_tray(&mut self, engine: Engine<S>, tray: &Tray) {
-        let Some(link) = self.link else {
-            self.refuse("this engine runs without an application, so it can't open a tray icon");
-            return;
-        };
-
-        link.borrow_mut().requests.push_back(Request::OpenTray {
-            engine: Box::new(engine),
-            tray: tray.clone(),
-            by: self.window,
-        });
-    }
-
-    /// Reports something the callback asked for that can't be done.
-    ///
-    /// # Arguments
-    ///
-    /// * `why` - The reason.
-    fn refuse(&mut self, why: &str) {
-        self.widgets.queue_event(Event::Engine(EngineEvent::Error {
-            error: Error::backend(why),
-        }));
     }
 
     /// Finds a window.

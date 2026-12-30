@@ -1,330 +1,299 @@
-// Pushrod
-//
-// Licensed under the Apache License, Version 2.0 (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
-//
-// http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
+//! The tray icon: shown by the run loop, its artwork at 1x and 2x, status changes, its menu bound
+//! to actions, clicks, and an application that keeps running with its window hidden.
 
-//! The tray icon (issue #481), run without a display: a window system with a pretend tray checks
-//! what the application asks the system to show, and what a choice from the menu does.
-
-use pushrod::action::{Action, ActionId};
-use pushrod::desktop::tray::{Tray, TrayContent, TrayItem};
-use pushrod::engine::Engine;
-use pushrod::error::Error;
+use pushrod::action::Action;
+use pushrod::backend::headless::HeadlessBackend;
+use pushrod::desktop::{Tray, TrayIcon};
+use pushrod::engine::{CloseDecision, Engine};
 use pushrod::event::{EngineEvent, Event};
-use pushrod::form::{MenuItem, MenuKind, MenuResource};
+use pushrod::form::MenuItem;
 use pushrod::geometry::size;
-use pushrod::input::InputEvent;
-use pushrod::window::headless::HeadlessWindows;
-use pushrod::window::{LiveEvents, WindowId, WindowOptions, WindowSet, WindowSystem};
-use std::time::{Duration, Instant};
+use pushrod::input::{InputEvent, MouseButton};
 
-/// A window system with a pretend tray.
-#[derive(Default)]
-struct TraySystem {
-    windows: HeadlessWindows,
-    /// Everything the tray was told to show, in order.
-    shown: Vec<TrayContent>,
-    /// Whether the icon shows.
-    visible: bool,
-    /// What the user chooses during the next wait.
-    choices: Vec<ActionId>,
+/// The sync tool's artwork, at 1x and 2x.
+fn idle_icon() -> TrayIcon {
+    TrayIcon::new("idle.png").with_high_density("idle@2x.png")
 }
 
-impl WindowSystem for TraySystem {
-    type Backend = <HeadlessWindows as WindowSystem>::Backend;
+/// The sync tool's tray, with the mockup's menu.
+fn sync_tray() -> Tray {
+    let tray = Tray::new(idle_icon(), "Sync Tool");
 
-    fn open(&mut self, id: WindowId, options: &WindowOptions) -> Result<Self::Backend, Error> {
-        self.windows.open(id, options)
-    }
-
-    fn collect(&mut self, wait: Option<Duration>, live: &mut LiveEvents<'_>) -> bool {
-        self.windows.collect(wait, live)
-    }
-
-    fn supports_tray() -> bool {
-        true
-    }
-
-    fn show_tray(&mut self, content: &TrayContent) -> Result<(), Error> {
-        if content.icon == "missing" {
-            return Err(Error::image("missing", "no such file"));
-        }
-
-        self.visible = true;
-        self.shown.push(content.clone());
-        Ok(())
-    }
-
-    fn hide_tray(&mut self) {
-        self.visible = false;
-    }
-
-    fn take_tray_choices(&mut self) -> Vec<ActionId> {
-        std::mem::take(&mut self.choices)
-    }
+    tray.set_menu(vec![
+        MenuItem::command("Open Sync Tool", "open"),
+        MenuItem::command("Pause syncing", "pause"),
+        MenuItem::Separator,
+        MenuItem::command("Settings…", "settings").with_enabled(false),
+        MenuItem::command("Quit", "quit"),
+    ]);
+    tray
 }
 
-/// The application state: what the callbacks saw, in order.
-type Log = Vec<String>;
+/// A headless backend whose pretend desktop has a tray.
+fn backend_with_tray() -> HeadlessBackend {
+    let mut backend = HeadlessBackend::new(size(200, 100));
 
-/// The application under test.
-type Windows = WindowSet<Log, TraySystem>;
+    backend.tray_supported = true;
+    backend
+}
 
-/// Creates a tray's engine that logs its events, with a checkable "pause" and a "quit" action.
-fn engine() -> (Engine<Log>, ActionId, ActionId) {
-    let mut engine: Engine<Log> = Engine::new(size(1, 1), 1000);
-    let pause = engine.add_action(Action::new("Pause").named("pause").checkable(false));
-    let quit = engine.add_action(Action::new("Quit").named("quit"));
-
-    engine.on_action(pause, |log, _ui| log.push("pause".into()));
-    engine.on_action(quit, |_, ui| ui.quit());
+/// Records every event's debug text.
+fn record_events(engine: &mut Engine<Vec<String>>) {
     engine.on_event(|log, _ui, event| match event {
-        Event::Engine(EngineEvent::WindowOpened) => log.push("shown".into()),
-        Event::Engine(EngineEvent::WindowClosed) => log.push("hidden".into()),
-        Event::Engine(EngineEvent::Error { error }) => log.push(error.to_string()),
+        Event::Engine(
+            event @ (EngineEvent::TrayUpdated { .. }
+            | EngineEvent::TrayRemoved
+            | EngineEvent::TrayClicked { .. }
+            | EngineEvent::TrayDoubleClicked
+            | EngineEvent::WindowVisibilityChanged { .. }
+            | EngineEvent::ActionInvoked { .. }),
+        ) => log.push(format!("{event:?}")),
+        Event::Triggered { action, .. } => log.push(format!("Triggered({action})")),
         _ => {}
     });
-    (engine, pause, quit)
-}
-
-/// Creates a tray icon whose menu has both actions.
-fn tray() -> Tray {
-    Tray::new("idle", "Sync Tool").menu(MenuResource::new(
-        MenuKind::Context,
-        vec![
-            MenuItem::command("Pause", "pause"),
-            MenuItem::Separator,
-            MenuItem::command("Quit", "quit"),
-        ],
-    ))
-}
-
-/// Creates an application that keeps running without a window.
-fn application() -> Windows {
-    let mut windows = WindowSet::new(TraySystem::default(), Log::new());
-
-    windows.set_quit_on_last_window_closed(false);
-    windows
-}
-
-/// Creates a window's engine.
-fn window() -> Engine<Log> {
-    Engine::new(size(100, 100), 1000)
-}
-
-/// Returns whether the menu's first item is checked.
-fn first_checked(content: &TrayContent) -> Option<bool> {
-    match content.items.first() {
-        Some(TrayItem::Command { checked, .. }) => *checked,
-        _ => None,
-    }
 }
 
 #[test]
-fn only_a_window_system_with_a_tray_supports_one() {
-    let mut without = WindowSet::new(HeadlessWindows::new(), Log::new());
+fn the_tray_is_shown_before_the_start_callbacks_run() {
+    let tray = sync_tray();
+    let mut engine: Engine<Option<bool>> = Engine::new(size(200, 100), 30);
+    let mut backend = backend_with_tray();
+    let seen = tray.clone();
 
-    assert!(!Tray::is_supported());
-    assert!(without.open_tray(engine().0, &tray()).is_err());
+    engine.set_tray(tray.clone());
+    engine.on_start(move |supported, _ui| *supported = Some(seen.is_supported()));
 
-    let _with = application();
+    let supported = engine.run(&mut backend, None);
 
-    assert!(Tray::is_supported());
+    assert_eq!(supported, Some(true));
+    assert!(backend.tray_showing);
+    assert_eq!(backend.tray_tooltip.as_deref(), Some("Sync Tool"));
+    assert_eq!(backend.tray_menu, tray.menu());
+    assert_eq!(backend.tray_images, ["idle.png"], "given once, at 1x");
 }
 
 #[test]
-fn a_choice_runs_its_action_with_no_window_open() {
-    let mut windows = application();
-    let (engine, pause, quit) = engine();
+fn a_backend_without_a_tray_reports_it_unsupported() {
+    let tray = sync_tray();
+    let mut engine: Engine<Vec<String>> = Engine::new(size(200, 100), 30);
+    // The default, as on the SDL2 backend.
+    let mut backend = HeadlessBackend::new(size(200, 100));
 
-    windows.open_tray(engine, &tray()).unwrap();
-    assert!(windows.step());
-    assert_eq!(windows.state(), &["shown"]);
-    assert!(windows.windows().is_empty(), "the tray is not a window");
+    record_events(&mut engine);
+    engine.set_tray(tray.clone());
 
-    windows.system().choices = vec![pause];
-    assert!(windows.step());
-    assert!(windows.step());
-    assert_eq!(windows.state(), &["shown", "pause"]);
-    assert_eq!(first_checked(&windows.system().shown[1]), Some(true));
+    let log = engine.run(&mut backend, Vec::new());
 
-    windows.system().choices = vec![quit];
-    while windows.step() {}
-    assert!(!windows.system().visible);
-    assert_eq!(windows.state(), &["shown", "pause", "hidden"]);
+    assert!(!tray.is_supported());
+    assert!(!backend.tray_showing);
+    assert!(backend.tray_images.is_empty());
+    assert!(log.contains(&"TrayUpdated { shown: false }".to_string()));
 }
 
 #[test]
-fn the_menu_is_shown_again_after_a_choice_that_changes_nothing() {
-    let mut windows = application();
-    let (mut engine, pause, _) = engine();
+fn the_high_density_artwork_is_shown_at_2x() {
+    let mut engine: Engine<()> = Engine::new(size(200, 100), 30);
+    let mut backend = backend_with_tray();
 
-    engine.on_action(pause, move |_, ui| {
-        ui.set_action_checked(pause, false);
+    backend.set_scale_factor(2.0);
+    engine.set_tray(sync_tray());
+    engine.run(&mut backend, ());
+
+    assert_eq!(backend.tray_images, ["idle@2x.png"]);
+}
+
+#[test]
+fn set_icon_shows_the_new_status_on_the_next_pass() {
+    let tray = sync_tray();
+    let mut engine: Engine<()> = Engine::new(size(200, 100), 30);
+    let mut backend = backend_with_tray();
+    let pause = engine.add_action(Action::new("Pause syncing").named("pause"));
+    let status = tray.clone();
+
+    engine.on_action(pause, move |_, _ui| {
+        status.set_icon(TrayIcon::new("paused.png").with_high_density("paused@2x.png"));
+        status.set_tooltip("Sync Tool: paused");
     });
-    windows.open_tray(engine, &tray()).unwrap();
-    windows.step();
-    windows.system().choices = vec![pause];
-    windows.step();
-    windows.step();
+    engine.set_tray(tray);
+    backend.push_event(InputEvent::TrayItemChosen {
+        action: "pause".into(),
+    });
+    backend.end_batch();
+    engine.run(&mut backend, ());
 
-    // The system flipped its own check mark, so it must be told again.
-    let shown = &windows.system().shown;
-
-    assert!(shown.len() > 1);
-    assert_eq!(first_checked(shown.last().unwrap()), Some(false));
+    assert_eq!(backend.tray_images, ["idle.png", "paused.png"]);
+    assert_eq!(backend.tray_tooltip.as_deref(), Some("Sync Tool: paused"));
 }
 
 #[test]
-fn the_icon_and_tooltip_follow_the_handle_once_per_change() {
-    let mut windows = application();
-    let tray = tray();
+fn choosing_a_menu_item_triggers_its_action() {
+    let mut engine: Engine<Vec<String>> = Engine::new(size(200, 100), 30);
+    let mut backend = backend_with_tray();
+    let pause = engine.add_action(Action::new("Pause syncing").named("pause"));
 
-    windows.open_tray(engine().0, &tray).unwrap();
-    windows.step();
-    windows.step();
-    assert_eq!(windows.system().shown.len(), 1);
+    record_events(&mut engine);
+    engine.on_action(pause, |log, _ui| log.push("pause ran".to_string()));
+    engine.set_tray(sync_tray());
+    backend.push_event(InputEvent::TrayClicked {
+        button: MouseButton::Left,
+    });
+    backend.push_event(InputEvent::TrayItemChosen {
+        action: "pause".into(),
+    });
 
-    tray.set_icon("paused");
-    tray.set_tooltip("Paused");
-    windows.step();
+    let log = engine.run(&mut backend, Vec::new());
+    let clicked = log.iter().position(|e| e.starts_with("TrayClicked"));
+    let triggered = log.iter().position(|e| e == "Triggered(pause)");
 
-    let shown = &windows.system().shown;
-
-    assert_eq!(shown.len(), 2);
-    assert_eq!((&*shown[1].icon, &*shown[1].tooltip), ("paused", "Paused"));
+    assert!(log.contains(&"TrayClicked { button: Left }".to_string()));
+    assert!(clicked < triggered, "TrayClicked, then Triggered: {log:?}");
+    assert!(log.iter().any(|e| e.starts_with("ActionInvoked")));
+    assert!(log.contains(&"pause ran".to_string()));
 }
 
 #[test]
-fn a_picture_that_cannot_be_loaded_is_reported() {
-    let mut windows = application();
-    let broken = Tray::new("missing", "");
+fn a_command_without_a_registered_action_still_reports_its_name() {
+    let mut engine: Engine<Vec<String>> = Engine::new(size(200, 100), 30);
+    let mut backend = backend_with_tray();
 
-    assert!(windows.open_tray(engine().0, &broken).is_err());
+    record_events(&mut engine);
+    engine.set_tray(sync_tray());
+    backend.push_event(InputEvent::TrayItemChosen {
+        action: "open".into(),
+    });
 
-    let tray = tray();
+    let log = engine.run(&mut backend, Vec::new());
 
-    windows.open_tray(engine().0, &tray).unwrap();
-    windows.step();
-    tray.set_icon("missing");
-    windows.step();
-    windows.step();
-    windows.step();
-
-    let errors = windows.state().iter().filter(|l| l.contains("missing"));
-
-    assert_eq!(errors.count(), 1);
+    assert!(log.contains(&"Triggered(open)".to_string()));
+    assert!(!log.iter().any(|e| e.starts_with("ActionInvoked")));
 }
 
 #[test]
-fn a_callback_opens_the_tray_and_closing_it_ends_its_engine() {
-    let mut windows = application();
-    let tray = tray();
-    let shown = tray.clone();
-    let mut main = window();
+fn disabled_and_unknown_items_are_ignored() {
+    let mut engine: Engine<Vec<String>> = Engine::new(size(200, 100), 30);
+    let mut backend = backend_with_tray();
+    let settings = engine.add_action(Action::new("Settings…").named("settings"));
 
-    main.on_start(move |_, ui| ui.app().open_tray(engine().0, &shown));
-    main.on_event(|log, _ui, event| {
-        if let Event::Engine(EngineEvent::Error { error }) = event {
-            log.push(error.to_string());
+    record_events(&mut engine);
+    engine.on_action(settings, |log, _ui| log.push("settings ran".to_string()));
+    engine.set_tray(sync_tray());
+    backend.push_event(InputEvent::TrayItemChosen {
+        action: "settings".into(),
+    });
+    backend.push_event(InputEvent::TrayItemChosen {
+        action: "format_disk".into(),
+    });
+
+    let log = engine.run(&mut backend, Vec::new());
+
+    assert!(!log.iter().any(|e| e.starts_with("Triggered")), "{log:?}");
+    assert!(!log.contains(&"settings ran".to_string()));
+}
+
+#[test]
+fn a_choice_without_a_tray_is_ignored() {
+    let mut engine: Engine<Vec<String>> = Engine::new(size(200, 100), 30);
+    let mut backend = backend_with_tray();
+
+    record_events(&mut engine);
+    backend.push_event(InputEvent::TrayItemChosen {
+        action: "pause".into(),
+    });
+
+    let log = engine.run(&mut backend, Vec::new());
+
+    assert!(log.is_empty(), "{log:?}");
+}
+
+#[test]
+fn double_clicks_are_reported() {
+    let mut engine: Engine<Vec<String>> = Engine::new(size(200, 100), 30);
+    let mut backend = backend_with_tray();
+
+    record_events(&mut engine);
+    engine.set_tray(sync_tray());
+    backend.push_event(InputEvent::TrayDoubleClicked);
+
+    let log = engine.run(&mut backend, Vec::new());
+
+    assert!(log.contains(&"TrayDoubleClicked".to_string()));
+}
+
+#[test]
+fn remove_tray_takes_the_icon_away() {
+    let mut engine: Engine<Vec<String>> = Engine::new(size(200, 100), 30);
+    let mut backend = backend_with_tray();
+    let quit = engine.add_action(Action::new("Quit").named("quit"));
+
+    record_events(&mut engine);
+    engine.on_action(quit, |_, ui| ui.remove_tray());
+    engine.set_tray(sync_tray());
+    backend.push_event(InputEvent::TrayItemChosen {
+        action: "quit".into(),
+    });
+    backend.end_batch();
+
+    let log = engine.run(&mut backend, Vec::new());
+
+    assert!(!backend.tray_showing);
+    assert!(log.contains(&"TrayRemoved".to_string()));
+}
+
+/// The sync tool's state: whether it should quit, and a log.
+#[derive(Default)]
+struct SyncTool {
+    quit: bool,
+    log: Vec<String>,
+}
+
+#[test]
+fn a_sync_tool_keeps_running_with_its_window_hidden() {
+    let mut engine: Engine<SyncTool> = Engine::new(size(200, 100), 30);
+    let mut backend = backend_with_tray();
+    let open = engine.add_action(Action::new("Open Sync Tool").named("open"));
+    let quit = engine.add_action(Action::new("Quit").named("quit"));
+
+    engine.set_tray(sync_tray());
+
+    // Closing the window hides it; only the tray's Quit ends the application.
+    engine.on_close_request(|tool, ui| {
+        if tool.quit {
+            CloseDecision::Close
+        } else {
+            ui.set_window_visible(false);
+            CloseDecision::Stay
         }
     });
-
-    windows
-        .open_window(main, WindowOptions::new("Main", size(100, 100)))
-        .unwrap();
-    windows.step();
-    assert!(windows.system().visible);
-
-    // One icon at a time.
-    assert!(windows.open_tray(engine().0, &tray).is_err());
-
-    tray.close();
-    windows.step();
-    windows.step();
-    assert!(!windows.system().visible);
-    assert_eq!(windows.state(), &["shown", "hidden"]);
-
-    windows.open_tray(engine().0, &tray).unwrap();
-    windows.step();
-    assert!(windows.system().visible);
-}
-
-#[test]
-fn the_tray_alone_does_not_keep_the_application_running() {
-    let mut windows = application();
-
-    windows.set_quit_on_last_window_closed(true);
-    windows.open_tray(engine().0, &tray()).unwrap();
-
-    let id = windows
-        .open_window(window(), WindowOptions::new("Main", size(100, 100)))
-        .unwrap();
-
-    assert!(windows.step());
-    windows.backend(id).unwrap().push_event(InputEvent::Quit);
-    assert!(!windows.step());
-    assert!(!windows.system().visible);
-}
-
-#[test]
-fn the_systems_quit_ends_an_application_that_is_only_a_tray() {
-    let mut windows = application();
-
-    windows.open_tray(engine().0, &tray()).unwrap();
-    assert!(windows.step());
-    windows.system().windows.quit = true;
-    assert!(!windows.step());
-}
-
-#[test]
-fn timers_run_and_the_loop_sleeps_between_them() {
-    let mut windows = application();
-    let (mut engine, ..) = engine();
-    let start = Instant::now();
-
-    engine.on_timer(Duration::from_millis(20), false, |log: &mut Log, ui| {
-        log.push("timer".into());
+    engine.on_action(open, |_, ui| ui.set_window_visible(true));
+    engine.on_action(quit, |tool, ui| {
+        tool.quit = true;
         ui.quit();
     });
-    windows.open_tray(engine, &tray()).unwrap();
-
-    while windows.step() {}
-
-    assert!(start.elapsed() >= Duration::from_millis(20));
-    assert_eq!(windows.state(), &["shown", "timer", "hidden"]);
-}
-
-#[test]
-fn the_event_loop_style_returns_the_trays_events() {
-    let mut windows = application();
-    let (engine, pause, _) = engine();
-    let id = engine.window_id();
-    let mut invoked = false;
-
-    windows.open_tray(engine, &tray()).unwrap();
-    windows.system().choices = vec![pause];
-
-    while let Some((from, event)) = windows.next_event() {
-        assert_eq!(from, id);
-
-        if let Event::Engine(EngineEvent::ActionInvoked { action }) = event {
-            assert_eq!(action, pause);
-            invoked = true;
-            windows.engine(id).unwrap().shutdown();
-            windows.set_quit_on_last_window_closed(true);
+    engine.on_event(|tool, _ui, event| {
+        if let Event::Engine(EngineEvent::WindowVisibilityChanged { visible }) = event {
+            tool.log.push(format!("visible: {visible}"));
         }
-    }
+    });
 
-    assert!(invoked);
-    assert!(!windows.system().visible);
+    backend.push_event(InputEvent::Quit);
+    backend.end_batch();
+    backend.push_event(InputEvent::TrayItemChosen {
+        action: "open".into(),
+    });
+    backend.end_batch();
+    backend.push_event(InputEvent::Quit);
+    backend.end_batch();
+    backend.push_event(InputEvent::TrayItemChosen {
+        action: "quit".into(),
+    });
+    backend.end_batch();
+
+    let tool = engine.run(&mut backend, SyncTool::default());
+
+    assert!(tool.quit, "ended by the tray's Quit");
+    assert_eq!(
+        tool.log,
+        ["visible: false", "visible: true", "visible: false"]
+    );
+    assert!(backend.window_hidden);
 }

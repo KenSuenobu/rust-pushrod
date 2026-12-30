@@ -466,6 +466,21 @@ pub struct HeadlessBackend {
     /// ([`HeadlessBackend::simulate_render_device_reset`]).  A real backend must not destroy a
     /// handle the device already freed, so these never count as destroyed.
     pub textures_forgotten: usize,
+    /// Whether the pretend desktop has a system tray, so [`Backend::show_tray`] shows the icon.
+    /// `false` by default, as on a backend without a tray.
+    pub tray_supported: bool,
+    /// Whether the tray icon is showing.
+    pub tray_showing: bool,
+    /// The image shown each time the tray was shown or updated, in order: the one
+    /// [`TrayIcon::image_for_scale`](crate::desktop::TrayIcon::image_for_scale) picked for the
+    /// pretend window's scale factor.
+    pub tray_images: Vec<String>,
+    /// The tray's tooltip, as last shown; `None` until a tray is shown.
+    pub tray_tooltip: Option<String>,
+    /// The tray's menu, as last shown.
+    pub tray_menu: Vec<crate::form::MenuItem>,
+    /// Whether the window is hidden ([`Backend::set_window_visible`]).
+    pub window_hidden: bool,
 }
 
 impl HeadlessBackend {
@@ -776,6 +791,46 @@ impl Backend for HeadlessBackend {
     /// Counts the call in [`HeadlessBackend::raised`].
     fn raise_window(&mut self) {
         self.raised += 1;
+    }
+
+    /// Records the tray in [`HeadlessBackend::tray_images`], [`HeadlessBackend::tray_tooltip`],
+    /// and [`HeadlessBackend::tray_menu`], when [`HeadlessBackend::tray_supported`] is on.
+    ///
+    /// # Arguments
+    ///
+    /// * `tray` - The tray to show.
+    ///
+    /// # Returns
+    ///
+    /// [`HeadlessBackend::tray_supported`].
+    fn show_tray(&mut self, tray: &crate::desktop::Tray) -> bool {
+        if !self.tray_supported {
+            return false;
+        }
+
+        let scale = self.scale_factor();
+
+        self.tray_images
+            .push(tray.icon().image_for_scale(scale).to_string());
+        self.tray_tooltip = Some(tray.tooltip());
+        self.tray_menu = tray.menu();
+        self.tray_showing = true;
+
+        true
+    }
+
+    /// Clears [`HeadlessBackend::tray_showing`].
+    fn remove_tray(&mut self) {
+        self.tray_showing = false;
+    }
+
+    /// Records the visibility in [`HeadlessBackend::window_hidden`].
+    ///
+    /// # Arguments
+    ///
+    /// * `visible` - `true` to show the window.
+    fn set_window_visible(&mut self, visible: bool) {
+        self.window_hidden = !visible;
     }
 
     /// Records the window title.

@@ -62,6 +62,7 @@ use crate::binding::{BindingBuilder, BindingId, Bindings};
 use crate::cache::WidgetCache;
 use crate::color::Color;
 use crate::design::DesignMode;
+use crate::desktop::Tray;
 use crate::dnd::{DragPayload, DragSource, DropTarget};
 use crate::drawing_mode::DrawingMode;
 use crate::error::Result;
@@ -1629,6 +1630,29 @@ impl<'a, S> Ui<'a, S> {
         self.title.set(title.into());
     }
 
+    /// Shows a tray icon for this window, replacing any other.  See [`Engine::set_tray`].
+    ///
+    /// # Arguments
+    ///
+    /// * `tray` - The tray; keep a clone to change it later.
+    pub fn set_tray(&mut self, tray: Tray) {
+        self.widgets.set_tray(tray);
+    }
+
+    /// Takes the tray icon out of the system tray.  See [`Engine::remove_tray`].
+    pub fn remove_tray(&mut self) {
+        self.widgets.remove_tray();
+    }
+
+    /// Hides or shows the window.  See [`Engine::set_window_visible`].
+    ///
+    /// # Arguments
+    ///
+    /// * `visible` - `true` to show the window, `false` to hide it.
+    pub fn set_window_visible(&mut self, visible: bool) {
+        self.widgets.request_window_visible(visible);
+    }
+
     /// Returns the window title last set.  See [`Engine::window_title`].
     ///
     /// # Returns
@@ -2465,6 +2489,74 @@ impl<S> Engine<S> {
         self.title.set(title.into());
     }
 
+    /// Shows a tray icon for this window, replacing any other: the run loop gives it to the
+    /// backend before the first frame (and before the `on_start` callbacks run), and again after
+    /// each change.  Emits [`EngineEvent::TrayUpdated`].  See the
+    /// [`tray`](crate::desktop::tray) module.
+    ///
+    /// Choosing an item of its menu triggers the registered [`Action`] of the item's name and
+    /// emits [`Event::Triggered`] with the name, from the root `Widget`.  On a backend or desktop
+    /// without a tray nothing is shown, and [`Tray::is_supported`] stays `false`.
+    ///
+    /// # Arguments
+    ///
+    /// * `tray` - The tray; keep a clone to change it later.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::action::Action;
+    /// use pushrod::backend::headless::HeadlessBackend;
+    /// use pushrod::desktop::{Tray, TrayIcon};
+    /// use pushrod::engine::Engine;
+    /// use pushrod::form::MenuItem;
+    /// use pushrod::geometry::size;
+    /// use pushrod::input::InputEvent;
+    ///
+    /// let tray = Tray::new(TrayIcon::new("idle.png"), "Sync Tool");
+    ///
+    /// tray.set_menu(vec![MenuItem::command("Pause syncing", "pause")]);
+    ///
+    /// let mut engine: Engine<u32> = Engine::new(size(320, 200), 30);
+    /// let pause = engine.add_action(Action::new("Pause syncing").named("pause"));
+    ///
+    /// engine.on_action(pause, |pauses, _ui| *pauses += 1);
+    /// engine.set_tray(tray.clone());
+    ///
+    /// let mut backend = HeadlessBackend::new(size(320, 200));
+    ///
+    /// backend.tray_supported = true;
+    /// backend.push_event(InputEvent::TrayItemChosen { action: "pause".into() });
+    /// backend.push_event(InputEvent::Quit);
+    ///
+    /// assert_eq!(engine.run(&mut backend, 0), 1);
+    /// assert!(tray.is_supported());
+    /// ```
+    pub fn set_tray(&mut self, tray: Tray) {
+        self.widget_cache.set_tray(tray);
+    }
+
+    /// Takes the tray icon out of the system tray, on the next pass of the run loop.  Emits
+    /// [`EngineEvent::TrayRemoved`].  Does nothing when there is no tray.
+    pub fn remove_tray(&mut self) {
+        self.widget_cache.remove_tray();
+    }
+
+    /// Hides or shows the window, on the next pass of the run loop.  Emits
+    /// [`EngineEvent::WindowVisibilityChanged`].
+    ///
+    /// An application with a tray icon hides its window instead of closing it, so it keeps
+    /// running: answer [`CloseDecision::Stay`] in [`Engine::on_close_request`] and hide the
+    /// window there, then show it again from a tray menu item.  A backend whose window can't be
+    /// hidden ignores it.
+    ///
+    /// # Arguments
+    ///
+    /// * `visible` - `true` to show the window, `false` to hide it.
+    pub fn set_window_visible(&mut self, visible: bool) {
+        self.widget_cache.request_window_visible(visible);
+    }
+
     /// Returns the window title last set with [`set_window_title`](Engine::set_window_title) or
     /// [`Ui::set_window_title`].
     ///
@@ -2956,8 +3048,69 @@ impl<S> Engine<S> {
 
         self.flush_clipboard(backend);
         self.flush_open_url(backend);
+        self.sync_tray(backend);
         self.widget_cache.set_caps_lock(backend.caps_lock());
         self.sync_pointer(backend);
+    }
+
+    /// Gives the backend what changed outside the window: the tray icon, when it was set,
+    /// changed, or removed, and the window's visibility, when the application asked to hide or
+    /// show it.  Queues [`EngineEvent::TrayRemoved`], [`EngineEvent::TrayUpdated`], and
+    /// [`EngineEvent::WindowVisibilityChanged`].
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend to update.
+    fn sync_tray(&mut self, backend: &mut dyn Backend) {
+        if self.widget_cache.take_tray_removed() {
+            backend.remove_tray();
+            self.queue_engine_event(EngineEvent::TrayRemoved);
+        }
+
+        if let Some(tray) = self.widget_cache.tray().cloned()
+            && tray.take_changed()
+        {
+            let shown = backend.show_tray(&tray);
+
+            tray.set_supported(shown);
+            self.queue_engine_event(EngineEvent::TrayUpdated { shown });
+        }
+
+        if let Some(visible) = self.widget_cache.take_window_visible() {
+            backend.set_window_visible(visible);
+            self.queue_engine_event(EngineEvent::WindowVisibilityChanged { visible });
+        }
+    }
+
+    /// Handles a choice from the tray icon's menu: triggers the registered action of that name,
+    /// if there is one, and returns the name's [`Event::Triggered`], from the root `Widget`.  A
+    /// name no enabled command of the tray's menu has (a stale choice, or no tray) is ignored.
+    ///
+    /// # Arguments
+    ///
+    /// * `action` - The chosen command's action name.
+    ///
+    /// # Returns
+    ///
+    /// The `Triggered` event, or nothing for an ignored choice.
+    fn choose_tray_item(&mut self, action: String) -> Vec<Event> {
+        if !self
+            .widget_cache
+            .tray()
+            .is_some_and(|tray| tray.has_enabled_command(&action))
+        {
+            log::debug!("[Engine::choose_tray_item] Ignored {action:?}: not in the tray menu");
+            return Vec::new();
+        }
+
+        if let Some(id) = self.actions.find_by_name(&action) {
+            self.actions.trigger(&mut self.widget_cache, id);
+        }
+
+        vec![Event::Triggered {
+            id: crate::widget::ROOT_WIDGET_ID,
+            action,
+        }]
     }
 
     /// Gives the backend the pointer when its shape, visibility, style, or scale changed.  The
@@ -5651,6 +5804,18 @@ impl<S> Engine<S> {
                 Vec::new()
             }
 
+            InputEvent::TrayClicked { button } => {
+                self.queue_engine_event(EngineEvent::TrayClicked { button });
+                Vec::new()
+            }
+
+            InputEvent::TrayDoubleClicked => {
+                self.queue_engine_event(EngineEvent::TrayDoubleClicked);
+                Vec::new()
+            }
+
+            InputEvent::TrayItemChosen { action } => self.choose_tray_item(action),
+
             remaining_event => {
                 let events = self.with_filters(state.take(), |widgets, filter| {
                     widgets.handle_event_filtered(remaining_event, filter)
@@ -6548,6 +6713,8 @@ impl<S> Engine<S> {
 
         self.adopt_system_preferences(backend);
         self.file_dialogs.available = backend.has_native_file_dialog();
+        // Before the `on_start` callbacks, so they can read `Tray::is_supported`.
+        self.sync_tray(backend);
         self.start(state);
         self.restore_at_start();
         self.widget_cache.invalidate_all();
@@ -6933,6 +7100,7 @@ impl<S> Engine<S> {
         self.adopt_system_locale(backend.as_ref());
         self.adopt_system_preferences(backend.as_mut());
         self.file_dialogs.available = backend.has_native_file_dialog();
+        self.sync_tray(backend.as_mut());
 
         EventLoop {
             backend,

@@ -77,7 +77,7 @@ pub const FILTERS: [&str; 15] = [
 /// The engine events the log can show.  The rest (widget added or removed, layout, idle, ...)
 /// are caused by the log's own lines, so showing them would never end.  `RenderReset` shows a
 /// GPU reset (Win+L and unlock, full screen, sleep and resume on Windows) as it is recovered from.
-pub const ENGINE_KINDS: [EngineEventKind; 30] = [
+pub const ENGINE_KINDS: [EngineEventKind; 35] = [
     EngineEventKind::FocusChanged,
     EngineEventKind::PropertyChanged,
     EngineEventKind::ActionTriggered,
@@ -108,6 +108,11 @@ pub const ENGINE_KINDS: [EngineEventKind; 30] = [
     EngineEventKind::PreferencesChanged,
     EngineEventKind::FileChooserOpened,
     EngineEventKind::FileChooserClosed,
+    EngineEventKind::TrayUpdated,
+    EngineEventKind::TrayRemoved,
+    EngineEventKind::TrayClicked,
+    EngineEventKind::TrayDoubleClicked,
+    EngineEventKind::WindowVisibilityChanged,
 ];
 
 /// The names of the properties whose value is added to a `ValueChanged`, `TextChanged`, or
@@ -327,6 +332,12 @@ pub fn describe_engine(event: &EngineEvent) -> Option<Described> {
         // The chooser is outside the page, so it isn't the line's source.
         EngineEvent::FileChooserOpened { id } | EngineEvent::FileChooserClosed { id } => {
             (Vec::new(), format!("chooser: {id}"))
+        }
+        EngineEvent::TrayUpdated { shown } => (Vec::new(), format!("shown: {shown}")),
+        EngineEvent::TrayClicked { button } => (Vec::new(), format!("button: {button:?}")),
+        EngineEvent::TrayRemoved | EngineEvent::TrayDoubleClicked => (Vec::new(), String::new()),
+        EngineEvent::WindowVisibilityChanged { visible } => {
+            (Vec::new(), format!("visible: {visible}"))
         }
         EngineEvent::DesignModeChanged { root } => {
             (root.iter().copied().collect(), format!("root: {root:?}"))

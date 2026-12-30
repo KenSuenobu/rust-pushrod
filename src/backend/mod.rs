@@ -38,6 +38,7 @@ pub mod scale;
 
 use crate::accessibility::AccessUpdate;
 use crate::color::Color;
+use crate::desktop::Tray;
 use crate::error::Error;
 use crate::event::{EngineEvent, EventMask};
 use crate::file_dialog::FileDialog;
@@ -687,5 +688,48 @@ pub trait Backend {
         let _ = dialog;
 
         Err("this backend has no native file dialog".to_string())
+    }
+
+    /// Shows the tray icon in the system tray, or updates the one showing to the tray's current
+    /// icon, tooltip, and menu.  The engine calls it when the application sets a tray
+    /// ([`Engine::set_tray`](crate::engine::Engine::set_tray)) and after each change to it; see
+    /// the [`tray`](crate::desktop::tray) module.
+    ///
+    /// The backend shows the image [`TrayIcon::image_for_scale`](crate::desktop::TrayIcon::image_for_scale)
+    /// picks for its scale factor, and builds the menu from [`Tray::menu`](crate::desktop::Tray::menu).
+    /// Choosing a menu item is delivered as [`InputEvent::TrayItemChosen`], and clicks on the icon,
+    /// where the system reports them, as [`InputEvent::TrayClicked`] and
+    /// [`InputEvent::TrayDoubleClicked`].
+    ///
+    /// The default shows nothing and answers `false`, for a backend without a tray.
+    ///
+    /// # Arguments
+    ///
+    /// * `tray` - The tray to show.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the icon is showing; `false` if the backend or the desktop has no tray.
+    fn show_tray(&mut self, tray: &Tray) -> bool {
+        let _ = tray;
+
+        false
+    }
+
+    /// Takes the tray icon out of the system tray.  The engine calls it when the application
+    /// removes the tray ([`Engine::remove_tray`](crate::engine::Engine::remove_tray)).  The
+    /// default does nothing, for a backend without a tray.
+    fn remove_tray(&mut self) {}
+
+    /// Hides or shows the window.  A hidden window's application keeps running, reached through
+    /// its tray icon.  The engine calls it when the application asks
+    /// ([`Engine::set_window_visible`](crate::engine::Engine::set_window_visible)).  The default
+    /// does nothing, for a backend whose window can't be hidden.
+    ///
+    /// # Arguments
+    ///
+    /// * `visible` - `true` to show the window, `false` to hide it.
+    fn set_window_visible(&mut self, visible: bool) {
+        let _ = visible;
     }
 }

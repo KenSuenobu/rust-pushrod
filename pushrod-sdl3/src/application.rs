@@ -18,7 +18,6 @@
 
 use crate::backend::{Sdl3Backend, WindowSettings};
 use crate::windows::Sdl3Windows;
-use pushrod::desktop::tray::Tray;
 use pushrod::engine::Engine;
 use pushrod::error::Error;
 use pushrod::event::Event;
@@ -108,28 +107,6 @@ impl<S> Application<S> {
         settings: impl Into<WindowOptions>,
     ) -> Result<WindowId, Error> {
         self.windows.open_window(engine, settings)
-    }
-
-    /// Shows an icon with a menu in the system tray; see [`pushrod::desktop::tray`].
-    ///
-    /// The icon stays while no window is open, if the application may outlive its last window
-    /// ([`Application::set_quit_on_last_window_closed`]).  Create it on the main thread.
-    ///
-    /// # Arguments
-    ///
-    /// * `engine` - The tray's own engine, with the actions its menu names.
-    /// * `tray` - The icon and its menu.
-    ///
-    /// # Returns
-    ///
-    /// `Ok` once the icon shows.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::Backend`] if there is no tray or it already has the application's icon, or
-    /// [`Error::Image`] if the picture can't be loaded.
-    pub fn open_tray(&mut self, engine: Engine<S>, tray: &Tray) -> Result<(), Error> {
-        self.windows.open_tray(engine, tray)
     }
 
     /// Asks a window to close, as if the user had: its

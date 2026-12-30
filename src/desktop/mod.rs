@@ -1,4 +1,3 @@
-// Desktop integration
 // Pushrod
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -13,9 +12,13 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! # Desktop integration
+//! Desktop integration: what an application shows outside its own window, where the operating
+//! system is in charge.
 //!
-//! The parts of an application that live outside its windows, where the operating system is in
-//! charge: [`tray`] puts an icon with a menu in the system tray.
+//! * [`Tray`]: an icon in the system tray (the notification area on Windows, the menu bar extras
+//!   on macOS, status icons on Linux), with Pushrod's own artwork, a tooltip, and a menu built
+//!   from the application's menu resources.  `SDL3` only; see the [`tray`] module.
 
 pub mod tray;
+
+pub use tray::{Tray, TrayIcon};

@@ -62,11 +62,6 @@ A handler is `pub fn on_<widget>_<event>(state: &mut AppState, ui: &mut Ui<'_, A
 - `fn set_widget_property(&mut self, id: WidgetId, name: &str, value: &PropertyValue) -> Result<bool>`: Sets a `Widget`'s property by name, and emits `EngineEvent::PropertyChanged` when the value changed.
 - `fn bind(&mut self, source: WidgetId, source_property: &str, target: WidgetId, target_property: &str) -> BindingBuilder<'_>`: Binds one `Widget`'s property to another's from a callback, so that the target follows the source.
 - `fn unbind(&mut self, id: BindingId) -> bool`: Takes out a property binding made with `Engine::bind`.
-- `fn disconnect(&mut self, id: CallbackId)`: Removes a callback, so that it never runs again.
-- `fn block(&mut self, id: CallbackId)`: Silences a callback until `Ui::unblock` is called.
-- `fn unblock(&mut self, id: CallbackId)`: Lets a blocked callback run again.
-- `fn is_blocked(&self, id: CallbackId) -> bool`: Reports whether a callback is blocked.
-- `fn blocked<R>(&mut self, id: CallbackId, work: impl FnOnce(&mut Self) -> R) -> R`: Runs `work` with a callback blocked, then puts the callback back as it was.
 - `fn set_focus(&mut self, id: WidgetId) -> bool`: Gives the keyboard focus to a `Widget`.
 - `fn checked_in_group(&self, parent: WidgetId) -> Option<WidgetId>`: Returns the checked member of the radio group under `parent`: the checked `Behavior::EXCLUSIVE` child.
 - `fn focused(&self) -> Option<WidgetId>`: Returns the `Widget` that has the keyboard focus.
@@ -75,6 +70,9 @@ A handler is `pub fn on_<widget>_<event>(state: &mut AppState, ui: &mut Ui<'_, A
 - `fn open_url(&mut self, url: impl Into<String>)`: Opens a URL in the system browser, as a link does, once this callback has returned.
 - `fn quit(&mut self)`: Ends the application at once, bypassing the `Engine::on_close_request` callbacks.
 - `fn set_window_title(&mut self, title: impl Into<String>)`: Changes the window's title.
+- `fn set_tray(&mut self, tray: Tray)`: Shows a tray icon for this window, replacing any other.
+- `fn remove_tray(&mut self)`: Takes the tray icon out of the system tray.
+- `fn set_window_visible(&mut self, visible: bool)`: Hides or shows the window.
 - `fn window_title(&self) -> Option<&str>`: Returns the window title last set.
 - `fn set_busy(&mut self, busy: Busy)`: Makes the whole window busy or idle.
 - `fn set_busy_subtree(&mut self, root: WidgetId, busy: Busy) -> bool`: Makes one `Widget` and its descendants busy or idle, as `Ui::set_busy` does for the whole window.
@@ -148,8 +146,6 @@ A handler is `pub fn on_<widget>_<event>(state: &mut AppState, ui: &mut Ui<'_, A
 - `fn set_border_width(&mut self, width: u8)`: Sets the label's horizontal inset, and invalidates the button.
 - `fn get_border_width(&self) -> u8`: Returns the label's horizontal inset.
 - `fn set_text(&mut self, msg: String)`: Sets the label, and invalidates the button.
-- `fn set_badge(&mut self, badge: Option<Badge>)`: Sets or removes the button's `Badge`, and invalidates the button if it changed.
-- `fn get_badge(&self) -> Option<&Badge>`: Returns the button's `Badge`.
 - `fn set_truncate(&mut self, truncate: Truncate)`: Sets how a label that doesn't fit is shortened, and invalidates the button.
 - `fn get_truncate(&self) -> Truncate`: Returns how a label that doesn't fit is shortened.
 - `fn is_truncated(&self) -> bool`: Returns whether the label was shortened the last time the button painted, so a tooltip can show the full label.
@@ -178,10 +174,6 @@ A handler is `pub fn on_<widget>_<event>(state: &mut AppState, ui: &mut Ui<'_, A
 
 ## `pushrod_widgets::text::Text` (a label)
 
-- `fn set_selectable(&mut self, on: bool)`: Makes the text selectable or not, and invalidates the widget.
-- `fn is_selectable(&self) -> bool`: Returns whether the user can select the text.
-- `fn selected_text(&self) -> String`: Returns the selected text.
-- `fn select_all(&mut self)`: Selects every character of the text drawn.
 - `fn set_mnemonic(&mut self, on: bool)`: Turns the keyboard mnemonic on or off (see `Text::with_mnemonic`), and invalidates the widget.
 - `fn has_mnemonic(&self) -> bool`: Returns whether a `_` in the text marks a keyboard mnemonic.
 - `fn set_font(&mut self, font: Font)`: Sets the font, and invalidates the widget.
@@ -281,8 +273,6 @@ A handler is `pub fn on_<widget>_<event>(state: &mut AppState, ui: &mut Ui<'_, A
 
 ## `pushrod_widgets::list_view::ListView`
 
-- `fn get_placeholder(&self) -> Option<&str>`: Returns the text shown while the model has no rows.
-- `fn set_placeholder(&mut self, text: Option<String>)`: Changes the text shown while the model has no rows.
 - `fn row_count(&self) -> usize`: Returns the number of rows in the model, as of the last time the list synchronized.
 - `fn visible_rows(&self) -> usize`: Returns how many rows fit in the list (and are bound while there are enough rows).
 - `fn top_row(&self) -> usize`: Returns the first visible row.
