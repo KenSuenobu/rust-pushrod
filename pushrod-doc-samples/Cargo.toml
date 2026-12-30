@@ -19,6 +19,7 @@ pushrod-widgets = { path = "../pushrod-widgets", version = "1.2.1" }
 pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.2.1" }
 pushrod-extra-widgets = { path = "../pushrod-extra-widgets", version = "0.6.17" }
 pushrod-icons = { path = "../pushrod-icons", version = "0.1.0" }
+pushrod-egui = { path = "../pushrod-egui" }
 pushrod-derive = { path = "../pushrod-derive", version = "0.1.2" }
 chassis-code-editor = { path = "../chassis-code-editor", version = "0.1.11" }
 # The code editor page registers a language with the Rust grammar.

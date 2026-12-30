@@ -91,6 +91,7 @@ pub mod gpu_canvas;
 pub mod image_cache;
 mod input;
 pub mod ledger;
+mod mesh;
 pub mod painter;
 pub mod sdl_canvas;
 pub mod texture;

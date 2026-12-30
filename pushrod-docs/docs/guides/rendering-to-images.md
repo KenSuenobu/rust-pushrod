@@ -52,7 +52,7 @@ Rendering goes through `Backend::render_to_image`, which draws offscreen and nev
 | Backend | Result |
 |---|---|
 | `Sdl2Backend` | The same pixels the window shows, text and images included (compared with the golden-image harness in `pushrod-sdl2/tests/render_to_image.rs`). |
-| `HeadlessBackend` | A software rasterizer: fills, outlines, lines, dithers and washes are drawn. It has no fonts or image decoder, so text and images are left out. Use it for geometry, tests, and machines with no display. |
+| `HeadlessBackend` | A software rasterizer: fills, outlines, lines, dithers, washes and meshes are drawn (meshes match SDL's; see [Canvases](./canvases.md)). It has no fonts or image decoder, so text and images are left out. Use it for geometry, tests, and machines with no display. |
 | A backend that does not implement it | `Error::Backend`. |
 
 ## Errors

@@ -3785,6 +3785,8 @@ Notifications are drawn by the operating system, outside the window, so under th
 
 ### 10.9 (#789): Mesh primitive in the painter
 
+**Status:** done (#789). `Painter::draw_mesh(vertices, indices, texture)` draws `MeshVertex` triangles (position, straight-alpha color, texture coordinate) blended by alpha and clipped to the widget and the painter's clip; `create_mesh_texture`, `update_mesh_texture` and `free_mesh_texture` manage `MeshTexture`s, kept by the backend across paints (and remade from memory after a GPU device reset in `pushrod-sdl2` and `pushrod-sdl3`). SDL2 and SDL3 draw with `SDL_RenderGeometry`; the headless `RasterPainter` follows SDL's software renderer, and `RecordingPainter` records `PaintCall::Mesh`. Every method has a default, so other painters keep compiling. Golden tests `pushrod-sdl2/tests/mesh.rs` and `pushrod-sdl3/tests/mesh.rs` (1x and 2x, `mesh.png` and `mesh-2x.png`), widget-tree tests in `tests/mesh.rs`, a **Meshes** Showcase page, mockup `docs/mockups/10.9-1.png`. Docs: `pushrod-docs/docs/guides/canvases.md`.
+
 **Problem Statement.** Libraries such as egui produce triangle meshes. A mesh primitive lets them draw inside a Pushrod widget on every backend, including the headless one used in tests.
 
 **Solution / Scope.**
@@ -3843,7 +3845,11 @@ Each image shows the widget step by step, drawn in Pushrod's current style; blue
 
 ### 10.11 (#791): pushrod-egui: egui inside a Pushrod widget
 
+**Status:** done (#791). `pushrod_egui::EguiWidget::new(origin, size, |ui| ..)` / `with_data`, with `context`, `data` and `data_mut`; `pushrod_egui::egui` is the version it uses. egui runs on `Event::Tick` after input arrives, when it asks to repaint, and when the data, size or scale changes; the panel emits `Event::ValueChanged` for clicks and changes inside it. Pointer, scroll, keys, text, input methods and the text clipboard go both ways; Tab moves through egui's widgets and then leaves the panel; egui's cursors become `PointerShape`s. Drawn with `Painter::draw_mesh` (10.9) in Pushrod's flat style with Open Sans; letters are cut so that SDL copies them pixel for pixel, which keeps SDL2, SDL3 and headless the same. Paint callbacks and egui's accessibility tree are not supported. The crate is in the workspace and not published yet. Tests: `pushrod-egui/tests/egui_widget.rs`, golden tests `pushrod-sdl2/tests/egui.rs` and its SDL3 twin (1x, 1.5x, 2x), and SDL events and clipboard in both `tests/egui_input.rs`; the `egui_panel` and `egui_panel_sdl3` examples; the Showcase egui page. Docs: `pushrod-docs/docs/guides/canvases.md`.
+
 **Problem Statement.** Developers with egui code, or who want an immediate-mode panel inside a Pushrod app, should not have to choose one library.
+
+*Ideas from:* Immediate-mode panels inside another toolkit's window: egui's own integrations and Dear ImGui's backends. Names, look, and behavior are Pushrod's own.
 
 **Solution / Scope.**
 
@@ -3861,6 +3867,14 @@ Each image shows the widget step by step, drawn in Pushrod's current style; blue
 **Technical Stack.** Rust, Pushrod, SDL2 or SDL3, egui
 
 **Documentation.** Add `pushrod-docs/docs/guides/canvases.md` ("Canvases: SDL, egui and 3D", in **Guides**).
+
+#### Look and behavior
+
+Each image shows the widget step by step, drawn in Pushrod's current style; blue notes name the event emitted. Mockups come from [`docs/mockups/generate.py`](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/mockups/generate.py): edit a frame there and re-run it to change the design, and update this section.
+
+**An egui panel beside Pushrod widgets, typing, the clipboard, an egui window, and the placeholder**
+
+![10.11 step set 1: an egui panel beside Pushrod widgets, typing, the clipboard, an egui window, and the placeholder](mockups/10.11-1.png)
 
 
 ### 10.12 (#792): GPU canvas: 3D through SDL3's GPU API
