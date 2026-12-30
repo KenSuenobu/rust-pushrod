@@ -2488,6 +2488,41 @@ def checkered_cube(c, x, y, w, h, turn):
                 quad = [corner(out, right, up, (i + di) / 4, (j + dj) / 4) for di, dj in [(0, 0), (1, 0), (1, 1), (0, 1)]]
                 c.poly([(q[0], q[1]) for q in quad], fill=WHITE if (i + j) % 2 == 0 else BLACK)
 
+@sb("10.11")
+def egui_widget():
+    RAIL, FILL, TITLE = (224, 224, 224), (180, 180, 180), (232, 232, 232)
+    def slider(c, x, y, value):
+        c.rect(x, y + 5, 100, 8, fill=RAIL, outline=None); c.rect(x, y + 5, value * 10, 8, fill=FILL, outline=None)
+        c.rect(x + value * 10 - 4, y + 1, 8, 16, fill=WHITE)
+    def panel(c, x, y, name="Ada", level=6, caret=False, selected=False, w=220, h=176):
+        """The egui panel: flat, square, black on white, in Pushrod's font."""
+        c.rect(x, y, w, h, fill=WHITE)
+        c.text(x + 10, y + 8, "egui panel", BLACK, 16)
+        c.text(x + 10, y + 38, "Name", BLACK, 13); c.rect(x + 56, y + 36, 120, 22, fill=WHITE)
+        if selected: c.rect(x + 60, y + 39, c.tw(name, 13) + 2, 16, fill=FILL, outline=None)
+        c.text(x + 61, y + 38, name, BLACK, 13)
+        if caret: c.line(x + 63 + c.tw(name, 13), y + 40, x + 63 + c.tw(name, 13), y + 54)
+        c.rect(x + 10, y + 66, 14, 14, fill=RAIL); c.line(x + 13, y + 73, x + 16, y + 76); c.line(x + 16, y + 76, x + 21, y + 69)
+        c.text(x + 30, y + 65, "Wide", BLACK, 13)
+        slider(c, x + 10, y + 90, level); c.rect(x + 120, y + 88, 34, 22, fill=WHITE); c.ctext(x + 120, y + 88, 34, 22, f"{level}.0")
+        c.line(x + 10, y + 120, x + w - 10, y + 120)
+        c.rect(x + 10, y + 130, 60, 24, fill=WHITE); c.ctext(x + 10, y + 130, 60, 24, "Reset")
+    a = C(420, 208)
+    a.text(15, 20, "Pushrod text field:", BLACK, 13); a.field(15, 40, 150, "Ada"); a.button(15, 74, 90, 26, "Send")
+    a.text(15, 116, "egui says: Ada, 6.0", BLACK, 13); panel(a, 185, 15)
+    b = C(250, 208); panel(b, 15, 15, "Ada Lo", caret=True)
+    d = C(250, 208); panel(d, 15, 15, "Ada", selected=True)
+    e = C(250, 208); panel(e, 15, 15)
+    e.rect(105, 85, 116, 92, fill=WHITE); e.rect(105, 85, 116, 28, fill=TITLE)
+    e.poly([(112, 95), (122, 95), (117, 103)], fill=BLACK); e.text(140, 90, "Window", BLACK, 14)
+    e.text(113, 119, "Over the panel", BLACK, 13); e.rect(113, 143, 58, 24, fill=WHITE); e.ctext(113, 143, 58, 24, "Button"); e.pointer(180, 97)
+    f = C(250, 208); f.rect(15, 15, 220, 176, fill=WHITE); f.ctext(15, 15, 220, 176, "egui")
+    return [("1. An egui panel beside Pushrod widgets: flat, square, in Pushrod's font", a, "ValueChanged"),
+            ("2. Click a field and type; Tab goes on to egui's next widget, then leaves the panel", b, "ValueChanged"),
+            ("3. Copy, cut and paste use the system clipboard", d, None),
+            ("4. An egui window: drag its title bar inside the panel", e, None),
+            ("5. A painter that draws no meshes: a labelled placeholder", f, None)]
+
 @sb("10.12")
 def gpu_canvas():
     cube = checkered_cube

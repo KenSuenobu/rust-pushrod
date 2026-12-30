@@ -155,6 +155,7 @@ widget adds its row here when it is added.
 | [Container](docs/widgets/container.md) | Shipped | Scrolling windows and panes on every desktop system; designed forms with their own 0,0 origin. |
 | [Context Menu](docs/widgets/context-menu.md) | Shipped | Contextual menus on the Mac, Windows, Qt, and GTK; fixed mouse-button roles on Intergraph workstations. |
 | [Custom Paint](docs/widgets/custom-paint.md) | Shipped | Program-drawn objects in GEM; paint callbacks in Qt and GTK drawing areas. |
+| [egui Panel](pushrod-docs/docs/guides/canvases.md#egui) | Shipped | Immediate-mode panels inside another toolkit's window: egui's own integrations and Dear ImGui's backends. |
 | [Empty states](docs/widgets/list-view.md#empty-state) | Shipped | Empty states in Ant Design and Material, placeholder pages in GTK and libadwaita, and empty-list messages in AppKit and WinUI. |
 | [Expander](docs/widgets/expander.md) | Shipped | Disclosure triangles on the Mac; GTK expanders. |
 | [File Chooser](docs/widgets/file-chooser.md) | Shipped | File selectors on TOS, Motif, AmigaOS, Qt, and GTK. |

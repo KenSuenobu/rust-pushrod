@@ -31,6 +31,7 @@ mod combo_box;
 mod context_menu;
 mod design_mode;
 mod dialogs;
+mod egui_widget;
 mod expander;
 mod file_chooser;
 mod flow;
@@ -99,6 +100,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(gl_canvas::GlCanvasPage);
     registry.register(pointer_shapes::PointerShapesPage);
     registry.register(mesh::MeshPage);
+    registry.register(egui_widget::EguiPage);
     registry.register(dialogs::DialogsPage);
     registry.register(localization::LocalizationPage);
     registry.register(gestures::GesturesPage);

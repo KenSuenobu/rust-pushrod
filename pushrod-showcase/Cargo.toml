@@ -23,6 +23,8 @@ pushrod = { path = "..", version = "1.2.1", features = ["locale"] }
 pushrod-widgets = { path = "../pushrod-widgets", version = "1.2.1" }
 # The bundled icon set, shown on the Image List page.
 pushrod-icons = { path = "../pushrod-icons", version = "0.1.0" }
+# egui inside a widget, shown on the egui page.
+pushrod-egui = { path = "../pushrod-egui" }
 pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.2.1", optional = true }
 pushrod-sdl3 = { path = "../pushrod-sdl3", version = "1.2.1", optional = true }
 # OpenGL bindings for the GL Canvas page's cube, on SDL2.

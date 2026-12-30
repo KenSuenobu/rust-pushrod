@@ -1,18 +1,18 @@
 ---
 sidebar_position: 14
 title: "Canvases: SDL, egui and 3D"
-description: Draw with the SDL renderer, or render 3D with SDL3's GPU API or with OpenGL on SDL2, inside a widget, on demand or on every frame, with focus and input like any widget.
+description: Draw with the SDL renderer, put an egui panel in a widget, or render 3D with SDL3's GPU API or with OpenGL on SDL2, inside a widget, on demand or on every frame, with focus and input like any widget.
 ---
 
 # Canvases: SDL, egui and 3D
 
-A widget normally draws through Pushrod's backend-neutral `Painter`. A **canvas** is a widget that lets other drawing code into a Pushrod window instead: existing SDL drawing code, a library that draws with the SDL renderer, or 3D rendered on the GPU. The canvases live in the backend crates, so the core and the widget libraries never name SDL.
+A widget normally draws through Pushrod's backend-neutral `Painter`. A **canvas** is a widget that lets other drawing code into a Pushrod window instead: existing SDL drawing code, a library that draws with the SDL renderer, or 3D rendered on the GPU. The SDL and 3D canvases live in the backend crates, so the core and the widget libraries never name SDL; `EguiWidget` has a crate of its own and works with every backend.
 
 | Canvas | Crate | Status |
 |---|---|---|
 | `SdlCanvas` | `pushrod-sdl2` and `pushrod-sdl3` | Shipped |
 | `GpuCanvas`: 3D through SDL3's GPU API | `pushrod-sdl3` | Shipped |
-| egui inside a widget | `pushrod-egui` | Planned |
+| [`EguiWidget`: egui inside a widget](#egui) | `pushrod-egui` | In the workspace, not on crates.io yet |
 | `GlCanvas`: offscreen 3D with OpenGL on SDL2 | `pushrod-sdl2` | Shipped |
 
 ## Meshes
@@ -138,6 +138,123 @@ Under high contrast ([System preferences](./system-preferences.md)), meshes are 
 ### Try it
 
 Open **Meshes** in the [Showcase](./showcase.md) (`cargo run -p pushrod-showcase`): blended colors, a textured diamond, a texture changed through the painter, and drawing cut off by the widget and by a clip rectangle.
+
+## egui
+
+`EguiWidget`, in the crate `pushrod-egui`, runs [egui](https://www.egui.rs) inside a Pushrod widget. Use it when you already have egui code, or want an immediate-mode panel (a debug view, a set of sliders) in a window that is otherwise made of Pushrod widgets.
+
+![A window with a Pushrod text field, a Send to egui button, and the line "egui says: Ada, wide, 6.0" on the left; on the right an egui panel in a black border, with a name field, a check box, a slider, a Reset button, and an egui window titled Window over it](/img/screenshots/egui-panel.png)
+
+The crate isn't on crates.io yet, so depend on the repository:
+
+```toml
+[dependencies]
+pushrod-egui = { git = "https://github.com/KenSuenobu/rust-pushrod" }
+```
+
+Take `pushrod` and the backend crate from the same place, so that all of them use one copy of the core.
+
+```rust checked title="src/sound.rs"
+use pushrod::engine::Engine;
+use pushrod::geometry::{point, size};
+use pushrod_egui::{EguiWidget, egui};
+
+/// The values the panel edits.
+struct Sound {
+    volume: f32,
+    muted: bool,
+}
+
+/// Adds an egui panel, and follows what the user changes in it.
+pub fn add_panel(engine: &mut Engine) {
+    let sound = Sound { volume: 5.0, muted: false };
+    let panel = engine.add_widget(EguiWidget::with_data(
+        point(10, 10),
+        size(300, 180),
+        sound,
+        |ui, sound| {
+            egui::CentralPanel::default().show(ui, |ui| {
+                ui.heading("Sound");
+                ui.add(egui::Slider::new(&mut sound.volume, 0.0..=10.0).text("Volume"));
+                ui.checkbox(&mut sound.muted, "Muted");
+            });
+        },
+    ));
+
+    engine.on_value_change(panel, move |_state, ui| {
+        if let Some(panel) = ui.get::<EguiWidget<Sound>>(panel) {
+            println!("volume {}", panel.data().volume);
+        }
+    });
+}
+```
+
+The closure is ordinary egui code. It gets an `egui::Ui` that covers the widget, and the data. Name egui through `pushrod_egui::egui`, so your code and the widget use the same version.
+
+### Constructors and methods
+
+| Constructor or method | Meaning |
+|---|---|
+| `EguiWidget::new(origin, size, ui)` | A panel with no data; `ui` is a `FnMut(&mut egui::Ui)`. |
+| `EguiWidget::with_data(origin, size, data, ui)` | A panel that carries `data`; `ui` is a `FnMut(&mut egui::Ui, &mut S)`. |
+| `data()` | Returns the data. |
+| `data_mut()` | Returns the data for modification, and runs the closure again. |
+| `context()` | Returns the `egui::Context`, for fonts, styles, and image loaders. |
+
+The panel emits `Event::ValueChanged` when the user clicks something in egui or changes a value there. It comes after the closure has run, so `data()` already holds the new values.
+
+### When egui runs
+
+egui rebuilds its picture each time it runs, but the panel doesn't run it on every frame. It runs when input arrives, when egui asks for another frame (a blinking caret, an animation), and when the data, the size, or the display's scale changes. In between, the window keeps the picture it has.
+
+```mermaid
+sequenceDiagram
+    participant Engine
+    participant Panel as EguiWidget
+    participant egui as Your egui code
+    participant Painter
+    Engine->>Panel: pointer, key, text, or scroll event
+    Panel->>Engine: request_animation
+    Engine->>Panel: Event::Tick
+    Panel->>egui: run with the input
+    egui-->>Panel: triangles, textures, pointer shape, copied text
+    Panel-->>Engine: ValueChanged, clipboard, pointer shape
+    Engine->>Panel: paint
+    Panel->>Painter: draw_mesh
+```
+
+To start an animation before any input arrives, ask for the first frame: `engine.widgets().request_animation(id)`. When something outside the panel changes what it shows, change it through `data_mut()`.
+
+### Input, focus, and the clipboard
+
+| Input | In the panel |
+|---|---|
+| Pointer and scrolling | Go to egui, and egui's cursor becomes the window's [pointer shape](../events/pointer-shapes.md). |
+| Keys and typed text | Go to egui while the panel has the focus. Input methods work, and their window follows egui's caret. |
+| Tab and Shift+Tab | Move through egui's widgets. After the last one, or before the first, the focus goes on to the next Pushrod widget. |
+| Copy, cut, and paste | Use the system clipboard, with Cmd on macOS and Ctrl elsewhere. Text only. |
+| Links | Open in the browser. |
+
+A disabled panel (`set_enabled(false)`) takes no input, and egui draws it faded.
+
+### Look
+
+The panel starts in Pushrod's style: Open Sans, black on white, square corners, one-pixel borders, and no shadows or fades. egui uses one color for a slider's rail and for the inside of check boxes and radio buttons, so those are light gray. Change egui's style through `context()`, as in any egui application.
+
+The panel looks the same on SDL2, SDL3, and headless: `pushrod-sdl2/tests/egui.rs` and `pushrod-sdl3/tests/egui.rs` compare all three with the same golden images at 1x, 1.5x and 2x. egui is given the display's scale factor, so text is sharp on a high-DPI display.
+
+### Limits
+
+- **Paint callbacks** (`egui::PaintCallback`), which draw with a GPU library directly, are not drawn. Use a [`GpuCanvas`](#gpu-canvas) or [`GlCanvas`](#gl-canvas) beside the panel.
+- **Images are not smoothed** when egui draws them larger or smaller: mesh textures give the nearest pixel.
+- **Assistive technology** sees the panel as one widget; what egui has inside is not reported to it.
+- **egui windows stay inside the panel.** They can't become windows of the desktop.
+- **Textures stay with the window** after a panel is removed. Hide a panel you will show again instead of making a new one each time.
+- A painter that draws no meshes shows a placeholder: a white box with the widget's name (`set_name`), or "egui".
+
+### Try the panel
+
+Run `cargo run -p pushrod-sdl2 --example egui_panel`, or `cargo run -p pushrod-sdl3 --example egui_panel_sdl3`: an egui panel beside Pushrod widgets that share its values. The [Showcase](./showcase.md) has an **egui** page too.
 
 ## SDL canvas
 
@@ -570,4 +687,4 @@ The [wgpu trial](#why-not-wgpu) found that `wgpu` would have to copy each frame 
 
 ## Design credits
 
-Inspired by: Drawing areas that hand the application the native renderer: GTK's `GtkDrawingArea` and `GtkGLArea`, Qt's `QOpenGLWidget`, and render targets in SDL itself. For the GPU canvas: 3D viewports that hand the application the GPU: Qt's `QRhiWidget` and `QOpenGLWidget`, and GTK's `GtkGLArea`. For the GL canvas: OpenGL views that render into a framebuffer object of their own and are composed with the window: Qt's `QOpenGLWidget` and `QQuickWidget`, and GTK's `GtkGLArea`. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+Inspired by: Drawing areas that hand the application the native renderer: GTK's `GtkDrawingArea` and `GtkGLArea`, Qt's `QOpenGLWidget`, and render targets in SDL itself. For the GPU canvas: 3D viewports that hand the application the GPU: Qt's `QRhiWidget` and `QOpenGLWidget`, and GTK's `GtkGLArea`. For the GL canvas: OpenGL views that render into a framebuffer object of their own and are composed with the window: Qt's `QOpenGLWidget` and `QQuickWidget`, and GTK's `GtkGLArea`. For the egui panel: immediate-mode panels inside another toolkit's window, as in egui's own integrations and Dear ImGui's backends. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.

@@ -331,6 +331,7 @@ impl WidgetCache {
     pub(crate) fn event_ctx(&self) -> EventCtx {
         let mut ctx = EventCtx::default();
 
+        ctx.set_modifiers(self.held_modifiers);
         ctx.set_caps_lock(self.caps_lock);
         ctx.set_reduced_motion(self.reduced_motion);
         ctx.set_drawing_mode_state(self.drawing.state());
@@ -447,8 +448,6 @@ impl WidgetCache {
     pub fn deliver_context_request(&mut self, id: WidgetId, position: Point) -> Vec<Event> {
         let mut ctx = self.event_ctx();
 
-        ctx.set_modifiers(self.held_modifiers);
-
         let event = Event::ContextMenuRequested { id, position };
 
         self.send_input(id, &event, EventPhase::Target, &mut ctx);
@@ -490,8 +489,6 @@ impl WidgetCache {
     pub fn deliver_paste(&mut self, id: WidgetId, text: String) -> Vec<Event> {
         let mut ctx = self.event_ctx();
 
-        ctx.set_modifiers(self.held_modifiers);
-
         let event = Event::PasteText { id, text };
 
         self.send_input(id, &event, EventPhase::Target, &mut ctx);
@@ -522,8 +519,6 @@ impl WidgetCache {
     /// The events the `Widget` generated while pasting.
     pub(crate) fn deliver_image_paste(&mut self, id: WidgetId, data: Vec<u8>) -> Vec<Event> {
         let mut ctx = self.event_ctx();
-
-        ctx.set_modifiers(self.held_modifiers);
 
         let event = Event::PasteImage {
             id,
@@ -1777,8 +1772,6 @@ impl WidgetCache {
         }
 
         let mut ctx = self.event_ctx();
-
-        ctx.set_modifiers(self.held_modifiers);
 
         if self.cache.is_empty() || self.pointer_input(&event) {
             return self.finish(ctx);

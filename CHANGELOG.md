@@ -25,6 +25,11 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#793] `GlCanvas` in `pushrod-sdl2` renders 3D with OpenGL offscreen and copies each frame into the widget, with its frame time [kenji]
 - [#815] Chassis writes and keeps current VS Code and RustRover debug configurations, with run arguments, environment, and working directory in **Run ▸ Debug Settings…** [kenji]
 - [#789] `Painter::draw_mesh`: colored, textured triangles on SDL2, SDL3 and headless [kenji]
+- [#791] `pushrod-egui`: `EguiWidget` runs egui inside a widget, with text input, the clipboard and Tab, the same on SDL2 and SDL3 [kenji]
+
+### Fixed
+
+- [#791] `EventCtx::modifiers` is also right while a widget handles a focus change or a tick [kenji]
 
 ## [1.2.1] - 2026-12-28
 
