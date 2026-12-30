@@ -1,7 +1,7 @@
 ---
 sidebar_position: 14
 title: "Canvases: SDL, egui and 3D"
-description: Draw with the SDL renderer, or render 3D with SDL3's GPU API, inside a widget, on demand or on every frame, with focus and input like any widget.
+description: Draw with the SDL renderer, or render 3D with SDL3's GPU API or with OpenGL on SDL2, inside a widget, on demand or on every frame, with focus and input like any widget.
 ---
 
 # Canvases: SDL, egui and 3D
@@ -13,7 +13,7 @@ A widget normally draws through Pushrod's backend-neutral `Painter`. A **canvas*
 | `SdlCanvas` | `pushrod-sdl2` and `pushrod-sdl3` | Shipped |
 | `GpuCanvas`: 3D through SDL3's GPU API | `pushrod-sdl3` | Shipped |
 | egui inside a widget | `pushrod-egui` | Planned |
-| Offscreen 3D on SDL2 | `pushrod-sdl2` | Planned |
+| `GlCanvas`: offscreen 3D with OpenGL on SDL2 | `pushrod-sdl2` | Shipped |
 
 ## SDL canvas
 
@@ -303,6 +303,147 @@ A trial before this canvas was built drew a triangle with [`wgpu`](https://wgpu.
 
 The copy and the size cost every application; the three shader formats cost a build script. So the canvas uses SDL3's GPU API.
 
+## GL canvas
+
+`GlCanvas` (module `pushrod_sdl2::gl_canvas`) renders 3D with OpenGL on SDL2. SDL2's renderer can't safely share an OpenGL context with your code, so the canvas keeps a **separate context** of its own, on a hidden window, and renders offscreen. After your closure draws, the canvas reads the picture back to memory and uploads it into the window's renderer, which draws it like any widget's texture. Other widgets draw over and around it, and it works whichever renderer SDL2 picked: OpenGL, Direct3D, Metal, or software.
+
+The copy through memory makes it slower than the [GPU canvas](#gpu-canvas). Use it where an application stays on SDL2, or already has OpenGL code; see [when to move to SDL3](#when-to-move-to-sdl3).
+
+![A checkered cube rendered with OpenGL offscreen inside a GL canvas, with a Spin check box drawn over its corner](/img/screenshots/gl-canvas-cube.png)
+
+There is nothing to set up before the window opens: add a `GlCanvas`. Its draw closure receives a `GlFrame`, with the canvas's framebuffer already bound and the viewport covering it. Load OpenGL with any binding crate, through `frame.get_proc_address`. With [`glow`](https://crates.io/crates/glow):
+
+```rust
+use glow::HasContext;
+use pushrod::geometry::{point, size};
+use pushrod_sdl2::gl_canvas::GlCanvas;
+
+/// A canvas cleared to gray, ready for shaders and buffers to draw into.
+pub fn viewport() -> GlCanvas {
+    // OpenGL is loaded by the first frame, when the canvas's context exists, and kept.
+    let mut gl: Option<glow::Context> = None;
+
+    GlCanvas::new(point(10, 10), size(320, 240), move |frame, _| {
+        // SAFETY: the canvas's context is current while the closure runs.
+        let gl = gl.get_or_insert_with(|| unsafe {
+            glow::Context::from_loader_function(|name| frame.get_proc_address(name))
+        });
+
+        // SAFETY: as above; the framebuffer is bound, and the viewport covers it.
+        unsafe {
+            gl.clear_color(0.5, 0.5, 0.5, 1.0);
+            gl.clear(glow::COLOR_BUFFER_BIT | glow::DEPTH_BUFFER_BIT);
+            // Use a program, bind vertex arrays and textures, and draw, here.
+        }
+
+        Ok(())
+    })
+}
+```
+
+The closure returns `Result<(), Box<dyn std::error::Error>>`. An error is logged (`RUST_LOG=pushrod=warn`), and the canvas shows what the framebuffer holds.
+
+### The frame
+
+| `GlFrame` method | Returns | Meaning |
+|---|---|---|
+| `get_proc_address(name)` | `*const c_void` | The address of an OpenGL function in the canvas's context, for a binding crate's loader (`glow::Context::from_loader_function`, `gl::load_with`). Null if the driver doesn't have it. |
+| `framebuffer()` | `u32` | The OpenGL name of the framebuffer object the canvas shows. It is bound when the closure runs. |
+| `size()` | `Size` | The canvas's size in logical pixels. |
+| `pixel_size()` | `(u32, u32)` | The framebuffer's size in physical pixels: `size` times `scale`. Use it for the aspect ratio. |
+| `scale()` | `f32` | Physical pixels per logical pixel. |
+
+- **The context.** An OpenGL 3.2 core profile context, or newer if the driver gives one, so shaders are GLSL 1.50 (`#version 150`) or later. It is created the first time the canvas is painted, on a hidden window of its own, and lasts as long as the canvas. Each canvas has its own. Closing the application's window still quits, as it does without a GL canvas.
+- **Create once, draw every frame.** Load the functions and create shaders, buffers, and textures the first time the closure runs, and keep them in a variable the closure captures. The closure is `FnMut` for this.
+- **The framebuffer** has an RGBA color buffer, eight bits a channel, and a 24-bit depth buffer with an 8-bit stencil. If the closure binds another framebuffer, it binds `frame.framebuffer()` again before it draws the picture to show. It never swaps buffers.
+- **Resizing and high-DPI.** When the canvas is resized or the scale factor changes, the framebuffer is resized before the closure runs. Read the size from the frame each time.
+- **The picture is kept** between frames, and copied as it is, without blending, so clear it with an opaque color.
+- **Clipping.** Nothing drawn leaves the framebuffer, so nothing leaves the canvas.
+- **The renderer's context.** If SDL2's renderer uses OpenGL, its context is made current again after the closure, so the two never mix.
+
+```mermaid
+sequenceDiagram
+    participant Cache as WidgetCache
+    participant Backend as SDL2 backend
+    participant Canvas as GlCanvas
+    participant GL as Canvas's OpenGL context
+    participant Code as Your closure
+    Cache->>Backend: paint the canvas (invalidated, or a tick in continuous mode)
+    Backend->>Canvas: paint(painter aimed at the canvas's texture)
+    Canvas->>GL: make current (created on the first frame), size the framebuffer
+    Canvas->>Code: draw(frame, data)
+    Code->>GL: OpenGL calls into the framebuffer
+    Canvas->>GL: glFinish, glReadPixels into memory
+    Canvas->>Backend: make the renderer's context current again
+    Canvas->>Backend: upload the pixels, draw them over the widget
+    Backend-->>Cache: the texture is composed with the rest of the window
+```
+
+### Frame time
+
+`canvas.frame_time()` returns how long the last frame took, as a `FrameTime`: `render`, until OpenGL finished what the closure asked for, and `copy`, the read-back and the upload; `total()` adds them. It is `None` before the first frame, and where the canvas shows its placeholder.
+
+The `gl_cube` example measures it: it renders 300 frames of the cube at each size, filling the window, as fast as it can.
+
+```sh
+cargo run --release -p pushrod-sdl2 --example gl_cube -- --measure
+```
+
+Measured on 2026-12-29, on Linux with a Radeon 780M (Mesa 26.1, radeonsi), SDL2's OpenGL renderer, a release build, two runs:
+
+| Canvas size | Whole frame, on average (p95) | Render | Copy, on average (p95) |
+|---|---|---|---|
+| 640 x 480 | 0.57 to 0.66 ms (0.62 to 0.81 ms) | 0.3 ms | 0.28 to 0.35 ms (0.33 to 0.44 ms) |
+| 1280 x 960 | 1.73 to 1.83 ms (2.3 to 3.1 ms) | 0.9 ms | 0.84 to 0.92 ms (1.2 to 1.7 ms) |
+
+The copy grows with the number of pixels: about half of each frame here, and it competes with your own drawing for the frame's 16.7 ms at 60 frames a second. The GPU canvas has no copy. Under Xvfb, with Mesa's software OpenGL, a 1280 x 960 frame took about 3.6 ms, 2.3 ms of it the copy.
+
+### When to move to SDL3
+
+- **New application:** use `pushrod-sdl3` and the [GPU canvas](#gpu-canvas). Nothing is copied, and the frame budget is all yours.
+- **Large or many 3D views**, or a high-DPI display: the copy grows with the pixels, four times at a scale factor of 2. Move to SDL3 when `frame_time().copy` takes a noticeable share of the frame.
+- **Stay on SDL2 with `GlCanvas`** when the application is on SDL2 for now, the 3D view is small, or there is OpenGL code to reuse. Its closure is plain OpenGL, which the GPU canvas does not take, so moving means rewriting the drawing for SDL3's GPU API.
+
+### The GL cube example
+
+`pushrod-sdl2/examples/gl_cube` is the GPU canvas's cube, drawn with OpenGL through `glow`: a `GlCanvas` in continuous mode that fills a resizable window, a check box drawn over its corner, Left and Right to turn the cube once it has the focus, and the last frame time under the canvas.
+
+```sh
+cargo run -p pushrod-sdl2 --example gl_cube
+```
+
+Its `scene.rs` is the part to copy: the shaders, the mesh and texture, and the draw call. The Showcase's **GL Canvas** page draws the same cube when the Showcase is started on SDL2 with `PUSHROD_SHOWCASE_GPU=1`:
+
+```sh
+PUSHROD_SHOWCASE_GPU=1 cargo run -p pushrod-showcase
+```
+
+![The Showcase GL Canvas page as the tour draws it: the placeholder, a white box labelled GL canvas, under a Spin check box](/img/screenshots/showcase-page-gl-canvas.png)
+
+### Constructors, setters, and methods
+
+| Constructor, setter, or method | Type | Default | Meaning |
+|---|---|---|---|
+| `GlCanvas::new(origin, size, draw)` | `Point`, `Size`, `FnMut(&GlFrame, &()) -> Result<(), Box<dyn Error>>` | required | A canvas with no data. |
+| `GlCanvas::with_data(origin, size, data, draw)` | `Point`, `Size`, `S`, `FnMut(&GlFrame, &S) -> Result<(), Box<dyn Error>>` | required | A canvas that carries `data`, which the closures share. |
+| `on_event(closure)` | `FnMut(&mut S, &Event, &mut EventCtx) -> Propagation` | none | Receives the canvas's events. Subscribes it to pointer, scroll, keyboard, text, and focus events, and makes it focusable. |
+| `with_event_mask(mask)` | `EventMask` | pointer, scroll, keyboard, text, focus | Chooses which event classes the canvas receives. Call it after `on_event`. |
+| `continuous()` | | off | Renders on every frame. |
+| `frame_time()` | `Option<FrameTime>` | `None` | How long the last frame took: `render`, `copy`, and `total()`. |
+
+`set_continuous`, `is_continuous`, `data`, `data_mut`, and `set_data` are the same as [`SdlCanvas`'s](#methods), and so are [on-demand and continuous redraw](#on-demand-or-on-every-frame) and [input and focus](#input-and-focus).
+
+### Without OpenGL
+
+The canvas draws a placeholder instead of running its closure: a white box with a black border and the canvas's name (`set_name`), or "GL canvas", in the middle. A warning is logged once. That happens when:
+
+- the machine has no OpenGL driver, or none with OpenGL 3.2;
+- the video driver is SDL2's `dummy` one, or the backend is the headless one used in tests.
+
+### Why OpenGL and not wgpu
+
+The [wgpu trial](#why-not-wgpu) found that `wgpu` would have to copy each frame through memory on SDL2 too, at about the same cost (1.0 ms at 640 x 480 and 1.6 ms at 1280 x 960 on the same machine), and adds about 5.4 MB and 65 crates to every application. OpenGL comes with SDL2 and every desktop driver, so `GlCanvas` adds nothing to the build: it loads the few functions it needs itself, and your closure brings whichever OpenGL binding it likes.
+
 ## Design credits
 
-Inspired by: Drawing areas that hand the application the native renderer: GTK's `GtkDrawingArea` and `GtkGLArea`, Qt's `QOpenGLWidget`, and render targets in SDL itself. For the GPU canvas: 3D viewports that hand the application the GPU: Qt's `QRhiWidget` and `QOpenGLWidget`, and GTK's `GtkGLArea`. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+Inspired by: Drawing areas that hand the application the native renderer: GTK's `GtkDrawingArea` and `GtkGLArea`, Qt's `QOpenGLWidget`, and render targets in SDL itself. For the GPU canvas: 3D viewports that hand the application the GPU: Qt's `QRhiWidget` and `QOpenGLWidget`, and GTK's `GtkGLArea`. For the GL canvas: OpenGL views that render into a framebuffer object of their own and are composed with the window: Qt's `QOpenGLWidget` and `QQuickWidget`, and GTK's `GtkGLArea`. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.

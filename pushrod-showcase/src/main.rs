@@ -19,7 +19,8 @@
 //! * `--tour --update-golden` rewrites the golden images.
 //! * `--screenshots <dir>` writes one image per page, for the documentation site.
 //! * With `PUSHROD_SHOWCASE_GPU=1` in the environment, on SDL3, the window is drawn with SDL3's
-//!   GPU renderer, and the GPU Canvas page shows its cube.
+//!   GPU renderer, and the GPU Canvas page shows its cube; on SDL2, the GL Canvas page renders
+//!   its cube with OpenGL.
 //!
 //! In the browser (`wasm32-unknown-emscripten` with the `web` feature) the window is the page's
 //! canvas, and its loop is handed to the browser (see `pushrod_showcase::web`).

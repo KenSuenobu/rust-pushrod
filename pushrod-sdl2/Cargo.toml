@@ -44,6 +44,8 @@ pushrod-widgets = { path = "../pushrod-widgets", version = "1.2.1" }
 pushrod-extra-widgets = { path = "../pushrod-extra-widgets" }
 # The golden-image tests read PNGs.
 png = "0.18"
+# OpenGL bindings for the `gl_cube` example and the GL canvas test.
+glow = "0.18"
 
 [features]
 default = []

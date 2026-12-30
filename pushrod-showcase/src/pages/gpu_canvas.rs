@@ -128,7 +128,11 @@ impl Page for GpuCanvasPage {
         #[cfg(not(feature = "sdl3"))]
         ui.widgets().add_child(
             root,
-            Box::new(Placeholder::new(point(10, 34), size(320, 200))),
+            Box::new(super::CanvasPlaceholder::new(
+                point(10, 34),
+                size(320, 200),
+                "GPU canvas",
+            )),
         );
 
         // Drawn over the canvas's top left-hand corner, like any widget over another.
@@ -213,55 +217,3 @@ fn set_spinning(ui: &mut ShowcaseUi<'_>, canvas: WidgetId, spinning: bool) {
 /// * `_spinning` - Whether the cube would turn by itself.
 #[cfg(not(feature = "sdl3"))]
 fn set_spinning(_ui: &mut ShowcaseUi<'_>, _canvas: WidgetId, _spinning: bool) {}
-
-/// What a GPU canvas draws where there is no GPU device, for the backends that have no GPU
-/// canvas at all: a white box with a one-pixel black border and "GPU canvas" in the middle.
-#[cfg(not(feature = "sdl3"))]
-#[derive(Debug)]
-struct Placeholder {
-    core: pushrod::widget::WidgetCore,
-}
-
-#[cfg(not(feature = "sdl3"))]
-impl Placeholder {
-    /// Creates the placeholder.
-    ///
-    /// # Arguments
-    ///
-    /// * `origin` - The upper left-hand corner, relative to the parent.
-    /// * `size` - The width and height in logical pixels.
-    ///
-    /// # Returns
-    ///
-    /// The new `Placeholder`.
-    fn new(origin: pushrod::geometry::Point, size: pushrod::geometry::Size) -> Self {
-        Self {
-            core: pushrod::widget::WidgetCore::new(origin, size),
-        }
-    }
-}
-
-#[cfg(not(feature = "sdl3"))]
-impl pushrod::widget::Widget for Placeholder {
-    fn core(&self) -> &pushrod::widget::WidgetCore {
-        &self.core
-    }
-
-    fn core_mut(&mut self) -> &mut pushrod::widget::WidgetCore {
-        &mut self.core
-    }
-
-    fn paint(&self, p: &mut dyn pushrod::paint::Painter) {
-        use pushrod::color::Color;
-        use pushrod::geometry::Rect;
-        use pushrod::paint::{self, TextJustify, TextStyle, Truncate};
-
-        let size = self.get_size();
-        let style = TextStyle::new(Default::default(), Color::BLACK, TextJustify::Center);
-        let inside = Rect::new(4, 0, size.w.saturating_sub(8), size.h);
-
-        p.fill(Color::WHITE);
-        paint::text(p, inside, &style, Color::BLACK, "GPU canvas", Truncate::End);
-        paint::border(p, size, Color::BLACK, 1);
-    }
-}

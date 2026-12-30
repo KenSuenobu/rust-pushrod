@@ -23,5 +23,12 @@ Run the example from the repository root:
 cargo run -p pushrod-sdl2 --example base
 ```
 
+A cube drawn with OpenGL offscreen and copied into a widget, with other widgets around and over
+it, and its frame time:
+
+```bash
+cargo run -p pushrod-sdl2 --example gl_cube
+```
+
 The full documentation, with guides and examples, is at <https://pushrod.nobudata.com>. The API
 reference is on [docs.rs](https://docs.rs/pushrod-sdl2).

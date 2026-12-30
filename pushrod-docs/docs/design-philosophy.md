@@ -143,6 +143,7 @@ of each widget's documentation page. Every new widget adds its row here when it 
 | [Expander](./widgets/expander.md) | Shipped | Disclosure triangles on the Mac; GTK expanders. |
 | [File Chooser](./widgets/file-chooser.md) | Shipped | File selectors on TOS, Motif, AmigaOS, Qt, and GTK. |
 | [Frame](./widgets/frame.md) | Shipped | Box objects in GEM; framed boxes in every toolkit. |
+| [GL Canvas](./guides/canvases.md#gl-canvas) | Shipped | OpenGL views that render into a framebuffer object of their own and are composed with the window: Qt's QOpenGLWidget and QQuickWidget, and GTK's GtkGLArea. |
 | [Glyph Button](./widgets/glyph-button.md) | Shipped | Character boxes in GEM; arrow buttons in Motif. |
 | [GPU Canvas](./guides/canvases.md#gpu-canvas) | Shipped | 3D viewports that hand the application the GPU: Qt's QRhiWidget and QOpenGLWidget, and GTK's GtkGLArea. |
 | [Group Box](./widgets/group-box.md) | Shipped | Titled frames on NeXTSTEP, Motif, Windows, Qt, and GTK. |
