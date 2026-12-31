@@ -23,6 +23,8 @@
 //!     FocusGained                                no dot: choosing it creates the handler
 //!     ...
 //!   ─────────────
+//!   Go to Handler in VS Code                   while there is a preferred IDE
+//!   ─────────────
 //!   Cut  Copy  Delete
 //!   ─────────────
 //!   Bring to Front  Send to Back
@@ -40,6 +42,8 @@
 //! * **It floats.**  The menu opens at the pointer, sized to its items, and moves in if it would
 //!   leave the window.  It is [`FLOATING`], so the window's column leaves the menu out and the bars
 //!   stay where they are.
+//! * **Go to Handler in the IDE** ([`open_in_ide::go_to_handler`]) is listed after the events
+//!   while there is a preferred IDE, and enabled once the widget has a handler.
 //! * **Choosing a command** triggers the command's action, so it behaves as its menu item does.
 //!
 //! ```mermaid
@@ -66,6 +70,8 @@ use crate::app::{self, ChassisState, FLOATING};
 use crate::code::handlers;
 use crate::codegen::wiring::handler_names;
 use crate::commands::Command;
+use crate::debug::{Ide, open_in_ide};
+use crate::web;
 
 /// The commands below the events, in groups.
 pub const COMMAND_GROUPS: [&[Command]; 3] = [
@@ -79,6 +85,10 @@ const EVENT_PREFIX: &str = "chassis.event:";
 
 /// The prefix of the action name of a command's item.
 const COMMAND_PREFIX: &str = "chassis.command:";
+
+/// The prefix of the action name of the item that opens a handler in the IDE, followed by the
+/// event's name.
+const IDE_PREFIX: &str = "chassis.ide.handler:";
 
 /// One event line of the menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -181,6 +191,14 @@ pub fn build(state: &ChassisState, object: u32) -> Menu {
             menu = menu.item(MenuItem::new("EVENTS").enabled(false));
         }
 
+        let ide = state.settings.debugging.preferred;
+        // The first event with a handler, the default event first.
+        let handled = list
+            .iter()
+            .find(|entry| entry.handler.is_some())
+            .map(|entry| entry.event.clone());
+        let offers_ide = !list.is_empty() && ide != Ide::None && !web::BROWSER;
+
         for entry in list {
             // The dot is the menu's own radio mark, drawn in the gutter, not a font glyph that
             // a font may lack.
@@ -192,6 +210,14 @@ pub fn build(state: &ChassisState, object: u32) -> Menu {
             }
 
             menu = menu.item(item);
+        }
+
+        if offers_ide {
+            let item = MenuItem::new(format!("Go to Handler in {}", open_in_ide::name(ide)))
+                .enabled(handled.is_some())
+                .action_name(format!("{IDE_PREFIX}{}", handled.unwrap_or_default()));
+
+            menu = menu.separator().item(item);
         }
     }
 
@@ -261,7 +287,10 @@ fn request(state: &mut ChassisState, ui: &mut Ui<ChassisState>, at: Point) -> Op
 fn choice(cache: &WidgetCache, item: pushrod::widget::WidgetId) -> Option<String> {
     let name = cache.get_as::<MenuItem>(item)?.get_action_name();
 
-    (name.starts_with(EVENT_PREFIX) || name.starts_with(COMMAND_PREFIX)).then_some(name)
+    [EVENT_PREFIX, COMMAND_PREFIX, IDE_PREFIX]
+        .iter()
+        .any(|prefix| name.starts_with(prefix))
+        .then_some(name)
 }
 
 /// Opens the widget menu on a right click over the design surface and carries out what is
@@ -287,6 +316,10 @@ pub fn connect(engine: &mut Engine<ChassisState>, canvas: pushrod::widget::Widge
         if let Some(event_name) = name.strip_prefix(EVENT_PREFIX) {
             if let Some(object) = state.context_object {
                 handlers::open(state, ui, object, event_name);
+            }
+        } else if let Some(event_name) = name.strip_prefix(IDE_PREFIX) {
+            if let Some(object) = state.context_object {
+                open_in_ide::go_to_handler(state, ui, object, event_name);
             }
         } else if let Some(label) = name.strip_prefix(COMMAND_PREFIX)
             && let Some(command) = Command::ALL.iter().find(|c| c.label() == label)

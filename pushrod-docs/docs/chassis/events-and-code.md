@@ -79,6 +79,7 @@ To insert a whole small task into a handler, such as showing a message or fillin
 | **EVENTS** | Every event of the widget's type, the default event (such as `Clicked`) first. |
 | A filled dot, and a handler name on the right | The form's handler file has the handler: `● Clicked   on_ok_button_clicked`. |
 | No dot | There is no handler yet; choosing the event adds it. |
+| **Go to Handler in VS Code** (or your preferred IDE) | Opens the widget's handler in [your IDE](./debugging.md#open-in-your-ide). Greyed out until the widget has a handler; hidden without a preferred IDE. |
 | **Cut**, **Copy**, **Delete** | As in the **Edit** menu. |
 | **Bring to Front**, **Send to Back** | As in the **Form** menu. |
 | **Inspector** | Shows or hides the inspector (**F4**). |

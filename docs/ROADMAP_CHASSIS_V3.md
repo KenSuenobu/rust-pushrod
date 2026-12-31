@@ -149,6 +149,8 @@ Settings ▸ Debugging
 
 *Issue [#816](https://github.com/KenSuenobu/rust-pushrod/issues/816) `chassis: [10.2] Open in your IDE: jump to a file and line, and start debugging there` · Chassis v3, phase V3.1 (Debug, reload, and targets) · MVP*
 
+**Status:** done (#816). `chassis/src/debug/open_in_ide.rs` opens the preferred IDE with its command-line launcher: **Open in IDE** (Ctrl+Alt+O, and a button above the code) at the caret, a right click on the error list at the error, **Go to Handler** in the widget menu, and **Debug in VS Code** or **Debug in RustRover** next to **Run**, which puts Chassis's entry first in `launch.json`. Without a preferred IDE the buttons are hidden. Opening from failing tests waits for the Test explorer (15.1), and starting the debug session for the IDE bridge (Epic 17). Tests: `chassis/tests/open_in_ide.rs`. Docs: `pushrod-docs/docs/chassis/debugging.md`.
+
 **Problem Statement.** Chassis's own editor is deliberately light (the code editor's first tier). When a developer needs real debugging or heavy editing, getting from Chassis to the same place in their IDE should take one click.
 
 **Solution / Scope.**

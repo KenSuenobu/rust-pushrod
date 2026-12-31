@@ -133,6 +133,7 @@ use crate::code::theme_menu;
 use crate::code::view::{self as code_view, CodeState};
 use crate::commands::{self, CommandContext, CommandHost};
 pub use crate::commands::{Command, MENUS, MenuEntry, TOOLBAR};
+use crate::debug::{Ide, open_in_ide};
 use crate::debug_settings::{self, DebugSettingsIds, DebugSettingsState};
 use crate::designer::breadcrumb;
 use crate::designer::checks_panel::{self, ChecksPanelIds, ChecksState};
@@ -524,6 +525,8 @@ pub struct ChassisState {
     pub project_settings: ProjectSettingsState,
     /// What the Debug Settings dialog knows while it is open.
     pub debug_settings: DebugSettingsState,
+    /// What starts the preferred IDE ([`open_in_ide`]).
+    pub launcher: open_in_ide::Launcher,
     /// The property the Bind dialog binds, and what it offers.
     pub bind_dialog: BindDialogState,
     /// The event the Action dialog writes the handler of, and what it offers.
@@ -592,6 +595,7 @@ impl ChassisState {
             selected: self.status.selection.is_some(),
             arrangeable: self.arrangeable,
             resource_selected: self.drawer_selection.is_some(),
+            ide: self.settings.debugging.preferred != Ide::None,
             running: self.build.is_active(),
             backend: self
                 .project
@@ -902,6 +906,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         import: None,
         project_settings: ProjectSettingsState::default(),
         debug_settings: DebugSettingsState::default(),
+        launcher: open_in_ide::Launcher::default(),
         bind_dialog: BindDialogState::default(),
         action_dialog: ActionDialogState::default(),
         build: BuildState::new(engine.sender()),
@@ -996,6 +1001,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     import_dialog::connect(engine, state.ids.import);
     build::connect(engine);
     build::errors::connect(engine, state.ids.output.errors);
+    open_in_ide::connect(engine, state.ids.output.errors);
     search::connect(engine, state.ids.search);
     checks_panel::connect(engine, state.ids.checks);
     context_menu::connect(engine, state.ids.surface.canvas);
@@ -1557,6 +1563,14 @@ pub(crate) fn run_command(state: &mut ChassisState, ui: &mut Ui<ChassisState>, c
             state.last_command = Some(command);
             debug_settings::open(state, ui);
         }
+        Command::OpenInIde => {
+            state.last_command = Some(command);
+            open_in_ide::open_code(state, ui);
+        }
+        Command::DebugInIde => {
+            state.last_command = Some(command);
+            open_in_ide::debug(state, ui);
+        }
         Command::PackageFlatpak => {
             state.last_command = Some(command);
             build::package_flatpak(state, ui);
@@ -1856,6 +1870,7 @@ pub fn refresh(host: &mut impl CommandHost, state: &ChassisState) {
         state.drawer_selection.as_ref(),
     );
     commands::update_enabled(host, &state.actions, &state.context());
+    open_in_ide::show(host, state);
 }
 
 /// Shows the grid size in the status bar.

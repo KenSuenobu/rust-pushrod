@@ -29,7 +29,8 @@
 //! ([`debug_settings`](crate::debug_settings)), are the [`DebugSettings`]: the preferred IDE,
 //! which IDEs get configurations, and VS Code's debugger.  [`detect`] says which IDEs and
 //! debuggers are installed, so the dialog can show them and suggest CodeLLDB when VS Code has
-//! no Rust debugger.
+//! no Rust debugger.  [`open_in_ide`] takes the developer from a place in Chassis to the same
+//! place in the IDE, and opens the project there to debug it.
 //!
 //! ```mermaid
 //! flowchart LR
@@ -47,6 +48,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 
 pub mod ide_config;
+pub mod open_in_ide;
 
 /// The IDE the developer prefers, a workspace setting.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

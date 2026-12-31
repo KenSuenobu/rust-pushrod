@@ -361,6 +361,8 @@ fn command_needs(command: Command) -> Needs {
         | Command::BackendSdl2
         | Command::BackendSdl3
         | Command::DebugSettings
+        | Command::OpenInIde
+        | Command::DebugInIde
         | Command::ProjectSettings
         | Command::PackageFlatpak
         | Command::FlatpakPermissions => BUILD,

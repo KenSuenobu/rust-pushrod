@@ -1,7 +1,7 @@
 ---
 sidebar_position: 7.6
 title: Debugging
-description: Debug a Chassis project in VS Code or RustRover with one click, using the debug configurations Chassis writes and keeps current.
+description: Debug a Chassis project in VS Code or RustRover with one click, and jump from Chassis to the same file and line in your IDE.
 ---
 
 # Debugging
@@ -14,6 +14,40 @@ Chassis has no debugger of its own. VS Code and RustRover already debug Rust wel
 | **RustRover**, and other IntelliJ IDEs with Rust support | A shared run configuration, `.idea/runConfigurations/Chassis__<binary>.xml` | The run menu at the top right, then **Debug** |
 
 The configurations start your project's program (the first `[[bin]]` of `Cargo.toml`, or else the package) with the **run settings**: the arguments, environment, and working directory that **Run** in Chassis uses too.
+
+## Open in your IDE
+
+Chassis's editor is deliberately light. When you need more, go to the same place in your IDE with one click. The IDE is the **Preferred IDE** of [Debug Settings](#debug-settings).
+
+![The Chassis window with the Code tab showing the handler on_ok_button_clicked, the toolbar button Debug in VS Code next to Run, and the button Open in VS Code above the code](/img/screenshots/chassis-open-in-ide.png)
+
+| Where you are | What you do | What the IDE shows |
+|---|---|---|
+| The **Code** tab | **Click Open in VS Code** above the code, or **press Ctrl+Alt+O** (**Cmd+Option+O** on macOS) | The file, at the caret's line and column |
+| The **error list** of a failed build | **Right-click an error**, then **click Open in VS Code** | The error's file, line, and column, also for files the Code tab does not show, such as `src/main.rs` |
+| The **design surface** | **Right-click a widget**, then **click Go to Handler in VS Code** | The widget's handler (the default event's, when it has one). The Code tab shows it too. |
+| The **toolbar**, next to **Run** | **Click Debug in VS Code** | The project, with Chassis's configuration ready: **press F5** |
+
+The buttons carry the name of your IDE, such as **Debug in RustRover**. In the **Run** menu and the command palette the commands are **Debug in IDE** and **Open in IDE**. With **Preferred IDE** set to **None**, the buttons are hidden, the menu commands are disabled, and **Run** works as always.
+
+Chassis saves unsaved changes first, so the IDE shows what you see. It starts the IDE with the IDE's own command-line launcher, naming the project's folder, so the IDE opens the project if it isn't open yet:
+
+```text
+code <project> --goto <file>:<line>:<column>
+rustrover <project> --line <line> --column <column, counted from 0> <file>
+```
+
+```mermaid
+flowchart LR
+    click[Button, shortcut, or menu] --> save[Save unsaved changes]
+    save --> find[Find the IDE's command]
+    find -->|found| open[The IDE opens the file at the line]
+    find -->|not found| say[The status bar says so]
+```
+
+Chassis finds the command on your `PATH`, or on macOS inside the IDE in `Applications`. If it can't, the status bar says which IDE could not be started: add its command to `PATH` (in VS Code, **Shell Command: Install 'code' command in PATH**; in a JetBrains IDE, **Tools ▸ Create Command-line Launcher**).
+
+**Debug** also moves Chassis's entry to the top of `launch.json`, so VS Code selects it. VS Code remembers the configuration you last chose in a project; if you chose another one there, pick `Chassis: <binary>` again in **Run and Debug**.
 
 ## Debug Settings
 
@@ -88,7 +122,7 @@ When another `.gitignore`, such as one in a folder above the project, still igno
 
 ## In a browser
 
-Chassis in a browser has no IDE to debug in, so **Debug Settings…** is disabled and no configurations are written (see [Chassis in the browser](./in-the-browser.md)).
+Chassis in a browser has no IDE to debug in, so **Debug Settings…**, **Debug in IDE**, and **Open in IDE** are disabled, their buttons are hidden, and no configurations are written (see [Chassis in the browser](./in-the-browser.md)).
 
 ## Planned
 

@@ -113,7 +113,7 @@ pub fn blocked(command: Command) -> Option<&'static str> {
         Command::Stop => Some(COMPILER),
         Command::Quit => Some(QUIT),
         Command::PackageFlatpak => Some(PACKAGING),
-        Command::DebugSettings => Some(DEBUGGING),
+        Command::DebugSettings | Command::OpenInIde | Command::DebugInIde => Some(DEBUGGING),
         _ => None,
     }
 }
