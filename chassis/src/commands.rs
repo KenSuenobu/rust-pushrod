@@ -47,6 +47,7 @@
 //! | Run | F5 | a project is open, and no build or application is running |
 //! | Stop | Shift+F5 | a build or the application is running |
 //! | Pick Widget | Ctrl+Shift+C | the running application can be [inspected](crate::live) |
+//! | Performance | | the running application can be [inspected](crate::live) |
 //! | SDL2, SDL3 | | a project is open, and no build or application is running |
 //! | Debug Settings… | | a project is open, and no build or application is running |
 //! | Open in IDE | Ctrl+Alt+O | the Code tab is active, and there is a preferred IDE |
@@ -269,6 +270,9 @@ pub enum Command {
     /// Selects the widget clicked next in the running application, in the project drawer's Live
     /// tab.
     PickWidget,
+    /// Opens or closes the Performance panel: the running application's frame times, repaints,
+    /// and texture memory ([`performance`](crate::live::performance)).
+    Performance,
     /// Chooses SDL2 as the project's backend.
     BackendSdl2,
     /// Chooses SDL3 as the project's backend.
@@ -327,7 +331,7 @@ pub struct CommandContext {
 
 impl Command {
     /// Every command, in menu order.
-    pub const ALL: [Command; 69 + web::BROWSER as usize] = [
+    pub const ALL: [Command; 70 + web::BROWSER as usize] = [
         Command::New,
         Command::NewFromTemplate,
         Command::Open,
@@ -390,6 +394,7 @@ impl Command {
         Command::Run,
         Command::Stop,
         Command::PickWidget,
+        Command::Performance,
         Command::BackendSdl2,
         Command::BackendSdl3,
         Command::DebugSettings,
@@ -471,6 +476,7 @@ impl Command {
             Command::Run => "Run",
             Command::Stop => "Stop",
             Command::PickWidget => "Pick Widget",
+            Command::Performance => "Performance",
             Command::BackendSdl2 => Backend::Sdl2.label(),
             Command::BackendSdl3 => Backend::Sdl3.label(),
             Command::DebugSettings => "Debug Settings…",
@@ -597,6 +603,7 @@ impl Command {
             | Command::ProjectSettings
             | Command::PackageFlatpak
             | Command::FlatpakPermissions
+            | Command::Performance
             | Command::About => return None,
         };
 
@@ -713,7 +720,7 @@ impl Command {
             Command::Run if web::BROWSER => context.form_open,
             Command::Run => context.project_open && !context.running,
             Command::Stop => context.running,
-            Command::PickWidget => context.live,
+            Command::PickWidget | Command::Performance => context.live,
             Command::BackendSdl2
             | Command::BackendSdl3
             | Command::DebugSettings
@@ -931,6 +938,7 @@ pub const MENUS: [(&str, &[MenuEntry]); 8] = {
                 Item(Run),
                 Item(Stop),
                 Item(PickWidget),
+                Item(Performance),
                 Separator,
                 Item(BackendSdl2),
                 Item(BackendSdl3),

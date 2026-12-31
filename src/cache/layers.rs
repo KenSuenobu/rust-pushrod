@@ -112,7 +112,7 @@ pub(super) struct Member {
 pub(super) struct Plan {
     /// The host whose texture each `Widget` paints into, by ID; a host maps to itself, and a
     /// `Widget` that was not drawn to `None`.
-    host_of: Vec<Option<WidgetId>>,
+    pub(super) host_of: Vec<Option<WidgetId>>,
     /// The members of each host, in drawing order.  Hosts without members have no entry.
     members: HashMap<WidgetId, Vec<Member>>,
     /// The hosts, in drawing order.
@@ -586,6 +586,19 @@ impl WidgetCache {
             changed |= self.release_merged(&plan, &replanned, backend);
             repaint = self.hosts_to_repaint(&replanned);
             plan = replanned;
+        }
+
+        #[cfg(all(feature = "devtools", debug_assertions))]
+        {
+            let mut hosts = vec![false; plan.host_of.len()];
+
+            for &host in &self.layers.painted {
+                if let Some(painted) = hosts.get_mut(host as usize) {
+                    *painted = true;
+                }
+            }
+
+            self.note_devtools_paint(&plan, &hosts);
         }
 
         // Every member painted with its host, so none is still waiting to be painted.

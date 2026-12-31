@@ -307,6 +307,8 @@ Project ▸ Live (contacts, pid 4120)         Inspector ─ name_field (live)
 
 *Issue [#820](https://github.com/KenSuenobu/rust-pushrod/issues/820) `chassis: [10.6] Performance overlay: frame time, invalidations, and texture memory` · Chassis v3, phase V3.1 (Debug, reload, and targets)*
 
+**Status:** done (#820). The agent (`src/devtools/`) lists the last frames in `stats`, with the widgets each painted and the texture budget, and has a new method, `repaint_overlay`, which flashes the widgets that asked to be repainted (`src/cache/devtools.rs`). **Run ▸ Performance** opens the panel over the output pane (`chassis/src/live/performance.rs`): frame times, textures, per-frame counts, a chart of the last 10 s, **Flash Repaints**, and a hot list that selects widgets in the live inspector. Tests: the unit tests in those modules, `tests/devtools.rs`, and `chassis/tests/live_inspector.rs`. Docs: `pushrod-docs/docs/chassis/live-inspector.md`, `pushrod-docs/docs/guides/devtools.md`.
+
 **Problem Statement.** Slow or memory-hungry forms are hard to diagnose without numbers. Pushrod caches every widget in a texture, so texture memory and repaint counts are the numbers that matter.
 
 **Solution / Scope.**

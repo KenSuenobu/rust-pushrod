@@ -283,6 +283,39 @@ fn inspect(file: &Path, window: u64, probe: WidgetId, steps: &Sender) {
         json!({ "picked": probe, "window": window })
     );
 
+    // The repaint overlay, and what each frame painted.
+    assert_eq!(
+        client.result("repaint_overlay", window_params.clone())["enabled"],
+        json!(true)
+    );
+    client.result(
+        "set_property",
+        json!({ "window": window, "widget": probe, "name": "width", "value": 90 }),
+    );
+    client.result(
+        "set_property",
+        json!({ "window": window, "widget": probe, "name": "width", "value": 80 }),
+    );
+
+    let recent = client.result("stats", window_params.clone())["recent"].clone();
+
+    assert!(
+        recent.as_array().unwrap().iter().any(|frame| {
+            frame["invalidated"]
+                .as_array()
+                .unwrap()
+                .contains(&json!(probe))
+        }),
+        "{recent}"
+    );
+    assert_eq!(
+        client.result(
+            "repaint_overlay",
+            json!({ "window": window, "enabled": false })
+        )["enabled"],
+        json!(false)
+    );
+
     // Frame statistics.
     let stats = client.result("stats", window_params.clone());
 

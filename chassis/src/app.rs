@@ -404,6 +404,8 @@ pub struct WindowIds {
     pub menus: MenusEditorIds,
     /// The output panel below the editor: what Cargo and the application print.
     pub output: OutputPanelIds,
+    /// The Performance panel, over the output panel.
+    pub performance: live::performance::PerformanceIds,
     /// The search panel, over the output panel while **Find in Project…** shows it.
     pub search: SearchPanelIds,
     /// The checks panel, over the output panel while **Check Accessibility** shows it.
@@ -784,6 +786,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     let output = output_panel::build(engine, workspace.output);
     // After the output panel, so it is drawn over it.
     let search_panel = search::build(engine, workspace.output);
+    let performance = live::performance::build(engine, workspace.output);
     let checks_panel = checks_panel::build(engine, workspace.output);
 
     if let Some(stop) = action_of(Command::Stop) {
@@ -873,6 +876,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             files: files_editor,
             menus: menus_editor,
             output,
+            performance,
             search: search_panel,
             checks: checks_panel,
             status_bar,
@@ -1527,6 +1531,7 @@ pub(crate) fn run_command(state: &mut ChassisState, ui: &mut Ui<ChassisState>, c
             // The output, not the search or the checks, shows when the pane opens again.
             search::hide(state, ui.widgets());
             checks_panel::hide(state, ui.widgets());
+            live::performance::hide(state, ui.widgets());
             output_panel::toggle(ui.widgets(), &state.ids.workspace);
         }
         Command::FindInProject => {
@@ -1554,6 +1559,10 @@ pub(crate) fn run_command(state: &mut ChassisState, ui: &mut Ui<ChassisState>, c
         Command::PickWidget => {
             state.last_command = Some(command);
             live::pick(state, ui);
+        }
+        Command::Performance => {
+            state.last_command = Some(command);
+            live::performance::toggle(state, ui);
         }
         Command::BackendSdl2 | Command::BackendSdl3 => {
             state.last_command = Some(command);

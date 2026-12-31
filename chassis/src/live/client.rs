@@ -26,17 +26,17 @@
 //!   C->>A: hello {token}
 //!   C-->>W: Connected
 //!   W->>C: Watch(true): the Live tab shows
-//!   loop every POLL while the tab shows
-//!     C->>A: hello, tree, get_properties
-//!     C-->>W: Tree, Properties, Events: only what changed
+//!   loop every POLL while the tab or the Performance panel shows
+//!     C->>A: hello, tree, get_properties, stats
+//!     C-->>W: Tree, Properties, Events: only what changed; Stats
 //!   end
-//!   W->>C: Select, Set, Pick
+//!   W->>C: Select, Set, Pick, Overlay
 //! ```
 //!
-//! While the Live tab is not showing, the worker asks the application for nothing, so an
+//! While neither the Live tab nor the Performance panel is showing, the worker asks the application for nothing, so an
 //! application nobody inspects runs as if Chassis were not there.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 // storage-check: allow (the connection file is not part of a project)
 use std::fs;
 use std::io::{self, BufRead, BufReader, Read, Write};
@@ -52,7 +52,7 @@ use pushrod::properties::Property;
 use pushrod::registry::PropertyValue;
 use serde_json::{Value, json};
 
-use super::protocol::{self, LiveWindow, Target};
+use super::protocol::{self, LiveWindow, Target, WindowStats};
 
 /// The version of the agent's protocol this client speaks.
 const PROTOCOL: u32 = 1;
@@ -131,6 +131,11 @@ pub enum Request {
     },
     /// Let the person pick a widget in the application, or stop.
     Pick(bool),
+    /// The Performance panel shows (`true`), so report the frame statistics; or it no longer
+    /// does.
+    Measure(bool),
+    /// Flash the application's repainted widgets, or stop.
+    Overlay(bool),
 }
 
 /// What the worker tells the window.
@@ -155,6 +160,10 @@ pub enum LiveEvent {
     Picked(Option<Target>),
     /// The application can't let the person pick.  Holds the reason.
     PickRefused(String),
+    /// Every window's statistics, with the frames drawn since the last report.
+    Stats(Vec<WindowStats>),
+    /// The application can't flash its repainted widgets.  Holds the reason.
+    OverlayRefused(String),
     /// Events of the followed widget, oldest first.
     Events(Target, Vec<String>),
     /// The connection ended.
@@ -487,6 +496,10 @@ const UNKNOWN_METHOD: &str = "unknown_method";
 /// What the person is told when the application's Pushrod is older than picking.
 const TOO_OLD: &str = "this application's Pushrod can't pick: update pushrod in its Cargo.toml";
 
+/// What the person is told when the application's Pushrod is older than the repaint overlay.
+const NO_OVERLAY: &str =
+    "this application's Pushrod can't flash repaints: update pushrod in its Cargo.toml";
+
 /// Talks to the agent.
 struct Worker {
     /// Posts to the window.
@@ -503,6 +516,14 @@ struct Worker {
     request: u64,
     /// The Live tab shows.
     watching: bool,
+    /// The Performance panel shows.
+    measuring: bool,
+    /// The repaint overlay is wanted.
+    overlay: bool,
+    /// The windows it is on in.
+    overlaid: Vec<u64>,
+    /// The number of each window's last frame reported.
+    seen: BTreeMap<u64, u64>,
     /// The widget followed.
     selected: Option<Target>,
     /// The windows a pick is under way in.
@@ -532,6 +553,10 @@ impl Worker {
             token: connection["token"].clone(),
             request: 0,
             watching: false,
+            measuring: false,
+            overlay: false,
+            overlaid: Vec::new(),
+            seen: BTreeMap::new(),
             selected: None,
             picking: Vec::new(),
             trees: None,
@@ -548,14 +573,16 @@ impl Worker {
         let mut next = Instant::now();
 
         loop {
-            if self.watching && Instant::now() >= next {
+            let polling = self.watching || self.measuring;
+
+            if polling && Instant::now() >= next {
                 self.update()?;
                 next = Instant::now() + POLL;
             }
 
             let message = match self.waiting.pop_front() {
                 Some(message) => message,
-                None if self.watching => {
+                None if polling => {
                     let left = next.saturating_duration_since(Instant::now());
 
                     match self.messages.recv_timeout(left) {
@@ -582,6 +609,13 @@ impl Worker {
                         self.pick(false)?;
                     }
 
+                    next = Instant::now();
+                }
+                Message::Request(Request::Measure(on)) => {
+                    self.measuring = on;
+                    // The panel starts empty: it takes every frame the application kept.
+                    self.seen.clear();
+                    self.trees = None;
                     next = Instant::now();
                 }
                 Message::Request(request) => self.request(request)?,
@@ -672,8 +706,9 @@ impl Worker {
     /// Reads the trees and the followed widget, and posts what changed.
     fn update(&mut self) -> Result<(), Failure> {
         let mut trees = Vec::new();
+        let windows = self.windows()?;
 
-        for window in self.windows()? {
+        for &window in &windows {
             let tree = self.try_ask("tree", json!({ "window": window }))?;
 
             trees.extend(tree.as_ref().and_then(LiveWindow::read));
@@ -682,6 +717,18 @@ impl Worker {
         if self.trees.as_ref() != Some(&trees) {
             self.trees = Some(trees.clone());
             self.post.event(LiveEvent::Tree(trees));
+        }
+
+        if self.overlay {
+            self.overlay_windows(&windows)?;
+        }
+
+        if self.measuring {
+            self.read_stats(&windows)?;
+        }
+
+        if !self.watching {
+            return Ok(());
         }
 
         self.read_selected()?;
@@ -693,6 +740,52 @@ impl Worker {
 
             self.post
                 .event(LiveEvent::Events(target, Vec::from(events)));
+        }
+
+        Ok(())
+    }
+
+    /// Reads each window's statistics, and posts them.
+    fn read_stats(&mut self, windows: &[u64]) -> Result<(), Failure> {
+        let mut all = Vec::new();
+
+        for &window in windows {
+            let since = self.seen.get(&window).copied().unwrap_or(0);
+            let read = self.try_ask("stats", json!({ "window": window, "since": since }))?;
+            let Some(stats) = read.as_ref().and_then(WindowStats::read) else {
+                continue;
+            };
+
+            if let Some(last) = stats.frames.iter().flatten().last() {
+                self.seen.insert(window, last.number);
+            }
+
+            all.push(stats);
+        }
+
+        self.post.event(LiveEvent::Stats(all));
+        Ok(())
+    }
+
+    /// Turns the repaint overlay on in the windows that don't have it yet.
+    fn overlay_windows(&mut self, windows: &[u64]) -> Result<(), Failure> {
+        for &window in windows {
+            if self.overlaid.contains(&window) {
+                continue;
+            }
+
+            match self.ask("repaint_overlay", json!({ "window": window })) {
+                Ok(_) => self.overlaid.push(window),
+                Err(Failure::Refused { code, .. }) if code == UNKNOWN_METHOD => {
+                    self.overlay = false;
+                    self.post
+                        .event(LiveEvent::OverlayRefused(NO_OVERLAY.to_string()));
+                    break;
+                }
+                // The window has just closed.
+                Err(Failure::Refused { .. }) => {}
+                Err(ended) => return Err(ended),
+            }
         }
 
         Ok(())
@@ -725,7 +818,25 @@ impl Worker {
     fn request(&mut self, request: Request) -> Result<(), Failure> {
         match request {
             // Handled by `run`, which keeps the time of the next update.
-            Request::Watch(_) => Ok(()),
+            Request::Watch(_) | Request::Measure(_) => Ok(()),
+            Request::Overlay(on) => {
+                self.overlay = on;
+
+                if on {
+                    let windows = self.windows()?;
+
+                    return self.overlay_windows(&windows);
+                }
+
+                for window in std::mem::take(&mut self.overlaid) {
+                    self.try_ask(
+                        "repaint_overlay",
+                        json!({ "window": window, "enabled": false }),
+                    )?;
+                }
+
+                Ok(())
+            }
             Request::Select(selected) => {
                 if let Some(old) = self.selected
                     && selected.is_none_or(|new| new.window != old.window)

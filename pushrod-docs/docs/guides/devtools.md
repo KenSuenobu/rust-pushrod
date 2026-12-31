@@ -6,7 +6,7 @@ description: Let a tool on the same computer read the widget tree, properties, e
 
 # Devtools
 
-The **devtools agent** lets a tool on the same computer look into your application while it runs: its widget tree, each widget's properties, its events, and its frame statistics. The tool can also change a property, draw an outline around a widget, and let you pick one with the pointer. [Chassis](../chassis/debugging.md#the-devtools-agent) starts the agent in the projects it makes, and its [live inspector](../chassis/live-inspector.md) is such a tool; you can use it in any Pushrod application, and write your own tool for it.
+The **devtools agent** lets a tool on the same computer look into your application while it runs: its widget tree, each widget's properties, its events, and its frame statistics. The tool can also flash the widgets that repaint, change a property, draw an outline around a widget, and let you pick one with the pointer. [Chassis](../chassis/debugging.md#the-devtools-agent) starts the agent in the projects it makes, and its [live inspector](../chassis/live-inspector.md) is such a tool; you can use it in any Pushrod application, and write your own tool for it.
 
 :::warning Development only
 
@@ -98,9 +98,10 @@ Send `hello` with the token first. Until then, every other request is refused wi
 | `get_properties` | `widget` | `widget`, and `properties`: each with `name`, `kind`, `value` |
 | `set_property` | `widget`, `name`, `value` | `widget`, `name`, `changed` |
 | `subscribe_events` | `enabled` (optional, `true`); `kinds` (optional) | `subscribed`, `kinds` |
-| `stats` | | See [Frame statistics](#frame-statistics) |
+| `stats` | `since` (optional) | See [Frame statistics](#frame-statistics) |
 | `highlight` | `widget`, or `null` to remove the outline | `highlighted` |
 | `pick` | `enabled` (optional, `true`) | `picking` (see [Pick](#pick)) |
+| `repaint_overlay` | `enabled` (optional, `true`) | `enabled` (see [Repaint overlay](#repaint-overlay)) |
 | `reload_form` | | Refused with `not_implemented`: reserved for hot reload |
 
 Every method but `hello` also takes an optional `window`, one of the IDs `hello` listed. Without it, the request goes to the first window.
@@ -202,7 +203,11 @@ After `subscribe_events`, the agent sends a line for each event of the engine's 
   "longest_frame_time_us": 6410,
   "invalidations": 517,
   "texture_count": 12,
-  "texture_bytes": 1843200
+  "texture_bytes": 1843200,
+  "texture_budget": 268435456,
+  "recent": [
+    {"frame": 310, "age_ms": 40, "time_us": 820, "invalidated": [7], "repainted": 3}
+  ]
 }
 ```
 
@@ -213,10 +218,18 @@ After `subscribe_events`, the agent sends a line for each event of the engine's 
 | `frame_time_us`, `average_frame_time_us`, `longest_frame_time_us` | How long the last frame, the average frame, and the slowest frame took to paint and present, in microseconds |
 | `invalidations` | How many textures were repainted since the window opened: what the invalidations cost |
 | `texture_count`, `texture_bytes` | The widget textures the window keeps, and the memory they take |
+| `texture_budget` | The most bytes of texture the window keeps (`set_texture_budget`), or `null` for no limit |
+| `recent` | The last frames, oldest first, at most 600 |
+
+Each entry of `recent` has its number `frame`, how long ago it was drawn (`age_ms`), its `time_us`, the IDs of the `invalidated` widgets it painted (those that asked to be repainted), and `repainted`, the number of widgets it painted, counting those that share a texture with one of them. Send `{"since": 310}` to get only the frames after number 310.
 
 ### Highlight
 
 `highlight` draws a 2-pixel magenta outline around a widget, over everything else, until another `highlight` moves it or `{"widget": null}` removes it. The widget itself is not repainted.
+
+### Repaint overlay
+
+`repaint_overlay` outlines every widget that asks to be repainted with an orange dithered (checkerboard) outline for 250 ms, so a widget that repaints all the time stays outlined. The outlines repaint no widget, but a frame with one is composed whole, so it can take longer than usual. `{"enabled": false}` turns it off; so does disconnecting. Like the other requests, it covers one window.
 
 ### Pick
 

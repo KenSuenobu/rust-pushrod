@@ -17,14 +17,31 @@
 //! between frames: it is the only part of the agent that calls `Widget` code.
 
 use super::protocol::{self, Failure};
-use crate::cache::WidgetCache;
+use crate::cache::{FramePaint, WidgetCache};
 use crate::geometry::make_rect;
 use crate::widget::{ROOT_WIDGET_ID, WidgetId};
 use serde_json::{Value, json};
-use std::time::Duration;
+use std::collections::VecDeque;
+use std::time::{Duration, Instant};
+
+/// The most frames kept for `stats`: ten seconds of them at 60 frames a second.
+const RECENT_FRAMES: usize = 600;
+
+/// One drawn frame, as `stats` reports it.
+#[derive(Debug, Clone)]
+struct Frame {
+    /// Its number, counted from 1.
+    number: u64,
+    /// When it was drawn.
+    at: Instant,
+    /// How long it took to paint and present.
+    elapsed: Duration,
+    /// What it painted.
+    paint: FramePaint,
+}
 
 /// How long the frames of one window took to draw.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default)]
 pub(super) struct FrameTimes {
     /// How many frames were drawn.
     frames: u64,
@@ -34,6 +51,8 @@ pub(super) struct FrameTimes {
     longest: Duration,
     /// The drawing time of all frames together.
     total: Duration,
+    /// The last frames, oldest first.
+    recent: VecDeque<Frame>,
 }
 
 impl FrameTimes {
@@ -42,11 +61,48 @@ impl FrameTimes {
     /// # Arguments
     ///
     /// * `elapsed` - How long the frame took to paint and present.
-    pub(super) fn record(&mut self, elapsed: Duration) {
+    /// * `paint` - What it painted.
+    pub(super) fn record(&mut self, elapsed: Duration, paint: FramePaint) {
         self.frames += 1;
         self.last = elapsed;
         self.longest = self.longest.max(elapsed);
         self.total = self.total.saturating_add(elapsed);
+
+        if self.recent.len() == RECENT_FRAMES {
+            self.recent.pop_front();
+        }
+
+        self.recent.push_back(Frame {
+            number: self.frames,
+            at: Instant::now(),
+            elapsed,
+            paint,
+        });
+    }
+
+    /// Lists the kept frames drawn after a given one.
+    ///
+    /// # Arguments
+    ///
+    /// * `since` - The number of the last frame the client has.
+    ///
+    /// # Returns
+    ///
+    /// `[{"frame":…,"age_ms":…,"time_us":…,"invalidated":[…],"repainted":…}]`, oldest first.
+    fn after(&self, since: u64) -> Vec<Value> {
+        self.recent
+            .iter()
+            .filter(|frame| frame.number > since)
+            .map(|frame| {
+                json!({
+                    "frame": frame.number,
+                    "age_ms": u64::try_from(frame.at.elapsed().as_millis()).unwrap_or(u64::MAX),
+                    "time_us": micros(frame.elapsed),
+                    "invalidated": frame.paint.invalidated,
+                    "repainted": frame.paint.repainted,
+                })
+            })
+            .collect()
     }
 
     /// Returns the average drawing time of a frame.
@@ -207,14 +263,26 @@ pub(super) fn set_property(cache: &mut WidgetCache, params: &Value) -> Result<Va
 /// * `cache` - The window's widget tree.
 /// * `frames` - The drawing times of the window's frames.
 /// * `window` - The window's number.
+/// * `params` - The request's parameters: `since` (optional), the number of the last frame the
+///   client has.
 ///
 /// # Returns
 ///
 /// `{"window":…,"widgets":…,"frames":…,"frame_time_us":…,"average_frame_time_us":…,
 /// "longest_frame_time_us":…,"invalidations":…,"texture_count":…,"texture_bytes":…}`: times
 /// are the microseconds a frame took to paint and present, and `invalidations` counts the
-/// textures repainted since the window opened.
-pub(super) fn stats(cache: &WidgetCache, frames: &FrameTimes, window: u64) -> Value {
+/// textures repainted since the window opened.  `texture_budget` is the most bytes of texture
+/// kept, or `null`, and `recent` lists the kept frames after `since` (all of them without it):
+/// each with its number `frame`, its age `age_ms`, its `time_us`, the IDs of the `invalidated`
+/// `Widget`s it painted, and how many `Widget`s it `repainted`.
+pub(super) fn stats(
+    cache: &WidgetCache,
+    frames: &FrameTimes,
+    window: u64,
+    params: &Value,
+) -> Value {
+    let since = params.get("since").and_then(Value::as_u64).unwrap_or(0);
+
     json!({
         "window": window,
         "widgets": cache.devtools_widget_ids().len(),
@@ -225,6 +293,8 @@ pub(super) fn stats(cache: &WidgetCache, frames: &FrameTimes, window: u64) -> Va
         "invalidations": cache.devtools_repaints(),
         "texture_count": cache.texture_count(),
         "texture_bytes": cache.texture_memory(),
+        "texture_budget": cache.texture_budget(),
+        "recent": frames.after(since),
     })
 }
 
@@ -427,10 +497,24 @@ mod tests {
         let (cache, _) = cache();
         let mut frames = FrameTimes::default();
 
-        frames.record(Duration::from_micros(300));
-        frames.record(Duration::from_micros(100));
+        frames.record(Duration::from_micros(300), FramePaint::default());
+        frames.record(
+            Duration::from_micros(100),
+            FramePaint {
+                invalidated: vec![1],
+                repainted: 2,
+            },
+        );
 
-        let stats = stats(&cache, &frames, 2);
+        let all = stats(&cache, &frames, 2, &Value::Null);
+        let stats = stats(&cache, &frames, 2, &json!({ "since": 1 }));
+
+        assert_eq!(all["recent"].as_array().unwrap().len(), 2);
+        assert_eq!(stats["recent"].as_array().unwrap().len(), 1);
+        assert_eq!(stats["recent"][0]["frame"], json!(2));
+        assert_eq!(stats["recent"][0]["invalidated"], json!([1]));
+        assert_eq!(stats["recent"][0]["repainted"], json!(2));
+        assert_eq!(stats["texture_budget"], json!(cache.texture_budget()));
 
         assert_eq!(stats["window"], json!(2));
         assert_eq!(stats["widgets"], json!(2));
@@ -441,6 +525,20 @@ mod tests {
         assert_eq!(stats["invalidations"], json!(0));
         assert_eq!(stats["texture_count"], json!(0));
         assert_eq!(stats["texture_bytes"], json!(0));
+    }
+
+    #[test]
+    fn only_the_last_frames_are_kept() {
+        let mut frames = FrameTimes::default();
+
+        for _ in 0..RECENT_FRAMES + 3 {
+            frames.record(Duration::from_micros(1), FramePaint::default());
+        }
+
+        let kept = frames.after(0);
+
+        assert_eq!(kept.len(), RECENT_FRAMES);
+        assert_eq!(kept[0]["frame"], json!(4));
     }
 
     #[test]

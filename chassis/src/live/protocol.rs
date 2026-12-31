@@ -131,6 +131,76 @@ impl LiveWindow {
     }
 }
 
+/// One frame of the agent's `stats` method.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Frame {
+    /// Its number in its window, counted from 1.
+    pub number: u64,
+    /// How long ago it was drawn, in milliseconds.
+    pub age_ms: u64,
+    /// How long it took to paint and present, in microseconds.
+    pub time_us: u64,
+    /// The widgets it painted because they asked to be.
+    pub invalidated: Vec<WidgetId>,
+    /// How many widgets it painted.
+    pub repainted: u64,
+}
+
+/// What the agent's `stats` method says about one window.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WindowStats {
+    /// The window, as the agent numbers them.
+    pub window: u64,
+    /// How many textures it holds.
+    pub textures: u64,
+    /// The bytes they use.
+    pub texture_bytes: u64,
+    /// The most bytes it keeps; `None` for no limit.
+    pub texture_budget: Option<u64>,
+    /// The frames drawn since the ones asked about; `None` from a Pushrod that lists none.
+    pub frames: Option<Vec<Frame>>,
+}
+
+impl WindowStats {
+    /// Reads the result of the agent's `stats` method.
+    ///
+    /// # Arguments
+    ///
+    /// * `result` - The result.
+    ///
+    /// # Returns
+    ///
+    /// The statistics; `None` if it is not them.
+    pub fn read(result: &Value) -> Option<Self> {
+        let frames = result["recent"]
+            .as_array()
+            .map(|frames| frames.iter().filter_map(read_frame).collect());
+
+        Some(Self {
+            window: result["window"].as_u64()?,
+            textures: result["texture_count"].as_u64()?,
+            texture_bytes: result["texture_bytes"].as_u64()?,
+            texture_budget: result["texture_budget"].as_u64(),
+            frames,
+        })
+    }
+}
+
+/// Reads one frame of a `stats` result.
+fn read_frame(value: &Value) -> Option<Frame> {
+    Some(Frame {
+        number: value["frame"].as_u64()?,
+        age_ms: value["age_ms"].as_u64()?,
+        time_us: value["time_us"].as_u64()?,
+        invalidated: value["invalidated"]
+            .as_array()?
+            .iter()
+            .filter_map(read_id)
+            .collect(),
+        repainted: value["repainted"].as_u64()?,
+    })
+}
+
 /// Reads a widget's ID.
 ///
 /// # Arguments
@@ -275,6 +345,31 @@ mod tests {
         assert_eq!(window.node(4).unwrap().parent, Some(0));
         assert_eq!(window.node(9), None);
         assert_eq!(LiveWindow::read(&json!({ "widgets": 1 })), None);
+    }
+
+    #[test]
+    fn statistics_are_read_with_or_without_their_frames() {
+        let mut result = json!({
+            "window": 1, "texture_count": 2, "texture_bytes": 800, "texture_budget": null,
+        });
+
+        assert_eq!(WindowStats::read(&result).unwrap().frames, None);
+
+        result["recent"] = json!([
+            { "frame": 4, "age_ms": 5, "time_us": 90, "invalidated": [7], "repainted": 3 },
+            { "frame": "five" },
+        ]);
+
+        let stats = WindowStats::read(&result).unwrap();
+        let frames = stats.frames.unwrap();
+
+        assert_eq!(stats.texture_budget, None);
+        assert_eq!(frames.len(), 1);
+        assert_eq!(
+            (frames[0].number, &frames[0].invalidated[..]),
+            (4, &[7][..])
+        );
+        assert_eq!(WindowStats::read(&json!({})), None);
     }
 
     #[test]
