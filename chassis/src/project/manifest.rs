@@ -59,6 +59,9 @@ pub struct Package {
     /// How the application is started, from `[package.metadata.chassis.run]` (see
     /// [`run`](super::run)).
     pub run: RunSettings,
+    /// Whether `[features]` has `devtools`, so builds for running and debugging start Pushrod's
+    /// devtools agent (see [`devtools`](super::devtools)).
+    pub devtools: bool,
 }
 
 impl Package {
@@ -162,6 +165,7 @@ impl Package {
             file_chooser: settings::read_file_chooser(chassis)?,
             flatpak: settings::read_flatpak(chassis)?,
             run: run::read_run(chassis)?,
+            devtools: super::devtools::has_feature(&doc),
         })
     }
 }

@@ -109,7 +109,8 @@ pub fn crate_name(folder: &str) -> Option<String> {
 ///
 /// The manifest text: the package, Pushrod dependencies at [`PUSHROD_VERSION`], both backends as
 /// optional dependencies with the `sdl2` and `sdl3` features that choose one (SDL2 by default;
-/// see [`backend`](crate::build::backend)), and the resource file `<name>.prsc`.
+/// see [`backend`](crate::build::backend)), the `devtools` feature that is off by default (see
+/// [`devtools`](super::devtools)), and the resource file `<name>.prsc`.
 pub fn manifest_text(name: &str) -> String {
     format!(
         "[package]\n\
@@ -128,9 +129,11 @@ pub fn manifest_text(name: &str) -> String {
          default = [\"sdl2\"]\n\
          sdl2 = [\"dep:pushrod-sdl2\"]\n\
          sdl3 = [\"dep:pushrod-sdl3\"]\n\
+         {devtools}\
          \n\
          [package.metadata.chassis]\n\
-         resources = \"{name}.prsc\"\n"
+         resources = \"{name}.prsc\"\n",
+        devtools = super::devtools::FEATURE_SOURCE,
     )
 }
 
@@ -160,10 +163,11 @@ pub fn starter_resources() -> FormFile {
 ///
 /// # Returns
 ///
-/// Source that loads the resource file, opens [`FIRST_FORM`] with its wiring, and runs the
-/// window until it is closed.  A form whose root has no color is given the designer's
-/// [`FORM_BACKGROUND`](crate::designer::surface::FORM_BACKGROUND), so the form looks the same
-/// at run time as on the design surface.
+/// Source that starts the devtools agent in debug builds with the `devtools` feature (see
+/// [`devtools`](super::devtools)), loads the resource file, opens [`FIRST_FORM`] with its
+/// wiring, and runs the window until it is closed.  A form whose root has no color is given the
+/// designer's [`FORM_BACKGROUND`](crate::designer::surface::FORM_BACKGROUND), so the form looks
+/// the same at run time as on the design surface.
 pub fn main_text(name: &str) -> String {
     let module = form_module(FIRST_FORM);
     let background = crate::designer::surface::FORM_BACKGROUND;
@@ -196,7 +200,7 @@ const RESOURCES: &[u8] = include_bytes!("../{name}.prsc");
 
 /// Loads the resource file, opens the `{FIRST_FORM}` form, and runs until the window is closed.
 fn main() {{
-    let file = match FormFile::from_bytes(RESOURCES) {{
+{devtools}    let file = match FormFile::from_bytes(RESOURCES) {{
         Ok(file) => file,
         Err(error) => {{
             eprintln!("{name}.prsc: {{error}}");
@@ -232,6 +236,7 @@ fn main() {{
 }}
 "#,
         select = crate::build::backend::SELECT_SOURCE.trim_end(),
+        devtools = super::devtools::START_SOURCE,
     )
 }
 

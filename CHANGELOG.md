@@ -19,6 +19,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 - [#816] Chassis opens code, errors and handlers in your IDE, and can debug there [kenji]
 - [#817] Chassis can have the debugger stop in the handler of a chosen event [kenji]
+- [#818] Devtools agent: a debug-only channel into a running application [kenji]
 
 ## [1.2.2] - 2026-12-29
 

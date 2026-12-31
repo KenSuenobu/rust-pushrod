@@ -192,7 +192,11 @@ pushrod-sdl3 = { version = "1.0.85", optional = true }
 default = ["sdl2"]
 sdl2 = ["dep:pushrod-sdl2"]
 sdl3 = ["dep:pushrod-sdl3"]
+# Starts Pushrod's devtools agent in the debug builds Chassis makes.
+devtools = []
 ```
+
+The `devtools` feature is not a backend: see [The devtools agent](./debugging.md#the-devtools-agent).
 
 `default` is the only line of `Cargo.toml` the backend choice changes; it keeps the other features `default` names, and the rest of the file, comments included. `src/main.rs`, and the generated code that opens [separate windows](./projects-and-resources.md#windows-and-dialogs), pick the backend crate from the feature:
 

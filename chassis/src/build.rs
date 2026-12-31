@@ -357,6 +357,8 @@ impl BuildState {
     /// * `package` - The package's name, for messages.
     /// * `backend` - The backend the project's `Cargo.toml` chooses, for messages.
     /// * `run` - The arguments, environment, and working directory the application starts with.
+    /// * `devtools` - Whether the project has the `devtools` feature, which the build then turns
+    ///   on (see [`devtools`](crate::project::devtools)).
     /// * `launch` - `true` to launch the application once it is built; `false` to stop there.
     ///
     /// # Returns
@@ -372,12 +374,19 @@ impl BuildState {
         package: &str,
         backend: Backend,
         run: RunSettings,
+        devtools: bool,
         launch: bool,
     ) -> io::Result<()> {
         let (cargo, root) = (self.cargo.clone(), root.to_path_buf());
+        let plan = BuildPlan {
+            backend,
+            run,
+            devtools,
+            launch,
+        };
 
         self.start_worker(package, move |stop, reporter| {
-            build_and_launch(&cargo, &root, backend, &run, launch, stop, reporter)
+            build_and_launch(&cargo, &root, &plan, stop, reporter)
         })
     }
 
@@ -515,25 +524,58 @@ enum Ended {
     Stopped,
 }
 
-/// Builds the project and, when that works and `launch` asks for it, runs the application until
+/// What one build does: how the project is built, and whether and how it then runs.
+struct BuildPlan {
+    /// The backend the project's `Cargo.toml` chooses, for messages.
+    backend: Backend,
+    /// The arguments, environment, and working directory the application starts with.
+    run: RunSettings,
+    /// Whether the build turns on the project's `devtools` feature.
+    devtools: bool,
+    /// `true` to launch the application once it is built; `false` to stop there.
+    launch: bool,
+}
+
+/// Returns the arguments of the `cargo build` behind **Run** and **Build**.
+///
+/// # Arguments
+///
+/// * `devtools` - Whether the project has the `devtools` feature.
+///
+/// # Returns
+///
+/// A debug build that reports as JSON, with `--features=devtools,pushrod/devtools` when the
+/// project has the feature, so the application starts Pushrod's devtools agent.
+pub fn cargo_build_args(devtools: bool) -> Vec<String> {
+    crate::project::devtools::with_feature(
+        ["build", "--message-format=json", "--color=never"]
+            .map(str::to_string)
+            .to_vec(),
+        devtools,
+    )
+}
+
+/// Builds the project and, when that works and the plan asks for it, runs the application until
 /// it ends, with the project's [run settings](crate::project::run).
 fn build_and_launch(
     cargo: &Path,
     root: &Path,
-    backend: Backend,
-    run: &RunSettings,
-    launch: bool,
+    plan: &BuildPlan,
     stop: &AtomicBool,
     reporter: &mut Reporter,
 ) -> Outcome {
+    let BuildPlan {
+        backend,
+        run,
+        devtools,
+        launch,
+    } = plan;
     let mut main = None;
     let mut others = Vec::new();
     let mut compile_errors = Vec::new();
     let mut build = Process::new(cargo);
 
-    build
-        .args(["build", "--message-format=json", "--color=never"])
-        .current_dir(root);
+    build.args(cargo_build_args(*devtools)).current_dir(root);
 
     let ended = watch(&mut build, stop, reporter, |stream, line| {
         if stream == Stream::Err {
@@ -1060,7 +1102,13 @@ fn start(state: &mut ChassisState, ui: &mut Ui<ChassisState>, launch: bool) -> R
         .as_ref()
         .map(|project| project.package().run.clone())
         .unwrap_or_default();
-    let started = state.build.start(&root, &package, backend, run, launch);
+    let devtools = state
+        .project
+        .as_ref()
+        .is_some_and(|project| project.package().devtools);
+    let started = state
+        .build
+        .start(&root, &package, backend, run, devtools, launch);
 
     report_start(
         state,

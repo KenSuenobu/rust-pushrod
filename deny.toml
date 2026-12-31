@@ -28,6 +28,9 @@ allow = [
     "ISC",
     "Unicode-3.0",
     "Unicode-DFS-2016",
+    # The optional devtools agent's local sockets (`interprocess`) bring `doctest-file` and, on
+    # Windows, `recvmsg`, both 0BSD only: a public-domain-like license with no conditions.
+    "0BSD",
     # The bundled Open Sans font (assets/OFL.txt) is not a Cargo dependency; cargo-deny does not
     # scan it. The OFL is listed so a font crate under it would pass.
     "OFL-1.1",

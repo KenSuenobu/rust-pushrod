@@ -523,6 +523,22 @@ pub trait Widget: Any {
     ///   type, so the `Widget` works with any backend.
     fn paint(&self, p: &mut dyn Painter);
 
+    /// Returns the name of the `Widget`'s Rust type, such as `pushrod_widgets::button::Button`,
+    /// even when all the caller has is a `dyn Widget`.
+    ///
+    /// Use it to tell a person which kind of `Widget` this is: in a log line, or in a tool that
+    /// lists the widget tree (the agent of the `devtools` feature does).  It is the text of
+    /// [`std::any::type_name`], which is for reading, not for comparing: to test for a type, use
+    /// [`WidgetCache::get_as`](crate::cache::WidgetCache::get_as).  There is no reason to
+    /// override it.
+    ///
+    /// # Returns
+    ///
+    /// The type's name, with its module path.
+    fn type_name(&self) -> &'static str {
+        std::any::type_name::<Self>()
+    }
+
     /// Handles an event sent to this `Widget`.
     ///
     /// The `WidgetCache` sends mouse events to the `Widget` under the pointer (or the `Widget` that

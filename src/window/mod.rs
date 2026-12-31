@@ -95,6 +95,16 @@ impl WindowId {
     pub(crate) fn next() -> Self {
         Self(NEXT_WINDOW.fetch_add(1, Ordering::Relaxed))
     }
+
+    /// Returns the ID's number, which the devtools agent sends to its clients.
+    ///
+    /// # Returns
+    ///
+    /// The number [`Display`](fmt::Display) writes.
+    #[cfg(all(feature = "devtools", debug_assertions))]
+    pub(crate) fn number(self) -> u64 {
+        self.0
+    }
 }
 
 impl fmt::Display for WindowId {

@@ -174,6 +174,29 @@ jobs:
         if: matrix.check == 'powerset'
         run: cargo hack --feature-powerset --depth 2 --features bundled --exclude-features default test -p pushrod-sdl3
 
+  devtools:
+    # The devtools agent (issue #818) is for development only. A test client reads the widget
+    # tree, sets a property, and receives a click over the agent's socket; then a new Chassis
+    # project is built for debugging and for release with the agent's features on, and the
+    # programs are searched for the agent's symbols and strings: the debug build has them and
+    # starts the agent, the release build has none. See pushrod-docs/docs/guides/devtools.md.
+    name: Devtools agent (test client; no agent code in a release build)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install SDL2, and the headers the SDL3 build needs
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev libxss-dev libxtst-dev
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Clippy with the agent
+        run: cargo clippy -p pushrod --features devtools --all-targets -- -D warnings
+      - name: The agent's tests, and a test client over its socket
+        run: cargo test -p pushrod --features devtools
+      - name: A generated project starts the agent in a debug build, and a release build has no agent code (symbol search)
+        run: cargo test -p pushrod-chassis --test devtools -- --include-ignored
+
   minimal-versions:
     # The lowest version each Cargo.toml requirement allows must still build, so a published crate
     # never claims a dependency version it doesn't build with.
@@ -191,6 +214,8 @@ jobs:
         run: cargo check --workspace
       - name: Check the workspace with the optional parley and accesskit features
         run: cargo check -p pushrod -p pushrod-widgets -p pushrod-sdl2 -p pushrod-sdl3 --features parley,accesskit
+      - name: Check the core with the optional devtools feature
+        run: cargo check -p pushrod --features devtools
 
   docsrs:
     # The docs.rs build: the feature set from `[package.metadata.docs.rs]` and `--cfg docsrs`.
@@ -206,7 +231,7 @@ jobs:
         env:
           RUSTDOCFLAGS: --cfg docsrs -D warnings
         run: |
-          cargo +nightly doc --no-deps -p pushrod --features parley
+          cargo +nightly doc --no-deps -p pushrod --features parley,devtools
           cargo +nightly doc --no-deps -p pushrod-widgets --features parley
           cargo +nightly doc --no-deps -p pushrod-sdl2 --features parley
           cargo +nightly doc --no-deps -p pushrod-sdl3 --no-default-features --features parley
