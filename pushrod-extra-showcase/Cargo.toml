@@ -20,10 +20,10 @@ path = "src/main.rs"
 # The showcase shell (page list, page area, event log, property panel, source view) comes from
 # pushrod-showcase; the pages come from this crate.
 [dependencies]
-pushrod = { path = "..", version = "1.2.2" }
-pushrod-widgets = { path = "../pushrod-widgets", version = "1.2.2" }
+pushrod = { path = "..", version = "1.2.3" }
+pushrod-widgets = { path = "../pushrod-widgets", version = "1.2.3" }
 pushrod-extra-widgets = { path = "../pushrod-extra-widgets", version = "0.6.18" }
-pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.2.2" }
+pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.2.3" }
 pushrod-showcase = { path = "../pushrod-showcase", version = "0.5.18", default-features = false }
 # The Activity List page's job icons.
 pushrod-icons = { path = "../pushrod-icons", version = "0.1.0" }
