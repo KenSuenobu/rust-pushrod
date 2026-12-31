@@ -342,6 +342,34 @@ pub fn in_foreign_workspace(dir: &Path) -> bool {
     false
 }
 
+/// Returns the folder of the Cargo workspace a package is a member of, when that folder is above
+/// the package's own.  Cargo names the files of its messages from there.
+///
+/// The nearest `Cargo.toml` with a `[workspace]` table, from the package's folder upwards,
+/// decides.
+///
+/// # Arguments
+///
+/// * `dir` - The package's folder, which must exist.
+///
+/// # Returns
+///
+/// The workspace's folder; `None` if the package is its own workspace, or in none.
+pub(crate) fn workspace_root(dir: &Path) -> Option<PathBuf> {
+    // Cargo looks from the folder's real location, whatever links led to it.
+    // storage-check: allow (the folders above the project are not the project's)
+    let dir = dir.canonicalize().ok()?;
+    let root = dir.ancestors().find(|folder| {
+        FolderStorage::new(folder)
+            .read_to_string(Path::new("Cargo.toml"))
+            .ok()
+            .and_then(|text| text.parse::<DocumentMut>().ok())
+            .is_some_and(|manifest| manifest.get("workspace").is_some())
+    })?;
+
+    (root != dir).then(|| root.to_path_buf())
+}
+
 /// Splits a relative path into the names of its folders, without any `.`.
 fn components(path: &Path) -> Vec<String> {
     path.components()

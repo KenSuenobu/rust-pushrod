@@ -125,6 +125,56 @@ impl Window {
         }
     }
 
+    /// Shows the Code tab and types into the handler's body, without saving.
+    fn edit_code(&mut self) {
+        self.show_code();
+        assert!(chassis::code::view::go_to(
+            &mut self.state,
+            &mut self.engine,
+            5,
+            5
+        ));
+        self.settle();
+        self.engine.dispatch(
+            InputEvent::Text("let more = 4; ".to_string()),
+            &mut self.state,
+        );
+        self.settle();
+        assert!(!self.saved().contains("let more = 4;"));
+    }
+
+    /// The handler file as it is on disk.
+    fn saved(&self) -> String {
+        fs::read_to_string(self.root.join(FILE)).unwrap()
+    }
+
+    /// Lists a build error in a file, then opens it in the IDE from the list's menu.
+    fn open_listed_error(&mut self, file: &str) {
+        let error = CompileError {
+            file: PathBuf::from(file),
+            line: 2,
+            column: 7,
+            code: None,
+            message: "broken".to_string(),
+        };
+
+        errors::receive(&mut self.state, &mut self.engine, &[error]);
+        chassis::output_panel::show(self.engine.widgets(), &self.state.ids.workspace, true);
+        self.settle();
+
+        let at = self.inside(self.state.ids.output.errors);
+
+        self.click_at(at, MouseButton::Right);
+
+        let (item, label) = self.menu().remove(0);
+
+        assert_eq!(label, "Open in VS Code");
+
+        let at = self.inside(item);
+
+        self.click_at(at, MouseButton::Left);
+    }
+
     /// Clicks a point.
     fn click_at(&mut self, position: Point, button: MouseButton) {
         for event in [
@@ -483,29 +533,8 @@ fn go_to_handler_on_the_design_surface_opens_the_handler() {
 #[test]
 fn a_right_click_on_an_error_opens_it_in_the_ide() {
     let mut window = Window::open(Ide::VsCode);
-    let error = CompileError {
-        file: PathBuf::from("src/main.rs"),
-        line: 2,
-        column: 7,
-        code: None,
-        message: "broken".to_string(),
-    };
 
-    errors::receive(&mut window.state, &mut window.engine, &[error]);
-    chassis::output_panel::show(window.engine.widgets(), &window.state.ids.workspace, true);
-    window.settle();
-
-    let at = window.inside(window.state.ids.output.errors);
-
-    window.click_at(at, MouseButton::Right);
-
-    let (item, label) = window.menu().remove(0);
-
-    assert_eq!(label, "Open in VS Code");
-
-    let at = window.inside(item);
-
-    window.click_at(at, MouseButton::Left);
+    window.open_listed_error("src/main.rs");
 
     assert_eq!(
         window.requests()[0].place,
@@ -515,4 +544,60 @@ fn a_right_click_on_an_error_opens_it_in_the_ide() {
             column: 7,
         })
     );
+}
+
+#[test]
+fn an_error_in_a_workspace_member_opens_from_the_workspace_folder() {
+    let mut window = Window::open(Ide::VsCode);
+    let workspace = window.root.parent().unwrap().to_path_buf();
+
+    fs::write(
+        workspace.join("Cargo.toml"),
+        "[workspace]\nmembers = [\"demo\"]\n",
+    )
+    .unwrap();
+    // A member has no workspace table of its own.
+    let manifest = window.root.join("Cargo.toml");
+    let text = fs::read_to_string(&manifest).unwrap();
+
+    assert!(!text.contains("[workspace]"), "{text}");
+    window.open_listed_error("demo/src/main.rs");
+
+    assert_eq!(
+        window.requests()[0].place.as_ref().unwrap().file,
+        workspace.canonicalize().unwrap().join("demo/src/main.rs")
+    );
+}
+
+#[test]
+fn unsaved_code_is_saved_before_the_ide_opens() {
+    let mut window = Window::open(Ide::VsCode);
+
+    window.edit_code();
+    assert!(window.run(Command::OpenInIde));
+
+    assert!(window.saved().contains("let more = 4;"));
+    assert_eq!(window.requests().len(), 1);
+}
+
+#[test]
+fn unsaved_code_is_saved_before_debugging_in_the_ide() {
+    let mut window = Window::open(Ide::VsCode);
+
+    window.edit_code();
+    assert!(window.run(Command::DebugInIde));
+
+    assert!(window.saved().contains("let more = 4;"));
+    assert_eq!(window.requests().len(), 1);
+}
+
+#[test]
+fn unsaved_code_is_saved_before_an_error_opens_in_the_ide() {
+    let mut window = Window::open(Ide::VsCode);
+
+    window.edit_code();
+    window.open_listed_error("src/main.rs");
+
+    assert!(window.saved().contains("let more = 4;"));
+    assert_eq!(window.requests().len(), 1);
 }

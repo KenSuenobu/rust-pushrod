@@ -64,6 +64,7 @@ use super::{INTELLIJ_COMMANDS, Ide, RUSTROVER_COMMANDS, VSCODE_COMMANDS, ide_con
 use crate::app::{self, ChassisState, FLOATING};
 use crate::code::{handlers, view};
 use crate::commands::{Command, CommandHost};
+use crate::project::io;
 use crate::web;
 
 /// The action name of the error list menu's item, followed by the error's row.
@@ -465,8 +466,17 @@ fn open_error(state: &mut ChassisState, cache: &mut WidgetCache, row: usize) {
     let Some(entry) = state.build.errors.get(row) else {
         return;
     };
+    // Cargo names files from its workspace's folder, which may be above the project's.
+    let workspace = state
+        .project
+        .as_ref()
+        .and_then(|project| io::workspace_root(project.root()));
+    let file = match workspace {
+        Some(workspace) => workspace.join(&entry.error.file),
+        None => entry.error.file.clone(),
+    };
     let place = Place {
-        file: entry.error.file.clone(),
+        file,
         line: entry.error.line,
         column: entry.error.column,
     };
@@ -714,7 +724,9 @@ pub fn connect(engine: &mut Engine<ChassisState>, errors: WidgetId) {
                     .ok()
             });
 
-            if let Some(row) = row {
+            if let Some(row) = row
+                && save_changes(state, ui)
+            {
                 open_error(state, ui.widgets(), row);
             }
         }
