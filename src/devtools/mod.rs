@@ -75,9 +75,10 @@
 //! | `get_properties` | `widget` | `widget`, `properties`: each with `name`, `kind`, `value` |
 //! | `set_property` | `widget`, `name`, `value` | `widget`, `name`, `changed` |
 //! | `subscribe_events` | `enabled` (optional), `kinds` (optional) | `subscribed`, `kinds` |
-//! | `stats` | | `window`, `widgets`, `frames`, `frame_time_us`, `average_frame_time_us`, `longest_frame_time_us`, `invalidations`, `texture_count`, `texture_bytes` |
+//! | `stats` | `since` (optional) | `window`, `widgets`, `frames`, `frame_time_us`, `average_frame_time_us`, `longest_frame_time_us`, `invalidations`, `texture_count`, `texture_bytes`, `texture_budget`, `recent` |
 //! | `highlight` | `widget` (or `null`) | `highlighted` |
 //! | `pick` | `enabled` (optional) | `picking` |
+//! | `repaint_overlay` | `enabled` (optional) | `enabled` |
 //! | `reload_form` | | refused with `not_implemented` in this version |
 //!
 //! Every method but `hello` takes an optional `window`, the ID of one of the `windows` that
@@ -100,6 +101,12 @@
 //! ```json
 //! {"picked": 3, "window": 1}
 //! ```
+//!
+//! `recent` lists the window's last frames (at most 600) after the frame numbered `since`: each
+//! with `frame`, `age_ms`, `time_us`, the IDs of the `invalidated` `Widget`s it painted (those
+//! that asked to be repainted), and `repainted`, how many it painted with those that share a
+//! texture with them.  `repaint_overlay` makes every invalidated `Widget` flash with a dithered
+//! outline for 250 ms, until it is turned off or the client that turned it on goes away.
 //!
 //! # Threads
 //!
@@ -126,7 +133,7 @@ mod protocol;
 mod transport;
 
 use crate::backend::Waker;
-use crate::cache::WidgetCache;
+use crate::cache::{FramePaint, WidgetCache};
 use crate::event::Event;
 use crate::input::InputEvent;
 use crate::window::WindowId;
@@ -135,7 +142,7 @@ use pick::Picker;
 use protocol::{Call, Failure};
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, mpsc};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak, mpsc};
 use std::time::Duration;
 
 /// The agent of this process, once [`start`] has run; `None` inside when it could not start.
@@ -610,6 +617,9 @@ pub(crate) struct Link {
     frames: FrameTimes,
     /// The client picking a `Widget` in the window, if one is.
     picker: Picker,
+    /// The client that turned the repaint overlay on.  Weak, so the overlay goes when the client
+    /// disconnects.
+    overlay: Option<Weak<Client>>,
 }
 
 impl Link {
@@ -663,6 +673,15 @@ impl Link {
     /// * `window` - The window's number.
     /// * `cache` - The window's widget tree.
     fn serve_with(&mut self, agent: &Agent, window: u64, cache: &mut WidgetCache) {
+        if self
+            .overlay
+            .as_ref()
+            .is_some_and(|client| client.strong_count() == 0)
+        {
+            self.overlay = None;
+            cache.set_devtools_overlay(false);
+        }
+
         for request in agent.take(window) {
             let Call { id, method, params } = &request.call;
             let outcome = match method.as_str() {
@@ -670,7 +689,8 @@ impl Link {
                 "get_properties" => inspect::get_properties(cache, params),
                 "set_property" => inspect::set_property(cache, params),
                 "subscribe_events" => agent.subscribe(&request.client, params),
-                "stats" => Ok(inspect::stats(cache, &self.frames, window)),
+                "stats" => Ok(inspect::stats(cache, &self.frames, window, params)),
+                "repaint_overlay" => self.repaint_overlay(&request.client, params, cache),
                 "highlight" => inspect::highlight(cache, params),
                 "pick" => self.picker.request(&request.client, params, cache),
                 "reload_form" => Err(Failure::new(
@@ -685,6 +705,40 @@ impl Link {
 
             request.client.send(protocol::reply(id, outcome));
         }
+    }
+
+    /// Answers `repaint_overlay`: turns the flashing outlines of repainted `Widget`s on or off.
+    ///
+    /// # Arguments
+    ///
+    /// * `client` - Who asked.
+    /// * `params` - The request's parameters: `enabled` (`true` unless given).
+    /// * `cache` - The window's widget tree.
+    ///
+    /// # Returns
+    ///
+    /// `{"enabled":…}`.
+    ///
+    /// # Errors
+    ///
+    /// [`INVALID_REQUEST`](protocol::INVALID_REQUEST) if `enabled` is not a boolean.
+    fn repaint_overlay(
+        &mut self,
+        client: &Arc<Client>,
+        params: &Value,
+        cache: &mut WidgetCache,
+    ) -> Result<Value, Failure> {
+        let enabled = match params.get("enabled") {
+            None | Some(Value::Null) => true,
+            Some(enabled) => enabled.as_bool().ok_or_else(|| {
+                Failure::new(protocol::INVALID_REQUEST, "enabled is true or false")
+            })?,
+        };
+
+        self.overlay = enabled.then(|| Arc::downgrade(client));
+        cache.set_devtools_overlay(enabled);
+
+        Ok(json!({ "enabled": enabled }))
     }
 
     /// Gives an input event to the client picking a `Widget`, if one is.
@@ -707,8 +761,9 @@ impl Link {
     /// # Arguments
     ///
     /// * `elapsed` - How long the frame took to paint and present.
-    pub(crate) fn frame_drawn(&mut self, elapsed: Duration) {
-        self.frames.record(elapsed);
+    /// * `paint` - What it painted.
+    pub(crate) fn frame_drawn(&mut self, elapsed: Duration, paint: FramePaint) {
+        self.frames.record(elapsed, paint);
     }
 }
 
@@ -944,7 +999,7 @@ mod tests {
         let mut cache = cache();
 
         agent.attach(1, None);
-        link.frame_drawn(Duration::from_micros(250));
+        link.frame_drawn(Duration::from_micros(250), FramePaint::default());
 
         for (id, method, params) in [
             (1, "get_properties", json!({ "widget": 1 })),
@@ -1024,6 +1079,34 @@ mod tests {
 
         assert!(all_lines.try_recv().is_err(), "unsubscribed");
         assert_eq!(agent.subscribers.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn the_repaint_overlay_goes_with_its_client() {
+        let agent = Agent::new(TOKEN.to_string());
+        let (client, lines) = client();
+        let mut link = Link::default();
+        let mut cache = cache();
+
+        agent.attach(1, None);
+        agent.submit(
+            &client,
+            call(1, "repaint_overlay", json!({ "enabled": "yes" })),
+        );
+        agent.submit(&client, call(2, "repaint_overlay", Value::Null));
+        link.serve_with(&agent, 1, &mut cache);
+
+        assert_eq!(
+            next(&lines)["error"]["code"],
+            json!(protocol::INVALID_REQUEST)
+        );
+        assert_eq!(next(&lines)["result"]["enabled"], json!(true));
+        assert!(link.overlay.is_some());
+
+        drop(client);
+        link.serve_with(&agent, 1, &mut cache);
+
+        assert!(link.overlay.is_none());
     }
 
     #[test]

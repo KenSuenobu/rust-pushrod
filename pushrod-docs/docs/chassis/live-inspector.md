@@ -1,7 +1,7 @@
 ---
 sidebar_position: 7.7
 title: Live inspector
-description: Look into your running application from Chassis. Browse its widgets, pick one on screen, change its values while it runs, copy them into the form, and watch its events.
+description: Look into your running application from Chassis. Browse its widgets, pick one on screen, change its values while it runs, copy them into the form, watch its events, and see what it spends on each frame.
 ---
 
 # Live inspector
@@ -67,6 +67,28 @@ Under the values, **EVENTS** lists what happens to the selected widget as it hap
 
 Pointer movement and timer ticks are left out, as they would push out everything else.
 
+## Performance
+
+Is the form slow, or holding more memory than you expected? While your application runs, **choose Run ▸ Performance**. The panel opens below the editor, over the output.
+
+![The Chassis window while the contacts application runs, with the Performance panel below the designer: the Flash Repaints check box, the average and longest frame time, the texture count with its memory and budget, the last frame's widget counts, the frame-time chart, and the hot list led by NameField](/img/screenshots/chassis-performance.png)
+
+| It shows | Meaning |
+|---|---|
+| **frame ms** | The average and the longest time to paint and present a frame, over the last 10 seconds |
+| **textures** | How many textures the application holds, their memory, and the [texture budget](../guides/devtools.md#frame-statistics) if there is one |
+| **last frame** | How many widgets asked to be repainted, and how many were painted: widgets that share a texture are painted together |
+| The chart | The longest frame of each tenth of a second, over the last 10 seconds |
+| The hot list | Up to ten widgets that asked to be repainted most often, with how often |
+
+An application that changes nothing draws no frames, so the chart is flat.
+
+- **Turn on Flash Repaints** to see repaints in the application itself: every widget that asks to be repainted gets a dithered orange outline for a quarter of a second. One that keeps flashing repaints all the time.
+- **Click a row** of the hot list to select that widget in the [Live tab](#the-live-tab), with its values and events.
+- **Click Close**, or run **Performance** again, to close the panel. Flash Repaints goes off, and Chassis stops asking for statistics.
+
+The chart, the hot list, and Flash Repaints need a `pushrod` new enough to report frames. With an older one, the panel shows the texture totals and says to update.
+
 ## What you need
 
 The application must run Pushrod's [devtools agent](./debugging.md#the-devtools-agent), and be started by **Run** in Chassis:
@@ -87,14 +109,11 @@ The application must run Pushrod's [devtools agent](./debugging.md#the-devtools-
 flowchart LR
     run["Run starts the application"] --> file["target/chassis/devtools.json"]
     file --> worker["Chassis connects"]
-    worker <-->|"tree, get_properties, set_property, pick, events"| agent["Agent in the application"]
+    worker <-->|"tree, get_properties, set_property, pick, events, stats, repaint_overlay"| agent["Agent in the application"]
     worker --> tab["Live tab"]
     worker --> inspector["Live inspector"]
+    worker --> panel["Performance panel"]
     inspector -->|"Apply to form"| form["Form file, undoable"]
 ```
 
-Chassis talks to the agent on your computer only, over the messages in the [Devtools guide](../guides/devtools.md). While the Live tab is not showing, it asks the application for nothing, so your application runs as it would without Chassis.
-
-## Planned
-
-- A performance overlay: frame time, what repaints, and texture memory.
+Chassis talks to the agent on your computer only, over the messages in the [Devtools guide](../guides/devtools.md). While neither the Live tab nor the Performance panel is showing, it asks the application for nothing, so your application runs as it would without Chassis.

@@ -336,8 +336,8 @@ fn every_command_has_an_action_that_runs_its_stub() {
             app::refresh(&mut engine, &state);
         }
 
-        // Pick Widget needs a running application to look into: `live_inspector.rs` runs it.
-        if command == Command::PickWidget {
+        // These need a running application to look into: `live_inspector.rs` runs them.
+        if matches!(command, Command::PickWidget | Command::Performance) {
             assert!(!engine.trigger_action(action), "{command:?}");
             continue;
         }

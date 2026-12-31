@@ -2340,6 +2340,9 @@ impl<S> Engine<S> {
         let due = [
             self.timers.next_wait(now),
             self.widget_cache.tooltip_wait(now),
+            // The devtools repaint overlay's outlines go on time too.
+            #[cfg(all(feature = "devtools", debug_assertions))]
+            self.widget_cache.devtools_flash_wait(now),
         ];
 
         match due.into_iter().flatten().min() {
@@ -7112,7 +7115,8 @@ impl<S> Engine<S> {
             self.widget_cache.record_frame_time(drawn);
 
             #[cfg(all(feature = "devtools", debug_assertions))]
-            self.devtools.frame_drawn(drawn);
+            self.devtools
+                .frame_drawn(drawn, self.widget_cache.take_devtools_paint());
         }
 
         self.sync_window_state(backend);
@@ -7459,8 +7463,10 @@ impl<S> Engine<S> {
                 events.backend.present();
 
                 #[cfg(all(feature = "devtools", debug_assertions))]
-                self.devtools
-                    .frame_drawn(events.backend.now().saturating_duration_since(draw_start));
+                self.devtools.frame_drawn(
+                    events.backend.now().saturating_duration_since(draw_start),
+                    self.widget_cache.take_devtools_paint(),
+                );
             }
 
             self.sync_window_state(events.backend.as_mut());

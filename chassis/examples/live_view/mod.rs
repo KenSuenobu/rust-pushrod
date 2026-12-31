@@ -15,7 +15,8 @@
 //! The live inspector's picture, taken of a real application: a contacts project is built and run
 //! with **F5**, as the person would, and Chassis inspects the application through Pushrod's
 //! devtools agent.  As nobody is there to use the application, its `main` gets a timer that gives
-//! and takes the focus, so the event log has something to show.  The first build compiles Pushrod and takes a few minutes; it is kept in the
+//! and takes the focus, so the event log has something to show, and the Performance panel frames
+//! to measure.  The first build compiles Pushrod and takes a few minutes; it is kept in the
 //! workspace's `target/live-view`.
 
 use std::path::Path;
@@ -45,6 +46,9 @@ const PATIENCE: Duration = Duration::from_secs(20);
 /// Where the divider under the Project pane goes, from the top of the drawer, in pixels.
 const TREE_BOTTOM: i32 = 340;
 
+/// Where the divider over the Performance panel goes, from the top of the editor, in pixels.
+const PANEL_TOP: i32 = 360;
+
 /// The line of the generated `main` the timer goes before.
 const RUNS: &str = "    if let Err(error) = backend::run(";
 
@@ -63,12 +67,13 @@ const TIMER: &str =
 /// The widget the picture inspects.
 const WIDGET: &str = "NameField";
 
-/// Builds and runs a project, inspects the name field of the running application, changes its text, and
-/// saves the window.
+/// Builds and runs a project, inspects the name field of the running application and changes its
+/// text, or opens the Performance panel, and saves the window.
 ///
 /// # Arguments
 ///
 /// * `path` - The PNG file to write.
+/// * `performance` - `true` for the Performance panel instead of the live inspector.
 ///
 /// # Returns
 ///
@@ -77,7 +82,7 @@ const WIDGET: &str = "NameField";
 /// # Errors
 ///
 /// A message if the project does not build or run, or the window or the file fails.
-pub fn render(path: &str) -> Result<(), String> {
+pub fn render(path: &str, performance: bool) -> Result<(), String> {
     let folder = tempfile::tempdir().map_err(|e| e.to_string())?;
     let root = folder.path().join("contacts");
     let mut project =
@@ -100,7 +105,12 @@ pub fn render(path: &str) -> Result<(), String> {
     settle(&mut window);
     run(&mut window, Command::Run)?;
 
-    let shown = inspect(&mut window).and_then(|()| save_window(&mut window, path));
+    let shown = if performance {
+        measure(&mut window)
+    } else {
+        inspect(&mut window)
+    }
+    .and_then(|()| save_window(&mut window, path));
 
     // The application goes with the picture, whether or not there is one.
     window.state.build.shutdown();
@@ -311,6 +321,27 @@ fn inspect(window: &mut Tutorial<Sdl2Backend>) -> Result<(), String> {
     }
 
     Ok(())
+}
+
+/// Opens the Performance panel and lets it measure for a few seconds.
+fn measure(window: &mut Tutorial<Sdl2Backend>) -> Result<(), String> {
+    wait(window, "agent", BUILD_PATIENCE, |w| {
+        w.state.live.app().is_some()
+    })?;
+    run(window, Command::Performance)?;
+
+    // Room for the chart and the hot list, as a drag of the divider over the panel gives.
+    let split = window.state.ids.workspace.editor_split;
+
+    if let Some(split) = window.engine.widgets().get_as_mut::<SplitView>(split) {
+        split.set_position(0, PANEL_TOP);
+    }
+
+    let start = Instant::now();
+
+    wait(window, "frames", PATIENCE, |_| {
+        start.elapsed() > Duration::from_secs(8)
+    })
 }
 
 /// Returns the live inspector's property grid.

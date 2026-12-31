@@ -58,6 +58,8 @@ mod animate;
 mod design;
 #[cfg(all(feature = "devtools", debug_assertions))]
 mod devtools;
+#[cfg(all(feature = "devtools", debug_assertions))]
+pub(crate) use devtools::FramePaint;
 mod direction;
 mod dirty;
 mod dnd;
@@ -2279,6 +2281,10 @@ impl WidgetCache {
 
         #[cfg(all(feature = "devtools", debug_assertions))]
         self.count_devtools_repaints(painted.len());
+        #[cfg(all(feature = "devtools", debug_assertions))]
+        {
+            redraw |= self.update_devtools_flashes(backend.now());
+        }
 
         if !redraw {
             return false;
@@ -2341,6 +2347,8 @@ impl WidgetCache {
         self.draw_drag_outline(backend);
         #[cfg(all(feature = "devtools", debug_assertions))]
         self.draw_devtools_highlight(backend);
+        #[cfg(all(feature = "devtools", debug_assertions))]
+        self.draw_devtools_flashes(backend);
         self.needs_full_redraw = false;
 
         // A frame with overlays leaves pixels no texture accounts for, so the next is whole too.

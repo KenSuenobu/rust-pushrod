@@ -14,20 +14,43 @@
 // limitations under the License.
 
 //! What the [devtools agent](crate::devtools) keeps in the widget tree: the highlighted `Widget`,
-//! whose outline is drawn over the frame, and the count of repainted textures.  Compiled only
-//! with the `devtools` feature, in builds with debug assertions.
+//! whose outline is drawn over the frame, the count of repainted textures, which `Widget`s each
+//! frame painted, and the repaint overlay: a dithered outline that flashes on every `Widget`
+//! that asked to be repainted.  Compiled only with the `devtools` feature, in builds with debug
+//! assertions.
 
 use super::WidgetCache;
+use super::layers::Plan;
 use crate::backend::Backend;
 use crate::color::Color;
 use crate::geometry::{Point, Rect, make_rect};
 use crate::widget::WidgetId;
+use std::collections::{BTreeMap, BTreeSet};
+use std::time::{Duration, Instant};
 
 /// The thickness of the highlight outline, in pixels.
 const OUTLINE: u32 = 2;
 
 /// The color of the highlight outline: a magenta no standard skin uses.
 const OUTLINE_COLOR: Color = Color::RGB(255, 0, 170);
+
+/// How long the repaint overlay outlines a `Widget` after it asked to be repainted.
+pub(crate) const FLASH: Duration = Duration::from_millis(250);
+
+/// The color of the repaint overlay: an orange, apart from the highlight's magenta.
+const FLASH_COLOR: Color = Color::RGB(255, 112, 0);
+
+/// The side of one square of the repaint overlay's checkerboard, in pixels.
+const DITHER: u32 = 2;
+
+/// What was painted between two frames.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub(crate) struct FramePaint {
+    /// The `Widget`s painted because they asked to be, by ID.
+    pub(crate) invalidated: Vec<WidgetId>,
+    /// How many `Widget`s were painted, those that share a texture with one of them included.
+    pub(crate) repainted: usize,
+}
 
 /// The devtools state of one widget tree.
 #[derive(Debug, Default)]
@@ -36,6 +59,16 @@ pub(super) struct DevtoolsState {
     highlight: Option<WidgetId>,
     /// How many textures have been repainted since the tree was made.
     repaints: u64,
+    /// The `Widget`s that asked to be painted since the last drawn frame was taken.
+    invalidated: BTreeSet<WidgetId>,
+    /// The `Widget`s painted since the last drawn frame was taken.
+    painted: BTreeSet<WidgetId>,
+    /// The `Widget`s that asked to be painted on this pass, still to be flashed.
+    fresh: Vec<WidgetId>,
+    /// Whether the repaint overlay is on.
+    overlay: bool,
+    /// The `Widget`s the overlay outlines, each with the time its outline goes.
+    flashes: BTreeMap<WidgetId, Instant>,
 }
 
 impl WidgetCache {
@@ -78,6 +111,130 @@ impl WidgetCache {
     /// * `count` - How many textures the frame repainted.
     pub(super) fn count_devtools_repaints(&mut self, count: usize) {
         self.devtools.repaints = self.devtools.repaints.saturating_add(count as u64);
+    }
+
+    /// Notes which `Widget`s a pass painted.  Called before their invalidation is cleared.
+    ///
+    /// # Arguments
+    ///
+    /// * `plan` - The pass's layers.
+    /// * `hosts` - The hosts whose textures were repainted.
+    pub(super) fn note_devtools_paint(&mut self, plan: &Plan, hosts: &[bool]) {
+        for (id, host) in plan.host_of.iter().enumerate() {
+            if !host.is_some_and(|host| hosts.get(host as usize) == Some(&true)) {
+                continue;
+            }
+
+            let id = id as WidgetId;
+
+            self.devtools.painted.insert(id);
+
+            if self.cache[id as usize].is_invalidated() {
+                self.devtools.invalidated.insert(id);
+                self.devtools.fresh.push(id);
+            }
+        }
+    }
+
+    /// Returns what was painted since this was last called, and starts counting again.
+    ///
+    /// # Returns
+    ///
+    /// The painted `Widget`s.
+    pub(crate) fn take_devtools_paint(&mut self) -> FramePaint {
+        FramePaint {
+            invalidated: std::mem::take(&mut self.devtools.invalidated)
+                .into_iter()
+                .collect(),
+            repainted: std::mem::take(&mut self.devtools.painted).len(),
+        }
+    }
+
+    /// Turns the repaint overlay on or off.  Turning it off removes its outlines.
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - `true` to outline the `Widget`s that ask to be repainted.
+    pub(crate) fn set_devtools_overlay(&mut self, on: bool) {
+        self.devtools.overlay = on;
+
+        if !on && !self.devtools.flashes.is_empty() {
+            self.devtools.flashes.clear();
+            self.needs_full_redraw = true;
+        }
+    }
+
+    /// Brings the repaint overlay up to date: drops the outlines whose time is over, and starts
+    /// those of the `Widget`s this pass painted.
+    ///
+    /// # Arguments
+    ///
+    /// * `now` - The current time.
+    ///
+    /// # Returns
+    ///
+    /// `true` if an outline went, so a frame without it must be drawn.
+    pub(super) fn update_devtools_flashes(&mut self, now: Instant) -> bool {
+        let before = self.devtools.flashes.len();
+
+        self.devtools.flashes.retain(|_, until| *until > now);
+
+        let expired = self.devtools.flashes.len() < before;
+        let fresh = std::mem::take(&mut self.devtools.fresh);
+
+        if self.devtools.overlay {
+            let until = now + FLASH;
+
+            self.devtools
+                .flashes
+                .extend(fresh.into_iter().map(|id| (id, until)));
+        }
+
+        expired
+    }
+
+    /// Returns whether the repaint overlay outlines anything.
+    ///
+    /// # Returns
+    ///
+    /// `true` while at least one outline shows.
+    pub(super) fn devtools_flashing(&self) -> bool {
+        !self.devtools.flashes.is_empty()
+    }
+
+    /// Returns how long until the next outline of the repaint overlay goes, so an idle run loop
+    /// wakes to draw the frame without it.
+    ///
+    /// # Arguments
+    ///
+    /// * `now` - The current time.
+    ///
+    /// # Returns
+    ///
+    /// The time left, or `None` when there is no outline.
+    pub(crate) fn devtools_flash_wait(&self, now: Instant) -> Option<Duration> {
+        self.devtools
+            .flashes
+            .values()
+            .min()
+            .map(|until| until.saturating_duration_since(now))
+    }
+
+    /// Draws the repaint overlay's outlines.
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend composing the frame.
+    pub(super) fn draw_devtools_flashes(&self, backend: &mut dyn Backend) {
+        for &id in self.devtools.flashes.keys() {
+            let Some(bounds) = self.visible_rect(id) else {
+                continue;
+            };
+
+            for square in dithered_outline(bounds) {
+                backend.fill_frame_rect(square, FLASH_COLOR);
+            }
+        }
     }
 
     /// Returns the IDs of the `Widget`s in the tree, without the removed ones.
@@ -153,9 +310,49 @@ fn outline_edges(bounds: Rect) -> [Rect; 4] {
     ]
 }
 
+/// Returns the squares of a dithered outline: a checkerboard two squares thick along each edge,
+/// just inside the bounds.
+///
+/// # Arguments
+///
+/// * `bounds` - The area to outline, in window coordinates.
+///
+/// # Returns
+///
+/// The squares, cut off where they would leave the bounds.
+fn dithered_outline(bounds: Rect) -> Vec<Rect> {
+    let columns = bounds.w.div_ceil(DITHER);
+    let rows = bounds.h.div_ceil(DITHER);
+    let edge = |at: u32, count: u32| at < 2 || at + 2 >= count;
+    let mut squares = Vec::new();
+
+    for row in 0..rows {
+        // Only the two outer columns at each side are on the outline, except in the outer rows.
+        let across: Vec<u32> = if edge(row, rows) || columns <= 4 {
+            (0..columns).collect()
+        } else {
+            vec![0, 1, columns - 2, columns - 1]
+        };
+
+        for column in across.into_iter().filter(|column| (column + row) % 2 == 0) {
+            let (x, y) = (column * DITHER, row * DITHER);
+
+            squares.push(Rect::new(
+                bounds.x + x as i32,
+                bounds.y + y as i32,
+                DITHER.min(bounds.w - x),
+                DITHER.min(bounds.h - y),
+            ));
+        }
+    }
+
+    squares
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::backend::headless::HeadlessBackend;
     use crate::geometry::size;
     use crate::root_widget::RootWidget;
 
@@ -167,6 +364,79 @@ mod tests {
         assert_eq!(edges[1], Rect::new(10, 58, 30, 2));
         assert_eq!(edges[2], Rect::new(10, 20, 2, 40));
         assert_eq!(edges[3], Rect::new(38, 20, 2, 40));
+    }
+
+    #[test]
+    fn the_dithered_outline_is_a_checkerboard_inside_the_bounds() {
+        let bounds = Rect::new(10, 20, 21, 30);
+        let squares = dithered_outline(bounds);
+
+        assert!(squares.contains(&Rect::new(10, 20, 2, 2)));
+        assert!(
+            !squares.contains(&Rect::new(12, 20, 2, 2)),
+            "every other one"
+        );
+        assert!(squares.contains(&Rect::new(12, 22, 2, 2)));
+        assert!(
+            squares
+                .iter()
+                .all(|square| { bounds.intersection(square) == Some(*square) })
+        );
+        assert!(
+            !squares.iter().any(|square| square.contains(19, 35)),
+            "the middle stays clear"
+        );
+        assert!(dithered_outline(Rect::new(0, 0, 0, 0)).is_empty());
+    }
+
+    #[test]
+    fn a_flash_lasts_its_time_and_only_while_the_overlay_is_on() {
+        let mut cache = WidgetCache::new();
+        let root = cache.add(Box::new(RootWidget::new(size(20, 20))));
+        let start = Instant::now();
+
+        cache.devtools.fresh.push(root);
+        cache.update_devtools_flashes(start);
+        assert!(!cache.devtools_flashing(), "the overlay is off");
+
+        cache.set_devtools_overlay(true);
+        cache.devtools.fresh.push(root);
+        assert!(!cache.update_devtools_flashes(start));
+        assert_eq!(cache.devtools_flash_wait(start), Some(FLASH));
+        assert!(!cache.update_devtools_flashes(start + FLASH / 2));
+        assert!(cache.update_devtools_flashes(start + FLASH), "it goes");
+        assert_eq!(cache.devtools_flash_wait(start), None);
+
+        cache.devtools.fresh.push(root);
+        cache.update_devtools_flashes(start);
+        cache.needs_full_redraw = false;
+        cache.set_devtools_overlay(false);
+        assert!(!cache.devtools_flashing());
+        assert!(cache.needs_full_redraw);
+    }
+
+    #[test]
+    fn a_repainted_widget_flashes_in_the_frame_and_then_goes() {
+        let mut backend = HeadlessBackend::new(size(20, 20));
+        let mut cache = WidgetCache::new();
+        let root = cache.add(Box::new(RootWidget::new(size(20, 20))));
+
+        cache.draw_loop(&mut backend);
+        cache.take_devtools_paint();
+        cache.set_devtools_overlay(true);
+        cache.get_mut(root).unwrap().set_invalidated(true);
+
+        assert!(cache.draw_loop(&mut backend));
+        assert_eq!(cache.take_devtools_paint().invalidated, [root]);
+        assert!(backend.frame_fills.iter().any(|fill| fill.1 == FLASH_COLOR));
+
+        backend.frame_fills.clear();
+        std::thread::sleep(FLASH);
+
+        assert!(cache.draw_loop(&mut backend), "a frame without the outline");
+        assert!(backend.frame_fills.is_empty());
+        assert_eq!(cache.take_devtools_paint(), FramePaint::default());
+        assert!(!cache.draw_loop(&mut backend), "nothing left to do");
     }
 
     #[test]

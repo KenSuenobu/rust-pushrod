@@ -18,6 +18,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 ### Added
 
 - [#819] Chassis inspects the running app: widgets, live values, events [kenji]
+- [#820] Chassis shows frame times, repaints and texture memory of the app [kenji]
 
 ## [1.2.3] - 2026-12-31
 

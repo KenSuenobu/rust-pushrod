@@ -110,7 +110,7 @@ pub const MAILBOX: &str = "/tmp/chassis";
 /// The reason, for the command's tooltip; `None` for a command that works there.
 pub fn blocked(command: Command) -> Option<&'static str> {
     match command {
-        Command::Stop | Command::PickWidget => Some(COMPILER),
+        Command::Stop | Command::PickWidget | Command::Performance => Some(COMPILER),
         Command::Quit => Some(QUIT),
         Command::PackageFlatpak => Some(PACKAGING),
         Command::DebugSettings | Command::OpenInIde | Command::DebugInIde => Some(DEBUGGING),

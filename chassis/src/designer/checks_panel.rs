@@ -289,6 +289,9 @@ pub fn is_open(cache: &WidgetCache, state: &ChassisState) -> bool {
 /// * `state` - The application state.
 /// * `host` - The engine or a `Ui` handle.
 pub fn open(state: &mut ChassisState, host: &mut impl CommandHost) {
+    // The Performance panel covers the same pane; if it opened the pane, it collapses it first.
+    crate::live::performance::close(state, host);
+
     let pane_was_open = output_panel::visible(host.widgets(), &state.ids.workspace);
     let panel_was_open = host
         .widgets()

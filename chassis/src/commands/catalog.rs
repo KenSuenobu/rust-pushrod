@@ -1159,6 +1159,9 @@ fn describe(command: Command) -> &'static str {
         Command::PickWidget => {
             "Lets the person click a widget in the running application to inspect it."
         }
+        Command::Performance => {
+            "Shows the running application's frame times, repaints, and texture memory."
+        }
         Command::BackendSdl2 => "Chooses SDL2 as the project's backend.",
         Command::BackendSdl3 => "Chooses SDL3 as the project's backend.",
         Command::DebugSettings => {

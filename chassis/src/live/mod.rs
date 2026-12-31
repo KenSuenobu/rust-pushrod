@@ -45,6 +45,7 @@
 //! | [`client`] | the worker thread that talks to the agent |
 //! | [`pane`] | the Live tab |
 //! | [`inspector`] | the live values and the event log |
+//! | [`performance`] | the Performance panel: frame times, repaints, and texture memory |
 //! | [`apply`](mod@apply) | **Apply to form** |
 //!
 //! ```mermaid
@@ -61,10 +62,12 @@ pub mod apply;
 pub mod client;
 pub mod inspector;
 pub mod pane;
+pub mod performance;
 pub mod protocol;
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 use pushrod::cache::WidgetCache;
 use pushrod::engine::{Engine, Ui};
@@ -72,6 +75,7 @@ use pushrod::engine::{Engine, Ui};
 use crate::app::{self, ChassisState};
 use client::{Link, LiveEvent, LiveMessage, Request};
 use inspector::LiveValues;
+use performance::Performance;
 use protocol::{LiveNode, LiveWindow, Target};
 
 /// The most events the log keeps.
@@ -113,6 +117,8 @@ pub struct LiveState {
     log: VecDeque<String>,
     /// What the shown events contain, in any case; empty shows them all.
     filter: String,
+    /// What the Performance panel shows.
+    pub performance: Performance,
 }
 
 impl LiveState {
@@ -339,6 +345,18 @@ pub fn handle(state: &mut ChassisState, ui: &mut Ui<ChassisState>, message: &Liv
             state.live.picking = false;
             say(state, ui, format!("Pick Widget: {reason}"));
         }
+        LiveEvent::Stats(windows) => {
+            if state.live.performance.is_showing() {
+                state.live.performance.receive(windows, Instant::now());
+                performance::show(ui.widgets(), &state.ids.performance, &state.live);
+                performance::show_hot(ui.widgets(), state);
+            }
+        }
+        LiveEvent::OverlayRefused(reason) => {
+            state.live.performance.refuse_overlay();
+            performance::show(ui.widgets(), &state.ids.performance, &state.live);
+            say(state, ui, format!("Flash Repaints: {reason}"));
+        }
         LiveEvent::Events(target, events) => {
             if state.live.selected == Some(*target) {
                 receive_events(state, ui, events);
@@ -479,6 +497,7 @@ pub fn select(state: &mut ChassisState, ui: &mut Ui<ChassisState>, target: Optio
 /// * `state` - The application state.
 pub fn show(cache: &mut WidgetCache, state: &ChassisState) {
     pane::show(cache, state);
+    performance::show(cache, &state.ids.performance, &state.live);
     inspector::show(cache, state);
     // It decides which of the inspector drawer's contents shows.
     crate::assistant::chat::show(cache, state);
@@ -494,6 +513,7 @@ pub fn connect(engine: &mut Engine<ChassisState>, state: &ChassisState) {
     engine.on_custom::<LiveMessage, _>(|state, ui, _, message| handle(state, ui, message));
     pane::connect(engine, &state.ids.project_drawer);
     inspector::connect(engine, &state.ids.inspector.live);
+    performance::connect(engine, state.ids.performance);
 }
 
 #[cfg(test)]

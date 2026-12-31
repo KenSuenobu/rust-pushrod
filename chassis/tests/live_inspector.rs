@@ -41,6 +41,7 @@ use pushrod::widget::WidgetId;
 use pushrod_extra_widgets::log_view::LogView;
 use pushrod_extra_widgets::property_grid::{GridProperty, PropertyGrid};
 use pushrod_extra_widgets::tree_view::TreeView;
+use pushrod_widgets::list_view::{ListModel, ListView, VecModel};
 use pushrod_widgets::text::Text;
 use pushrod_widgets::text_field::TextField;
 use serde_json::{Value, json};
@@ -83,8 +84,10 @@ struct Running {
     widgets: BTreeMap<u32, Fake>,
     /// The methods asked for, with their parameters.
     asked: Vec<(String, Value)>,
-    /// `true` for a Pushrod from before `pick`.
+    /// `true` for a Pushrod from before `pick` and the repaint overlay.
     old: bool,
+    /// The number of the last frame reported by `stats`.
+    frames: u64,
     /// The connection, for the lines the agent sends by itself.
     connection: Option<TcpStream>,
 }
@@ -150,7 +153,23 @@ impl Running {
                 widget.properties.get_mut(name).ok_or_else(unknown)?.1 = params["value"].clone();
                 Ok(json!({ "widget": id, "name": name, "changed": true }))
             }
-            "pick" if self.old => Err(("unknown_method", "there is no method pick".into())),
+            "pick" | "repaint_overlay" if self.old => {
+                Err(("unknown_method", format!("there is no method {method}")))
+            }
+            // Each time: one new frame that the OK button asked for.
+            "stats" => {
+                self.frames += 1;
+
+                Ok(json!({
+                    "window": 1, "texture_count": 3, "texture_bytes": 2 << 20,
+                    "texture_budget": 64 << 20,
+                    "recent": [{
+                        "frame": self.frames, "age_ms": 0, "time_us": 2500,
+                        "invalidated": [OK], "repainted": 2,
+                    }],
+                }))
+            }
+            "repaint_overlay" => Ok(json!({})),
             "subscribe_events" | "highlight" | "pick" => Ok(json!({})),
             other => Err(("unknown_method", format!("there is no method {other}"))),
         }
@@ -885,4 +904,117 @@ fn the_live_tab_goes_when_the_connection_ends() {
         .unwrap();
     window.wait("the tab to go", |w| w.state.live.app().is_none());
     assert!(window.hidden(window.state.ids.project_drawer.tabs));
+}
+
+/// Returns the rows of the Performance panel's hot list.
+fn hot_rows(window: &mut Window) -> Vec<String> {
+    let hot = window.state.ids.performance.hot;
+    let list = window.engine.widgets().get_as::<ListView>(hot).unwrap();
+    let model = list.model::<VecModel>().unwrap();
+
+    (0..model.len()).map(|row| model.item(row)).collect()
+}
+
+#[test]
+fn the_performance_panel_shows_the_frames_and_selects_from_the_hot_list() {
+    let mut window = Window::open();
+    let ids = window.state.ids.performance;
+
+    assert!(window.hidden(ids.root));
+    window.run(Command::Performance);
+    assert!(!window.hidden(ids.root));
+    window.wait("a row", |w| !hot_rows(w).is_empty());
+
+    assert!(hot_rows(&mut window)[0].starts_with("OkButton (Button) · "));
+    assert!(
+        window
+            .text(ids.figures)
+            .contains("textures 3 (2.0 MB / 64.0 MB)")
+    );
+    assert!(window.text(ids.figures).contains("max 2.5"));
+    assert_eq!(
+        window.text(ids.last),
+        "last frame: 1 invalidated, 2 repainted"
+    );
+    window.wait("frames asked for since the last", |w| {
+        w.asked("stats").iter().any(|params| params["since"] == 2)
+    });
+
+    // A click on the first row opens the Live tab with the widget selected.
+    let list = window.engine.widgets().visible_rect(ids.hot).unwrap();
+
+    window.click_at(list.x + 20, list.y + 10);
+    assert!(window.state.live.is_showing());
+    assert_eq!(window.state.live.selected(), Some(target(OK)));
+    window.wait("the values", |w| !w.grid().properties().is_empty());
+
+    window.run(Command::Performance);
+    assert!(window.hidden(ids.root));
+}
+
+#[test]
+fn flash_repaints_turns_the_overlay_on_and_closing_turns_it_off() {
+    let mut window = Window::open();
+    let ids = window.state.ids.performance;
+
+    window.run(Command::Performance);
+    window.click(ids.flash, 0.1);
+    window.wait("the overlay", |w| !w.asked("repaint_overlay").is_empty());
+    assert!(window.state.live.performance.is_flashing());
+
+    window.click(ids.close, 0.5);
+    assert!(window.hidden(ids.root));
+    window.wait("the overlay to go", |w| {
+        w.asked("repaint_overlay")
+            .iter()
+            .any(|params| params["enabled"] == json!(false))
+    });
+}
+
+#[test]
+fn an_older_pushrod_cannot_flash_repaints_and_says_why() {
+    let mut window = Window::open_with(Running {
+        widgets: widgets(),
+        old: true,
+        ..Running::default()
+    });
+
+    window.run(Command::Performance);
+    window.click(window.state.ids.performance.flash, 0.1);
+    window.wait("the reason", |w| !w.state.live.performance.is_flashing());
+
+    assert!(window.state.message.contains("update pushrod"));
+}
+
+#[test]
+fn the_performance_panel_goes_when_the_application_ends() {
+    let mut window = Window::open();
+    let ids = window.state.ids.performance;
+
+    window.run(Command::Performance);
+    window.post(BuildEvent::Finished(Outcome::Exited(Some(0))));
+    window.wait("the panel to go", |w| w.hidden(ids.root));
+}
+
+#[test]
+fn the_other_panels_of_the_pane_and_toggle_output_take_over() {
+    let mut window = Window::open();
+    let ids = window.state.ids.performance;
+
+    for command in [
+        Command::FindInProject,
+        Command::CheckAccessibility,
+        Command::ToggleOutput,
+    ] {
+        window.run(Command::Performance);
+        assert!(!window.hidden(ids.root));
+        window.run(command);
+        assert!(window.hidden(ids.root), "{command:?}");
+    }
+
+    // Opening it again takes over from the search.
+    window.run(Command::FindInProject);
+    window.run(Command::Performance);
+    assert!(window.hidden(window.state.ids.search.root));
+    assert!(!window.hidden(ids.root));
 }

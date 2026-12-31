@@ -293,6 +293,11 @@ fn applies_follows_the_context() {
         live: true,
         ..running
     }));
+    assert!(!Command::Performance.applies(&running));
+    assert!(Command::Performance.applies(&CommandContext {
+        live: true,
+        ..running
+    }));
 
     let empty_form = CommandContext {
         form_open: true,
