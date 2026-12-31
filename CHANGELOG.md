@@ -15,6 +15,8 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.2.3] - 2026-12-31
+
 ### Added
 
 - [#816] Chassis opens code, errors and handlers in your IDE, and can debug there [kenji]
