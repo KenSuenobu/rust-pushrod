@@ -2049,6 +2049,9 @@ pub struct Engine<S = ()> {
     window: WindowId,
     /// The application that owns the window, once it is opened in one.
     app: Option<AppLink<S>>,
+    /// The window's side of the devtools agent (development builds with the `devtools` feature).
+    #[cfg(all(feature = "devtools", debug_assertions))]
+    devtools: crate::devtools::Link,
 }
 
 /// What the backend was last asked to show as the pointer, so it is asked again only when
@@ -2164,6 +2167,8 @@ impl<S> Engine<S> {
             bindings: Bindings::default(),
             window: WindowId::next(),
             app: None,
+            #[cfg(all(feature = "devtools", debug_assertions))]
+            devtools: crate::devtools::Link::default(),
         }
     }
 
@@ -4937,6 +4942,10 @@ impl<S> Engine<S> {
         if let Ok(mut wake) = self.mailbox.wake.lock() {
             *wake = backend.waker();
         }
+
+        // The devtools agent wakes the loop the same way, when a request arrives.
+        #[cfg(all(feature = "devtools", debug_assertions))]
+        self.devtools.attach(self.window, backend.waker());
     }
 
     /// Sets the window's background color.
@@ -6713,6 +6722,10 @@ impl<S> Engine<S> {
 
     /// Delivers a generated `Event` to the callbacks.
     fn fire(&mut self, event: &Event, state: &mut S) {
+        // The devtools clients that subscribed see the event stream the callbacks see.
+        #[cfg(all(feature = "devtools", debug_assertions))]
+        crate::devtools::observe(self.window, event);
+
         // Disconnects asked for by timer, idle and start callbacks.
         self.apply_disconnects();
         self.run_modal_callback(event, state);
@@ -7071,6 +7084,10 @@ impl<S> Engine<S> {
     pub(crate) fn draw_frame(&mut self, backend: &mut dyn Backend, applied: &mut EventMask) {
         self.sync_backend(backend, applied);
 
+        // Between frames, on the UI thread: what a devtools client changes is drawn right away.
+        #[cfg(all(feature = "devtools", debug_assertions))]
+        self.devtools.serve(&mut self.widget_cache);
+
         let draw_start = backend.now();
 
         if self.widget_cache.draw_loop(backend) {
@@ -7080,6 +7097,9 @@ impl<S> Engine<S> {
             let drawn = backend.now().saturating_duration_since(draw_start);
 
             self.widget_cache.record_frame_time(drawn);
+
+            #[cfg(all(feature = "devtools", debug_assertions))]
+            self.devtools.frame_drawn(drawn);
         }
 
         self.sync_window_state(backend);
@@ -7361,6 +7381,10 @@ impl<S> Engine<S> {
     pub fn next_event(&mut self, events: &mut EventLoop) -> Option<Event> {
         let event = self.next_event_inner(events, None)?;
 
+        // No callbacks run here, so the devtools clients are told of the event here.
+        #[cfg(all(feature = "devtools", debug_assertions))]
+        crate::devtools::observe(self.window, &event);
+
         // Bindings need no application state, so they work without callbacks too.
         self.bindings.handle_event(&mut self.widget_cache, &event);
 
@@ -7412,8 +7436,18 @@ impl<S> Engine<S> {
 
             self.sync_backend(events.backend.as_mut(), &mut events.applied_mask);
 
+            // Between frames, on the UI thread, as in `draw_frame`.
+            #[cfg(all(feature = "devtools", debug_assertions))]
+            self.devtools.serve(&mut self.widget_cache);
+            #[cfg(all(feature = "devtools", debug_assertions))]
+            let draw_start = events.backend.now();
+
             if self.widget_cache.draw_loop(events.backend.as_mut()) {
                 events.backend.present();
+
+                #[cfg(all(feature = "devtools", debug_assertions))]
+                self.devtools
+                    .frame_drawn(events.backend.now().saturating_duration_since(draw_start));
             }
 
             self.sync_window_state(events.backend.as_mut());

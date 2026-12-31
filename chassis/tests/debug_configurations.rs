@@ -62,6 +62,7 @@ fn target() -> Target {
             environment: vec![("RUST_LOG".into(), "debug".into())],
             working_directory: Some("assets".into()),
         },
+        devtools: false,
     }
 }
 
@@ -139,7 +140,9 @@ fn the_run_settings_are_saved_and_change_nothing_else_in_the_manifest() {
 
     let cleared = fs::read_to_string(&path).unwrap();
 
-    assert!(!cleared.contains("run"), "{cleared}");
+    // The manifest's comment on the `devtools` feature speaks of running, so name the table.
+    assert!(!cleared.contains("chassis.run"), "{cleared}");
+    assert_eq!(cleared, before, "the manifest is as it was");
     assert_eq!(
         Package::parse(&cleared).unwrap().run,
         RunSettings::default()

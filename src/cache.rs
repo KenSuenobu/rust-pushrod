@@ -56,6 +56,8 @@ use std::time::Duration;
 mod access;
 mod animate;
 mod design;
+#[cfg(all(feature = "devtools", debug_assertions))]
+mod devtools;
 mod direction;
 mod dirty;
 mod dnd;
@@ -196,6 +198,9 @@ pub struct WidgetCache {
     /// The textures the last frame copied, and where, for the dirty rectangle of the next; `None`
     /// when the next frame must be drawn whole (see the `dirty` module).
     last_blits: Option<Vec<dirty::Blit>>,
+    /// What the devtools agent keeps: the highlighted `Widget` and the repaint count.
+    #[cfg(all(feature = "devtools", debug_assertions))]
+    devtools: devtools::DevtoolsState,
 }
 
 impl std::fmt::Debug for WidgetCache {
@@ -283,6 +288,8 @@ impl WidgetCache {
             direction: crate::layout::LayoutDirection::FromLocale,
             preferences: preferences::PreferenceState::default(),
             last_blits: None,
+            #[cfg(all(feature = "devtools", debug_assertions))]
+            devtools: devtools::DevtoolsState::default(),
         }
     }
 
@@ -2270,6 +2277,9 @@ impl WidgetCache {
 
         let painted = std::mem::take(&mut self.layers.painted);
 
+        #[cfg(all(feature = "devtools", debug_assertions))]
+        self.count_devtools_repaints(painted.len());
+
         if !redraw {
             return false;
         }
@@ -2329,6 +2339,8 @@ impl WidgetCache {
         }
 
         self.draw_drag_outline(backend);
+        #[cfg(all(feature = "devtools", debug_assertions))]
+        self.draw_devtools_highlight(backend);
         self.needs_full_redraw = false;
 
         // A frame with overlays leaves pixels no texture accounts for, so the next is whole too.

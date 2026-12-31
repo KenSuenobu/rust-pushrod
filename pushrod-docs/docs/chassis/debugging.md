@@ -119,6 +119,49 @@ working_directory = "assets"
 
 The other settings belong to you, not the project: they are kept with Chassis's [workspace settings](./overview.md#workspace-settings), under `debugging`. When VS Code is installed without a Rust debugger, the dialog suggests the CodeLLDB extension (`vadimcn.vscode-lldb`).
 
+## The devtools agent
+
+A project Chassis makes can start Pushrod's **devtools agent**: a channel into the running application, over which a tool on your computer reads the widget tree, the properties, the events, and the frame statistics. The [Devtools guide](../guides/devtools.md) describes the agent and its messages. It is for development only, and a release build has none of its code.
+
+The project has two things for it. In `Cargo.toml`, a feature of the project's own, off by default:
+
+```toml
+[features]
+devtools = []
+```
+
+And in `src/main.rs`, the first lines of `main`:
+
+```rust
+#[cfg(all(debug_assertions, feature = "devtools"))]
+pushrod::devtools::start();
+```
+
+When `Cargo.toml` has that feature and the `pushrod` dependency, Chassis turns it on in the builds it starts, by adding `--features=devtools,pushrod/devtools` to Cargo's command. The first name is the project's feature; the second turns on the `devtools` feature of `pushrod`.
+
+| The build | The agent |
+|---|---|
+| **Run** and **Build** in Chassis | Starts |
+| The debug configurations for **CodeLLDB** and **RustRover** | Starts |
+| The debug configuration for **lldb-dap**, which builds with rust-analyzer's `rust: cargo build` task | Doesn't start, unless you add both features to that task |
+| `cargo build` and `cargo run` by hand | Doesn't start. To start it: `cargo run --features devtools,pushrod/devtools` |
+| `cargo build --release`, and [packaging](./packaging-for-linux.md) | Never: the agent's code is not in the program |
+
+```mermaid
+flowchart LR
+    run["Run, Build, Debug in IDE"] -->|"--features=devtools,pushrod/devtools"| debug["Debug build: the agent starts"]
+    debug --> file["target/chassis/devtools.json: where to connect, and the token"]
+    plain["cargo build, cargo build --release, packaging"] --> none["No agent"]
+```
+
+When the application starts, the agent writes `target/chassis/devtools.json`, which says where it listens and holds the token every request needs.
+
+Good to know:
+
+- The `pushrod` your project uses must have the `devtools` feature. With an older one, Cargo says ``package `pushrod` does not have feature `devtools` ``: update with `cargo update -p pushrod`, or remove `devtools = []` from `Cargo.toml` and the two lines from `main`.
+- A project made before Chassis had this has neither part, and builds as before. To get the agent, add both parts above.
+- To stop Chassis from starting the agent, remove `devtools = []` from `Cargo.toml` and the two lines from `main`.
+
 ## Kept current
 
 Chassis writes the configurations when a project opens, and again when you click **OK** in **Debug Settings**. It writes a file only when what it would write differs from what is there, so the files don't change in Git for nothing.
@@ -168,5 +211,5 @@ Chassis in a browser has no IDE to debug in, so **Debug Settings…**, **Debug i
 
 ## Planned
 
-- The `pushrod` devtools feature in debug builds, once the devtools agent exists.
+- Chassis's own panels on the devtools agent: a live widget tree, a property inspector, and an event log.
 - One configuration per named run configuration, once Chassis has them.

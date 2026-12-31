@@ -40,7 +40,11 @@
 //! ```
 //!
 //! With `lldb-dap` it runs `target/debug/<binary>` after rust-analyzer's `rust: cargo build`
-//! task.  Both entries get `preRunCommands`, run by LLDB, while events have
+//! task.  In a project with the [`devtools`] feature, the CodeLLDB
+//! entry's Cargo arguments and the IntelliJ command have
+//! `--features=devtools,pushrod/devtools`, so the debugged application starts Pushrod's
+//! devtools agent; the `lldb-dap` entry builds with rust-analyzer's task, which Chassis does
+//! not write.  Both entries get `preRunCommands`, run by LLDB, while events have
 //! [breakpoints](super::event_breakpoints).  `launch.json` may hold comments and trailing commas, as VS Code allows; a file that
 //! still can't be read is left alone.
 //!
@@ -72,7 +76,7 @@ use toml_edit::DocumentMut;
 
 use super::{DebugSettings, Debugger, event_breakpoints};
 use crate::project::run::{RunSettings, join_words};
-use crate::project::{Project, ProjectError, vcs};
+use crate::project::{Project, ProjectError, devtools, vcs};
 use crate::web;
 
 /// The property that marks the entries of `launch.json` Chassis wrote.
@@ -99,6 +103,10 @@ pub struct Target {
     pub binary: String,
     /// The arguments, environment, and working directory.
     pub run: RunSettings,
+    /// Whether the project has the `devtools` feature, which the configurations then build
+    /// with, so the debugged application starts Pushrod's devtools agent (see
+    /// [`devtools`]).
+    pub devtools: bool,
 }
 
 impl Target {
@@ -150,6 +158,7 @@ impl Target {
             package: package.name,
             binary,
             run: package.run,
+            devtools: package.devtools,
         })
     }
 
@@ -188,11 +197,14 @@ pub fn launch_entry(target: &Target, debugger: Debugger) -> Value {
             entry.insert(
                 "cargo".into(),
                 json!({
-                    "args": [
-                        "build",
-                        format!("--bin={}", target.binary),
-                        format!("--package={}", target.package),
-                    ],
+                    "args": devtools::with_feature(
+                        vec![
+                            "build".to_string(),
+                            format!("--bin={}", target.binary),
+                            format!("--package={}", target.package),
+                        ],
+                        target.devtools,
+                    ),
                     "filter": { "name": target.binary, "kind": "bin" },
                 }),
             );
@@ -518,7 +530,14 @@ pub fn run_configuration_path(target: &Target) -> PathBuf {
 ///
 /// The XML file's text.
 pub fn run_configuration(target: &Target) -> String {
-    let mut command = format!("run --package {} --bin {}", target.package, target.binary);
+    let mut command = devtools::with_feature(
+        vec![format!(
+            "run --package {} --bin {}",
+            target.package, target.binary
+        )],
+        target.devtools,
+    )
+    .join(" ");
 
     if !target.run.arguments.is_empty() {
         command.push_str(" -- ");

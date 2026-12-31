@@ -492,7 +492,7 @@ pub struct AppState {{
 
 /// Opens the startup window named in `Cargo.toml`, and runs until the last window is closed.
 fn main() {{
-    let mut app = match generated::windows::App::new(AppState::default()) {{
+{devtools}    let mut app = match generated::windows::App::new(AppState::default()) {{
         Ok(app) => app,
         Err(error) => {{
             eprintln!("{{error}}");
@@ -507,7 +507,8 @@ fn main() {{
 
     app.run();
 }}
-"#
+"#,
+        devtools = super::devtools::START_SOURCE,
     )
 }
 
@@ -646,7 +647,7 @@ const RESOURCES: &[u8] = include_bytes!("../{name}.prsc");
 /// Loads the resource file and both forms, and runs until the window is closed.  The dialog is
 /// hidden until a handler opens it.
 fn main() {{
-    let file = match FormFile::from_bytes(RESOURCES) {{
+{devtools}    let file = match FormFile::from_bytes(RESOURCES) {{
         Ok(file) => file,
         Err(error) => {{
             eprintln!("{name}.prsc: {{error}}");
@@ -700,6 +701,7 @@ fn main() {{
         data = app.data,
         dialog = app.dialog,
         select = crate::build::backend::SELECT_SOURCE.trim_end(),
+        devtools = super::devtools::START_SOURCE,
     )
 }
 

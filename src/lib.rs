@@ -84,6 +84,14 @@ pub mod composite;
 pub mod controllers;
 pub mod design;
 pub mod desktop;
+// Development only: the agent exists in builds with debug assertions, so a release build has
+// none of its code even when the feature is on.
+#[cfg(all(feature = "devtools", debug_assertions))]
+pub mod devtools;
+// Without debug assertions nothing uses the agent's crates.  Naming them keeps Cargo from
+// warning about unused dependencies; no code of theirs is called, so none is linked.
+#[cfg(all(feature = "devtools", not(debug_assertions)))]
+use {getrandom as _, interprocess as _, serde_json as _};
 pub mod dnd;
 pub mod drawing_mode;
 pub mod engine;

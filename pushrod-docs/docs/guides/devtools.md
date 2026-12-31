@@ -1,0 +1,273 @@
+---
+sidebar_position: 15
+title: Devtools
+description: Let a tool on the same computer read the widget tree, properties, events, and frame statistics of your running application, in development builds only.
+---
+
+# Devtools
+
+The **devtools agent** lets a tool on the same computer look into your application while it runs: its widget tree, each widget's properties, its events, and its frame statistics. The tool can also change a property and draw an outline around a widget. [Chassis](../chassis/debugging.md#the-devtools-agent) starts the agent in the projects it makes; you can use it in any Pushrod application, and write your own tool for it.
+
+:::warning Development only
+
+The agent gives whoever connects control of your widgets. It is made for your own computer, while you develop:
+
+- It exists only in builds with **debug assertions** (`cargo build`, `cargo run`). A release build has none of its code, even with the feature turned on.
+- It listens on a local socket. Nothing listens on the network.
+- Every request without the token is refused. The token is random, new on every run, and written to a file only you can read.
+
+Don't ship a build with debug assertions and the agent to your users.
+
+:::
+
+## Turn it on
+
+Add the `devtools` feature of `pushrod`, which is off by default:
+
+```toml
+[dependencies]
+pushrod = { version = "1", features = ["devtools"] }
+```
+
+Start the agent first thing in `main`, before the engine runs:
+
+```rust
+fn main() {
+    #[cfg(debug_assertions)]
+    pushrod::devtools::start();
+
+    // Build the engine and run it as usual.
+}
+```
+
+The `#[cfg(debug_assertions)]` is needed: in a release build `pushrod::devtools` does not exist. That is all. The agent serves every window of the application until it exits, and calling `start` again does nothing.
+
+| Build | The `devtools` feature | The agent |
+|---|---|---|
+| `cargo build`, `cargo run` | on | Starts |
+| `cargo build`, `cargo run` | off | No `pushrod::devtools`: leave the call out, or put it behind a feature of your own |
+| `cargo build --release` | on or off | None of its code is in the program |
+
+If the socket or the connection file can't be made, the application runs without the agent, and a warning is logged through the `log` crate.
+
+`[profile.dev] debug-assertions = false`, or the same for the `pushrod` package alone, removes the agent from debug builds too; `[profile.release] debug-assertions = true` puts it into release builds.
+
+## How a tool connects
+
+`start` writes the **connection file**, `chassis/devtools.json`, into the Cargo target directory the program was built in (usually `target/chassis/devtools.json`):
+
+```json
+{
+  "name": "pushrod-devtools-4242.sock",
+  "namespaced": true,
+  "pid": 4242,
+  "protocol": 1,
+  "token": "5f1c…",
+  "transport": "local_socket"
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `transport` | `local_socket`: a Unix domain socket, or a named pipe on Windows. `tcp`: a TCP socket on `127.0.0.1`, used only when no local socket can be made. |
+| `name`, `namespaced` | With `local_socket`: the socket's name. `namespaced` is `true` for a name in the system's socket namespace (Linux, Windows) and `false` for a file path (macOS). In Rust, the [`interprocess`](https://crates.io/crates/interprocess) crate connects to both. |
+| `address` | With `tcp`: the address, such as `127.0.0.1:49152`. |
+| `token` | What `hello` must carry: 32 hexadecimal digits, shortened above. |
+| `pid` | The application's process ID. A file left by an application that has exited names a process that is gone. |
+| `protocol` | The version of the messages, `1`. |
+
+The file is replaced each time an application starts, so it describes the one started last.
+
+## Messages
+
+Each message is **one JSON object on one line**. A request names a `method`, and may carry an `id` and `params`. The reply repeats the `id`, and has either a `result` or an `error`:
+
+```json
+{"id": 1, "method": "hello", "params": {"token": "5f1c…", "protocol": 1}}
+{"id": 1, "ok": true, "result": {"protocol": 1, "pushrod": "1.2.2", "pid": 4242, "windows": [1]}}
+{"id": 2, "method": "tree", "params": {"window": 9}}
+{"id": 2, "ok": false, "error": {"code": "unknown_window", "message": "no window has ID 9"}}
+```
+
+Send `hello` with the token first. Until then, every other request is refused with `unauthorized`, and a `hello` with a wrong token closes the connection.
+
+| Method | Parameters | Result |
+|---|---|---|
+| `hello` | `token`; `protocol` (optional, must be `1`) | `protocol`, `pushrod` (the version), `pid`, `windows` (the IDs of the open windows) |
+| `tree` | | `window`, `focused`, and `widgets` (see [The widget tree](#the-widget-tree)) |
+| `get_properties` | `widget` | `widget`, and `properties`: each with `name`, `kind`, `value` |
+| `set_property` | `widget`, `name`, `value` | `widget`, `name`, `changed` |
+| `subscribe_events` | `enabled` (optional, `true`); `kinds` (optional) | `subscribed`, `kinds` |
+| `stats` | | See [Frame statistics](#frame-statistics) |
+| `highlight` | `widget`, or `null` to remove the outline | `highlighted` |
+| `reload_form` | | Refused with `not_implemented`: reserved for hot reload |
+
+Every method but `hello` also takes an optional `window`, one of the IDs `hello` listed. Without it, the request goes to the first window.
+
+| Error code | Meaning |
+|---|---|
+| `unauthorized` | No `hello` with the right token yet |
+| `invalid_request` | Not JSON, no `method`, or a parameter that is missing or of the wrong kind |
+| `unknown_method` | The agent has no such method |
+| `unsupported_version` | `hello` named a `protocol` other than `1` |
+| `unknown_window` | No window has that ID, or no window is open yet |
+| `unknown_widget` | No widget has that ID |
+| `invalid_property` | The widget has no such property, the value is of the wrong kind, or the widget refuses it |
+| `not_implemented` | Part of the protocol, but not carried out by this version |
+
+A request line may be up to 1 MiB long.
+
+### The widget tree
+
+`tree` lists every widget of the window, in the order they were added:
+
+```json
+{
+  "id": 3,
+  "parent": 0,
+  "children": [4, 5],
+  "type": "pushrod_widgets::button::Button",
+  "name": "save_button",
+  "bounds": {"x": 20, "y": 200, "w": 96, "h": 28},
+  "origin": {"x": 20, "y": 200},
+  "flags": {
+    "hidden": false,
+    "enabled": true,
+    "focusable": true,
+    "focused": false,
+    "invalidated": false,
+    "own_texture": true
+  }
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `id`, `parent`, `children` | The widget's ID, its parent's (`null` for the root), and its children's |
+| `type` | The Rust type's name, from `Widget::type_name` |
+| `name` | The widget's name, or `null` |
+| `bounds` | Position and size in window coordinates |
+| `origin` | Position relative to the parent |
+| `flags` | `hidden`, `enabled`, `focusable`, `focused`; `invalidated` (waiting to be repainted); `own_texture` (it has a texture of its own, see [layers](../concepts/layers-and-invalidation.md)) |
+
+### Properties
+
+`get_properties` lists what [property introspection](../forms/property-introspection.md) lists: every property's `name`, `kind`, and `value`.
+
+| `kind` | `value` in JSON |
+|---|---|
+| `bool` | `true` or `false` |
+| `int` | A whole number |
+| `float` | A number |
+| `text` | A string |
+| `color` | `{"r": 255, "g": 0, "b": 170, "a": 255}`; `a` may be left out for an opaque color |
+
+`set_property` changes one property, exactly as `Engine::set_widget_property` does: the widget repaints in the next frame, and the application's callbacks hear `EngineEvent::PropertyChanged`. `changed` is `false` when the widget already had the value.
+
+```json
+{"id": 4, "method": "set_property", "params": {"widget": 3, "name": "width", "value": 120}}
+{"id": 4, "ok": true, "result": {"widget": 3, "name": "width", "changed": true}}
+```
+
+### Events
+
+After `subscribe_events`, the agent sends a line for each event of the engine's event stream, in every window: what the application's callbacks receive, in the same order.
+
+```json
+{"id": 5, "method": "subscribe_events", "params": {"kinds": ["Clicked", "Engine"]}}
+{"id": 5, "ok": true, "result": {"subscribed": true, "kinds": ["Clicked", "Engine"]}}
+{"event": "Clicked", "window": 1, "widget": 3, "debug": "Clicked { id: 3, button: Left, count: 1 }"}
+```
+
+| Key | Meaning |
+|---|---|
+| `event` | The event's kind: the name of its `EventKind`, such as `Clicked`, `TextChanged`, or `Engine` |
+| `window` | The window the event happened in |
+| `widget` | The widget the event concerns, or `null` |
+| `engine` | For an engine event, its kind, such as `PropertyChanged` |
+| `debug` | The whole event, as Rust's `Debug` writes it. For reading; its format is not part of the protocol. |
+
+`kinds` names the kinds you want; without it you get every event, pointer movement and animation ticks included. Event lines have no `id`, and arrive between replies. `{"enabled": false}` stops them. Nobody subscribed costs the application nothing.
+
+### Frame statistics
+
+```json
+{
+  "window": 1,
+  "widgets": 42,
+  "frames": 310,
+  "frame_time_us": 820,
+  "average_frame_time_us": 905,
+  "longest_frame_time_us": 6410,
+  "invalidations": 517,
+  "texture_count": 12,
+  "texture_bytes": 1843200
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `widgets` | How many widgets the window has |
+| `frames` | How many frames were drawn since the window opened. An idle window draws none. |
+| `frame_time_us`, `average_frame_time_us`, `longest_frame_time_us` | How long the last frame, the average frame, and the slowest frame took to paint and present, in microseconds |
+| `invalidations` | How many textures were repainted since the window opened: what the invalidations cost |
+| `texture_count`, `texture_bytes` | The widget textures the window keeps, and the memory they take |
+
+### Highlight
+
+`highlight` draws a 2-pixel magenta outline around a widget, over everything else, until another `highlight` moves it or `{"widget": null}` removes it. The widget itself is not repainted.
+
+## Your code stays on the UI thread
+
+The agent's socket threads only read requests and write replies. Each request waits in a queue; the engine of its window takes it between two frames, on the UI thread, where all your widget code runs. A waiting request wakes an idle run loop, so the answer comes at once.
+
+```mermaid
+sequenceDiagram
+  participant C as Client (Chassis)
+  participant A as Agent (socket threads)
+  participant E as Engine (UI thread)
+  C->>A: hello {token}
+  A-->>C: protocol, windows
+  C->>A: tree
+  A->>E: queue the request, wake the loop
+  E-->>A: widget tree (between frames)
+  A-->>C: tree reply
+```
+
+It works the same with `Engine::run`, with `Engine::next_event`, and with the windows of an `App`.
+
+## A client in Rust
+
+A client needs the `interprocess` and `serde_json` crates:
+
+```rust
+use interprocess::local_socket::traits::Stream as _;
+use interprocess::local_socket::{GenericFilePath, GenericNamespaced, Stream, ToFsName, ToNsName};
+use serde_json::{Value, json};
+use std::io::{BufRead, BufReader, Write};
+
+fn main() -> std::io::Result<()> {
+    let file: Value =
+        serde_json::from_str(&std::fs::read_to_string("target/chassis/devtools.json")?)?;
+    let name = file["name"].as_str().unwrap_or_default();
+    let name = if file["namespaced"] == json!(true) {
+        name.to_ns_name::<GenericNamespaced>()?
+    } else {
+        name.to_fs_name::<GenericFilePath>()?
+    };
+    let mut lines = BufReader::new(Stream::connect(name)?);
+    let mut ask = |request: Value| -> std::io::Result<String> {
+        let mut reply = String::new();
+
+        lines.get_mut().write_all(format!("{request}\n").as_bytes())?;
+        lines.read_line(&mut reply)?;
+        Ok(reply)
+    };
+
+    ask(json!({ "id": 1, "method": "hello", "params": { "token": file["token"] } }))?;
+    print!("{}", ask(json!({ "id": 2, "method": "tree" }))?);
+    Ok(())
+}
+```
+
+This client handles the `local_socket` transport; for `tcp`, connect a `TcpStream` to `address` and send the same lines.

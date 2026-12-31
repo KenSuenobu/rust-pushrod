@@ -196,6 +196,12 @@ impl WidgetCache {
     ///
     /// `true` if the frame must be drawn whole.
     pub(super) fn draws_overlays(&self, layers: &[DrawLayer]) -> bool {
+        // The devtools highlight is an overlay too, in the builds that have the agent.
+        #[cfg(all(feature = "devtools", debug_assertions))]
+        if self.devtools_highlight().is_some() {
+            return true;
+        }
+
         layers.iter().any(|layer| layer.modal.is_some())
             || self.design_mode().is_some()
             || self.drag_outline().is_some()

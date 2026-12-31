@@ -44,6 +44,7 @@
 pub mod archive;
 pub mod browser_storage;
 pub mod code_files;
+pub mod devtools;
 mod error;
 pub mod form_files;
 pub(crate) mod handlers;
