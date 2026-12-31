@@ -44,6 +44,9 @@ use tempfile::TempDir;
 /// The form's handler file.
 const FILE: &str = "src/forms/main_window.rs";
 
+/// The second form's handler file.
+const OTHER_FILE: &str = "src/forms/other_window.rs";
+
 /// The handler file: the OK button's click handler.
 const SOURCE: &str = "//! The handlers of the form.
 //! Write code inside the function bodies.
@@ -70,6 +73,12 @@ struct Window {
 impl Window {
     /// Opens the window with a preferred IDE.
     fn open(ide: Ide) -> Self {
+        Self::open_with(ide, false)
+    }
+
+    /// Opens the window with a preferred IDE, and perhaps a second form with the same OK button
+    /// and click handler.
+    fn open_with(ide: Ide, second_form: bool) -> Self {
         let dir = TempDir::new().unwrap();
         let root = dir.path().join("demo");
         let mut project = new_project(&root, &app::registry()).unwrap();
@@ -80,10 +89,27 @@ impl Window {
         widget
             .properties
             .push(Property::named("text", FormValue::Text("OK".to_string())));
-        assert_eq!(file.add_object(Some(0), widget), OK);
+        assert_eq!(file.add_object(Some(0), widget.clone()), OK);
         file.add_symbol(SymbolKind::Id, OK, "OkButton");
+
+        if second_form {
+            let mut panel = ObjectRecord::new("pushrod.panel");
+
+            (panel.width, panel.height) = (200, 200);
+
+            let panel = file.add_object(None, panel);
+            let other = file.add_object(Some(panel), widget);
+
+            file.add_symbol(SymbolKind::Id, other, "OkButton");
+            file.add_form("OtherWindow", panel);
+        }
+
         save_project(&mut project, file, &app::registry()).unwrap();
         fs::write(root.join(FILE), SOURCE).unwrap();
+
+        if second_form {
+            fs::write(root.join(OTHER_FILE), SOURCE).unwrap();
+        }
 
         let project = open_project(&root).unwrap();
         let root = project.root().to_path_buf();
@@ -380,6 +406,38 @@ fn breakpoints_stay_in_the_workspace_settings_and_follow_a_rename() {
     assert!(
         w.launch_json()
             .contains("breakpoint set -n on_save_button_clicked")
+    );
+}
+
+#[test]
+fn a_rename_keeps_the_breakpoint_of_a_same_named_widget_on_another_form() {
+    let mut w = Window::open_with(Ide::VsCode, true);
+
+    w.show_events();
+    w.click_mark(0);
+    w.rename("SaveButton");
+
+    assert_eq!(w.breakpoints(), [HANDLER, "on_save_button_clicked"]);
+    assert!(
+        w.launch_json()
+            .contains("breakpoint set -n on_ok_button_clicked")
+    );
+}
+
+#[test]
+fn rustrover_still_says_when_the_settings_were_not_saved() {
+    let mut w = Window::open(Ide::RustRover);
+
+    // A folder can't be written as a file.
+    w.state.settings.path = Some(w.dir.path().to_path_buf());
+    w.show_events();
+    w.click_mark(0);
+
+    assert!(w.state.message.contains("Copied"), "{}", w.state.message);
+    assert!(
+        w.state.message.contains("were not saved"),
+        "{}",
+        w.state.message
     );
 }
 

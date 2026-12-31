@@ -45,7 +45,9 @@ use pushrod_widgets::alert::{AlertExt, AlertKind};
 
 use super::{Ide, open_in_ide};
 use crate::app::{self, ChassisState};
+use crate::code::view;
 use crate::designer::{context_menu, selection};
+use crate::project::handlers::scan_functions;
 use crate::web;
 
 /// Returns the LLDB commands that set a breakpoint on each handler, which CodeLLDB and
@@ -105,14 +107,16 @@ pub fn is_set(state: &ChassisState, handler: &str) -> bool {
         })
 }
 
-/// Moves the breakpoints of renamed handlers to their new names, as when a widget is renamed, and
-/// writes the debug configurations again.
+/// Moves the breakpoints of renamed handlers to their new names, as when a widget is renamed or an
+/// orphaned handler is reattached, and writes the debug configurations again.  Call it before the
+/// form's code is changed.  An old name that another form's code still has keeps its breakpoint.
 ///
 /// # Arguments
 ///
 /// * `state` - The application state.
+/// * `form` - The stable ID of the form whose handlers are renamed.
 /// * `renames` - Each old name with its new one; all are renamed at once.
-pub(crate) fn rename(state: &mut ChassisState, renames: &[(&String, &String)]) {
+pub(crate) fn rename(state: &mut ChassisState, form: u32, renames: &[(&String, &String)]) {
     let Some(project) = state.project.as_ref() else {
         return;
     };
@@ -120,15 +124,22 @@ pub(crate) fn rename(state: &mut ChassisState, renames: &[(&String, &String)]) {
     let Some(old) = state.settings.breakpoints(&root).cloned() else {
         return;
     };
-    let new: BTreeSet<String> = old
-        .iter()
-        .map(|name| {
-            renames
-                .iter()
-                .find(|(from, _)| *from == name)
-                .map_or_else(|| name.clone(), |(_, to)| (*to).clone())
-        })
-        .collect();
+    let mut new = BTreeSet::new();
+
+    for name in &old {
+        match renames.iter().find(|(from, _)| *from == name) {
+            Some((_, to)) if in_code(state, name, |id| id == form) => {
+                new.insert((*to).clone());
+
+                if in_code(state, name, |id| id != form) {
+                    new.insert(name.clone());
+                }
+            }
+            _ => {
+                new.insert(name.clone());
+            }
+        }
+    }
 
     if new == old {
         return;
@@ -138,6 +149,32 @@ pub(crate) fn rename(state: &mut ChassisState, renames: &[(&String, &String)]) {
     // A failure to save or write is reported by the next toggle; the rename itself stands.
     let _ = state.settings.save();
     let _ = crate::debug_settings::update_configurations(state);
+}
+
+/// Returns whether the code of one of some forms has a function.  Code with syntax errors, in
+/// which a function can't be found reliably, has it if it mentions the name.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `name` - The function's name.
+/// * `among` - Says which forms to look at, by stable ID.
+///
+/// # Returns
+///
+/// `true` if one of them has it.
+fn in_code(state: &ChassisState, name: &str, among: impl Fn(u32) -> bool) -> bool {
+    state.resources.iter().any(|file| {
+        file.forms
+            .iter()
+            .filter(|form| among(form.id))
+            .filter_map(|form| view::code_of(state, form.id, &form.name).ok())
+            .any(|code| {
+                let (functions, clean) = scan_functions(&code).unwrap_or_default();
+
+                functions.iter().any(|f| f.name == name) || (!clean && code.contains(name))
+            })
+    })
 }
 
 /// Turns the breakpoint of a widget's event on or off.  An event without a handler can't have
@@ -203,7 +240,12 @@ fn toggle(state: &mut ChassisState, ui: &mut Ui<ChassisState>, handler: &str) {
     let written = crate::debug_settings::update_configurations(state);
     let ide = state.settings.debugging.preferred;
     let intellij = matches!(ide, Ide::RustRover | Ide::IntelliJ);
-    let mut message = if on {
+    let mut message = if on && intellij {
+        format!(
+            "Copied {handler}: add it as a breakpoint in {}",
+            open_in_ide::name(ide)
+        )
+    } else if on {
         format!("The debugger will stop in {handler}")
     } else {
         format!("The debugger won't stop in {handler}")
@@ -231,10 +273,6 @@ fn toggle(state: &mut ChassisState, ui: &mut Ui<ChassisState>, handler: &str) {
     if on && intellij {
         ui.widgets().set_clipboard_text(handler.to_string());
         show_steps(ui, handler);
-        message = format!(
-            "Copied {handler}: add it as a breakpoint in {}",
-            open_in_ide::name(ide)
-        );
     }
 
     state.message = message;
