@@ -44,6 +44,8 @@
 //! `--flatpak` shows the permissions of a new project's Flatpak, in the output panel.
 //! `--debug-settings` shows the Debug Settings dialog of a new project with run arguments and an
 //! environment variable.
+//! `--open-in-ide` shows a handler of a new project in the Code tab, with the **Debug in VS Code**
+//! and **Open in VS Code** buttons.
 //! `--import` shows the Import Form dialog on the sample outline, or on another file of
 //! `examples/chassis/import`.
 //!
@@ -87,6 +89,7 @@
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-project-file-chooser.png --project-settings
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-package-flatpak.png --flatpak
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-debug-settings.png --debug-settings
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-open-in-ide.png --open-in-ide
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-import-form.png --import
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-import-vb.png --import vb6/MC.frm
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-import-delphi.png --import delphi/frmSettings.dfm
@@ -132,7 +135,7 @@ use chassis::workspace;
 use pushrod::backend::Backend;
 use pushrod::composite::TypedParts;
 use pushrod::engine::Engine;
-use pushrod::form::{FormFile, FormValue, Property, SymbolKind};
+use pushrod::form::{FormFile, FormValue, ObjectRecord, Property, SymbolKind};
 use pushrod::geometry::{Point, point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
 use pushrod::registry::PropertyValue;
@@ -323,7 +326,7 @@ fn main() -> ExitCode {
             "usage: screenshot <file.png> [--menu <index>] [--no-inspector] [--code] [--palette] \
              [--new] [--unsaved] [--rename] [--strings] [--string-in-use] [--languages] [--preview-language] [--images] [--icons] [--files] \
              [--name] [--delete] [--orphans] [--output] [--recipes] [--search] \
-             [--dragging] [--layout] [--inserting] [--sample-data] [--from-struct] [--import [file]] [--project-settings] [--flatpak] [--debug-settings] \
+             [--dragging] [--layout] [--inserting] [--sample-data] [--from-struct] [--import [file]] [--project-settings] [--flatpak] [--debug-settings] [--open-in-ide] \
              [--assistant settings|review|connect|chat|key] [--tutorial create|design|code|run] \
              [--kept menu|reminder]"
         );
@@ -398,6 +401,9 @@ fn main() -> ExitCode {
     } else if has("--debug-settings") {
         use_software_drivers();
         render_debug_settings(path)
+    } else if has("--open-in-ide") {
+        use_software_drivers();
+        render_open_in_ide(path)
     } else if let Some(file) = import {
         use_software_drivers();
         render_import(path, file)
@@ -1053,6 +1059,55 @@ fn render_debug_settings(path: &str) -> Result<(), String> {
         window.engine.trigger_action(action);
     }
 
+    settle(&mut window);
+    save_window(&mut window, path)
+}
+
+/// Renders the Code tab on the handler of a new project's OK button, with the buttons that open
+/// it in the preferred IDE.
+///
+/// # Arguments
+///
+/// * `path` - The PNG file to write.
+///
+/// # Returns
+///
+/// `Ok(())` once the file is written.
+///
+/// # Errors
+///
+/// A message if the project, the window, or the file fails.
+fn render_open_in_ide(path: &str) -> Result<(), String> {
+    let folder = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let root = folder.path().join("club");
+    let mut project =
+        chassis::project::new_project(&root, &app::registry()).map_err(|e| e.to_string())?;
+    let mut file = project
+        .resource_file()
+        .ok_or("the new project has no resource file")?
+        .clone();
+    let mut button = ObjectRecord::new("pushrod.button");
+
+    (button.x, button.y, button.width, button.height) = (20, 44, 120, 36);
+    button
+        .properties
+        .push(Property::named("text", FormValue::Text("OK".to_string())));
+
+    let ok = file.add_object(Some(0), button);
+
+    file.add_symbol(SymbolKind::Id, ok, "OkButton");
+    chassis::project::save_project(&mut project, file, &app::registry())
+        .map_err(|e| e.to_string())?;
+
+    let project = chassis::project::open_project(&root).map_err(|e| e.to_string())?;
+    let mut window = open_window(folder.path())?;
+
+    app::set_project(&mut window.state, &mut window.engine, project);
+    settle(&mut window);
+    handlers::open(&mut window.state, &mut window.engine, ok, "Clicked")
+        .ok_or_else(|| window.state.message.clone())?;
+    window.state.message.clear();
+    app::refresh(&mut window.engine, &window.state);
     settle(&mut window);
     save_window(&mut window, path)
 }

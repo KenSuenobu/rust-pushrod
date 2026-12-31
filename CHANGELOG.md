@@ -15,6 +15,10 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+### Added
+
+- [#816] Chassis opens code, errors and handlers in your IDE, and can debug there [kenji]
+
 ## [1.2.2] - 2026-12-29
 
 Version 1.2.1 was never published to crates.io: this release also holds everything listed under it.

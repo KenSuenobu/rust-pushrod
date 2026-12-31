@@ -48,6 +48,8 @@
 //! | Stop | Shift+F5 | a build or the application is running |
 //! | SDL2, SDL3 | | a project is open, and no build or application is running |
 //! | Debug Settings… | | a project is open, and no build or application is running |
+//! | Open in IDE | Ctrl+Alt+O | the Code tab is active, and there is a preferred IDE |
+//! | Debug in IDE | | a project is open, and there is a preferred IDE |
 //! | About Chassis | | always |
 //!
 //! **SDL2** and **SDL3** choose the project's backend ([`backend`](crate::build::backend)).  They
@@ -90,7 +92,7 @@
 
 pub mod catalog;
 
-use pushrod::action::{ActionId, Shortcut, StandardShortcut};
+use pushrod::action::{Action, ActionId, Shortcut, StandardShortcut};
 use pushrod::cache::WidgetCache;
 use pushrod::engine::{Engine, Ui};
 use pushrod::input::{Key, Modifiers};
@@ -106,6 +108,10 @@ pub const SWITCH_TAB_KEY: Key = Key::F(12);
 
 /// The key that builds and runs the project, and with Shift stops it.
 pub const RUN_KEY: Key = Key::F(5);
+
+/// The key that, with the command modifier (Ctrl, or Cmd on macOS) and Alt, opens the code at
+/// the caret in the preferred IDE ([`open_in_ide`](crate::debug::open_in_ide)).
+pub const OPEN_IN_IDE_KEY: Key = Key::Char('o');
 
 /// The key that deletes the selection.
 pub const DELETE_KEY: Key = Key::Delete;
@@ -263,6 +269,11 @@ pub enum Command {
     /// working directory, and the debug configurations Chassis writes for the developer's IDE
     /// ([`debug_settings`](crate::debug_settings)).
     DebugSettings,
+    /// Opens the Code tab's file, line, and column in the preferred IDE
+    /// ([`open_in_ide`](crate::debug::open_in_ide)).
+    OpenInIde,
+    /// Opens the project in the preferred IDE, with Chassis's debug configuration selected.
+    DebugInIde,
     /// Opens the project's settings, such as which file chooser its application shows
     /// ([`project_settings`](crate::project_settings)).
     ProjectSettings,
@@ -300,11 +311,13 @@ pub struct CommandContext {
     pub running: bool,
     /// The open project's backend; `None` when no project is open.
     pub backend: Option<Backend>,
+    /// There is a preferred IDE ([`DebugSettings`](crate::debug::DebugSettings)).
+    pub ide: bool,
 }
 
 impl Command {
     /// Every command, in menu order.
-    pub const ALL: [Command; 66 + web::BROWSER as usize] = [
+    pub const ALL: [Command; 68 + web::BROWSER as usize] = [
         Command::New,
         Command::NewFromTemplate,
         Command::Open,
@@ -369,6 +382,8 @@ impl Command {
         Command::BackendSdl2,
         Command::BackendSdl3,
         Command::DebugSettings,
+        Command::OpenInIde,
+        Command::DebugInIde,
         Command::ProjectSettings,
         Command::PackageFlatpak,
         Command::FlatpakPermissions,
@@ -447,6 +462,8 @@ impl Command {
             Command::BackendSdl2 => Backend::Sdl2.label(),
             Command::BackendSdl3 => Backend::Sdl3.label(),
             Command::DebugSettings => "Debug Settings…",
+            Command::OpenInIde => "Open in IDE",
+            Command::DebugInIde => "Debug in IDE",
             Command::ProjectSettings => "Project Settings…",
             Command::PackageFlatpak => "Package as Flatpak",
             Command::FlatpakPermissions => "Check Flatpak Permissions",
@@ -488,6 +505,12 @@ impl Command {
                 return Some(Shortcut::new(
                     FIND_KEY,
                     command_modifier() | Modifiers::SHIFT,
+                ));
+            }
+            Command::OpenInIde => {
+                return Some(Shortcut::new(
+                    OPEN_IN_IDE_KEY,
+                    command_modifier() | Modifiers::ALT,
                 ));
             }
             Command::Preview => {
@@ -552,6 +575,7 @@ impl Command {
             | Command::BackendSdl2
             | Command::BackendSdl3
             | Command::DebugSettings
+            | Command::DebugInIde
             | Command::ProjectSettings
             | Command::PackageFlatpak
             | Command::FlatpakPermissions
@@ -677,6 +701,8 @@ impl Command {
             | Command::ProjectSettings
             | Command::PackageFlatpak
             | Command::FlatpakPermissions => context.project_open && !context.running,
+            Command::OpenInIde => context.project_open && context.code && context.ide,
+            Command::DebugInIde => context.project_open && context.ide,
             #[cfg(feature = "web")]
             Command::DownloadProject => context.project_open,
             Command::Save
@@ -889,6 +915,9 @@ pub const MENUS: [(&str, &[MenuEntry]); 8] = {
                 Item(BackendSdl2),
                 Item(BackendSdl3),
                 Separator,
+                Item(DebugInIde),
+                Item(OpenInIde),
+                Separator,
                 Item(DebugSettings),
             ],
         ),
@@ -944,6 +973,17 @@ pub trait CommandHost {
     ///
     /// `true` if the state changed.
     fn set_action_checked(&mut self, id: ActionId, checked: bool) -> bool;
+
+    /// Returns an action.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The action.
+    ///
+    /// # Returns
+    ///
+    /// The action; `None` if there is none.
+    fn action(&self, id: ActionId) -> Option<&Action>;
 
     /// Changes the window's title.
     ///
@@ -1010,6 +1050,19 @@ impl<S> CommandHost for Engine<S> {
         Engine::set_window_title(self, title);
     }
 
+    /// See [`CommandHost::action`].
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The action.
+    ///
+    /// # Returns
+    ///
+    /// The action; `None` if there is none.
+    fn action(&self, id: ActionId) -> Option<&Action> {
+        Engine::action(self, id)
+    }
+
     /// See [`CommandHost::history`].
     ///
     /// # Returns
@@ -1072,6 +1125,19 @@ impl<S> CommandHost for Ui<'_, S> {
     /// * `title` - The new title.
     fn set_window_title(&mut self, title: &str) {
         Ui::set_window_title(self, title);
+    }
+
+    /// See [`CommandHost::action`].
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The action.
+    ///
+    /// # Returns
+    ///
+    /// The action; `None` if there is none.
+    fn action(&self, id: ActionId) -> Option<&Action> {
+        Ui::action(self, id)
     }
 
     /// See [`CommandHost::history`].

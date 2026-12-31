@@ -1161,6 +1161,8 @@ fn describe(command: Command) -> &'static str {
         Command::DebugSettings => {
             "Opens the run arguments and environment, and the IDE debug configurations."
         }
+        Command::OpenInIde => "Saves, and opens the code at the caret in the preferred IDE.",
+        Command::DebugInIde => "Saves, and opens the project in the preferred IDE to debug it.",
         Command::ProjectSettings => "Opens the project's settings, such as its file chooser.",
         Command::PackageFlatpak => "Saves the project and packages it as a Flatpak, for Linux.",
         Command::FlatpakPermissions => "Lists the Flatpak's permissions, and why each is there.",

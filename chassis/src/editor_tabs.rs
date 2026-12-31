@@ -93,6 +93,9 @@ pub const RECIPES_X: i32 = 152;
 /// The width of the **Recipes…** button, in pixels.
 pub const RECIPES_W: u32 = 84;
 
+/// The width of the **Open in IDE** button, in pixels: room for **Open in RustRover**.
+pub const OPEN_IN_IDE_W: u32 = 148;
+
 /// The gray of the form's name and the reminder.
 pub const LABEL_COLOR: Color = Color::RGB(150, 150, 150);
 
@@ -348,10 +351,13 @@ pub struct EditorTabIds {
     pub label: WidgetId,
     /// The **Recipes…** button after the tabs, shown with the Code tab.
     pub recipes: WidgetId,
+    /// The **Open in IDE** button after **Recipes…**, shown with the Code tab while there is a
+    /// preferred IDE.
+    pub open_in_ide: WidgetId,
 }
 
 /// The editor pane's layout: the tab view fills the pane, the label sits on the right of the tab
-/// strip, on top of it, and the **Recipes…** button after the tabs.
+/// strip, on top of it, and the **Recipes…** and **Open in IDE** buttons after the tabs.
 #[derive(Debug)]
 pub struct EditorLayout;
 
@@ -374,7 +380,8 @@ impl Layout for EditorLayout {
     ///
     /// # Arguments
     ///
-    /// * `children` - The tab view, then the label, then the **Recipes…** button.
+    /// * `children` - The tab view, then the label, then the **Recipes…** and **Open in IDE**
+    ///   buttons.
     /// * `bounds` - The pane's area.
     ///
     /// # Returns
@@ -391,7 +398,13 @@ impl Layout for EditorLayout {
                 0 => bounds,
                 // Above the line under the tabs, which neither may cover.
                 1 => Rect::new(label_x, bounds.y, label_w, LABEL_H),
-                _ => Rect::new(bounds.x + RECIPES_X, bounds.y + 1, RECIPES_W, LABEL_H - 1),
+                2 => Rect::new(bounds.x + RECIPES_X, bounds.y + 1, RECIPES_W, LABEL_H - 1),
+                _ => Rect::new(
+                    bounds.x + RECIPES_X + RECIPES_W as i32,
+                    bounds.y + 1,
+                    OPEN_IN_IDE_W,
+                    LABEL_H - 1,
+                ),
             })
             .collect()
     }
@@ -437,18 +450,8 @@ pub fn build<S: 'static>(engine: &mut Engine<S>, pane: WidgetId) -> EditorTabIds
     label.set_color(STRIP_COLOR);
 
     let label = engine.add_child_widget(pane, label);
-    let mut recipes = Button::new("Recipes…").size(RECIPES_W, LABEL_H - 1);
-
-    // Flat on the strip, as the tabs are; hidden until the Code tab shows.
-    recipes.set_style(
-        VisualState::empty(),
-        StateStyle::default()
-            .with_background(STRIP_COLOR)
-            .with_foreground(Color::BLACK),
-    );
-    recipes.set_hidden(true);
-
-    let recipes = engine.add_child_widget(pane, recipes);
+    let recipes = add_strip_button(engine, pane, "Recipes…", RECIPES_W);
+    let open_in_ide = add_strip_button(engine, pane, "Open in IDE", OPEN_IN_IDE_W);
     let (buttons, pages) = engine
         .widgets()
         .get_as::<TabView>(tabs)
@@ -495,7 +498,38 @@ pub fn build<S: 'static>(engine: &mut Engine<S>, pane: WidgetId) -> EditorTabIds
         code: page(EditorTab::Code),
         label,
         recipes,
+        open_in_ide,
     }
+}
+
+/// Adds a button that is flat on the strip, as the tabs are, and hidden until it applies.
+///
+/// # Arguments
+///
+/// * `engine` - The engine.
+/// * `pane` - The editor pane.
+/// * `text` - The button's text.
+/// * `width` - Its width, in pixels.
+///
+/// # Returns
+///
+/// The button's ID.
+fn add_strip_button<S: 'static>(
+    engine: &mut Engine<S>,
+    pane: WidgetId,
+    text: &str,
+    width: u32,
+) -> WidgetId {
+    let mut button = Button::new(text).size(width, LABEL_H - 1);
+
+    button.set_style(
+        VisualState::empty(),
+        StateStyle::default()
+            .with_background(STRIP_COLOR)
+            .with_foreground(Color::BLACK),
+    );
+    button.set_hidden(true);
+    engine.add_child_widget(pane, button)
 }
 
 /// Returns the tab the tab view shows.

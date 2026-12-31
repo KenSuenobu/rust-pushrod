@@ -385,6 +385,55 @@ pub fn merge_launch_json(existing: Option<&str>, entry: Value) -> Result<Option<
     Ok(Some(format!("{text}\n")))
 }
 
+/// Moves Chassis's entry to the start of `launch.json`'s configurations, which is the one VS Code
+/// selects in a workspace where none was chosen yet.
+///
+/// # Arguments
+///
+/// * `project` - The project.
+///
+/// # Returns
+///
+/// `Ok` once the entry is first, or when the file has none.
+///
+/// # Errors
+///
+/// A message if the file can't be read or written.
+pub(crate) fn put_first(project: &Project) -> Result<(), String> {
+    if !project.has_file(LAUNCH_JSON) {
+        return Ok(());
+    }
+
+    let text = project
+        .read_string(LAUNCH_JSON)
+        .map_err(|error| error.to_string())?;
+    let mut root: Value = serde_json::from_str(&strip_jsonc(&text))
+        .map_err(|error| format!("{LAUNCH_JSON} can't be read: {error}"))?;
+    let Some(list) = root.get_mut("configurations").and_then(Value::as_array_mut) else {
+        return Ok(());
+    };
+    let Some(at) = list
+        .iter()
+        .position(|entry| entry.get(MARKER) == Some(&Value::Bool(true)))
+    else {
+        return Ok(());
+    };
+
+    if at == 0 {
+        return Ok(());
+    }
+
+    let entry = list.remove(at);
+
+    list.insert(0, entry);
+
+    let text = serde_json::to_string_pretty(&root).map_err(|error| error.to_string())?;
+
+    project
+        .write(Path::new(LAUNCH_JSON), format!("{text}\n").as_bytes())
+        .map_err(|error| error.to_string())
+}
+
 /// Escapes text for an XML attribute.
 ///
 /// # Arguments

@@ -783,6 +783,8 @@ fn apply(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
     }
 
     messages.extend(update_configurations(state));
+    // The buttons follow the preferred IDE.
+    app::refresh(ui, state);
 
     if messages.is_empty() {
         return;
