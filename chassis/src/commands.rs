@@ -46,6 +46,7 @@
 //! | Generate Code, Check Project | | a project is open |
 //! | Run | F5 | a project is open, and no build or application is running |
 //! | Stop | Shift+F5 | a build or the application is running |
+//! | Pick Widget | Ctrl+Shift+C | the running application can be [inspected](crate::live) |
 //! | SDL2, SDL3 | | a project is open, and no build or application is running |
 //! | Debug Settings… | | a project is open, and no build or application is running |
 //! | Open in IDE | Ctrl+Alt+O | the Code tab is active, and there is a preferred IDE |
@@ -126,6 +127,10 @@ pub const DUPLICATE_KEY: Key = Key::Char('d');
 /// The key that, with the command modifier (Ctrl, or Cmd on macOS) and Shift, opens the
 /// [search panel](crate::search).
 pub const FIND_KEY: Key = Key::Char('f');
+
+/// The key that, with the command modifier (Ctrl, or Cmd on macOS) and Shift, picks a widget in
+/// the running application, as in a browser's developer tools ([`live`](crate::live)).
+pub const PICK_KEY: Key = Key::Char('c');
 
 /// Every command in Chassis's menus and toolbar.
 ///
@@ -261,6 +266,9 @@ pub enum Command {
     Run,
     /// Ends the build or the running application.
     Stop,
+    /// Selects the widget clicked next in the running application, in the project drawer's Live
+    /// tab.
+    PickWidget,
     /// Chooses SDL2 as the project's backend.
     BackendSdl2,
     /// Chooses SDL3 as the project's backend.
@@ -313,11 +321,13 @@ pub struct CommandContext {
     pub backend: Option<Backend>,
     /// There is a preferred IDE ([`DebugSettings`](crate::debug::DebugSettings)).
     pub ide: bool,
+    /// The running application can be inspected ([`live`](crate::live)).
+    pub live: bool,
 }
 
 impl Command {
     /// Every command, in menu order.
-    pub const ALL: [Command; 68 + web::BROWSER as usize] = [
+    pub const ALL: [Command; 69 + web::BROWSER as usize] = [
         Command::New,
         Command::NewFromTemplate,
         Command::Open,
@@ -379,6 +389,7 @@ impl Command {
         Command::CheckProject,
         Command::Run,
         Command::Stop,
+        Command::PickWidget,
         Command::BackendSdl2,
         Command::BackendSdl3,
         Command::DebugSettings,
@@ -459,6 +470,7 @@ impl Command {
             Command::Run if web::BROWSER => web::TRY_IT,
             Command::Run => "Run",
             Command::Stop => "Stop",
+            Command::PickWidget => "Pick Widget",
             Command::BackendSdl2 => Backend::Sdl2.label(),
             Command::BackendSdl3 => Backend::Sdl3.label(),
             Command::DebugSettings => "Debug Settings…",
@@ -527,6 +539,12 @@ impl Command {
             }
             Command::Run => return Some(Shortcut::new(RUN_KEY, Modifiers::empty())),
             Command::Stop => return Some(Shortcut::new(RUN_KEY, Modifiers::SHIFT)),
+            Command::PickWidget => {
+                return Some(Shortcut::new(
+                    PICK_KEY,
+                    command_modifier() | Modifiers::SHIFT,
+                ));
+            }
             Command::RenameResource => {
                 return Some(Shortcut::new(RENAME_KEY, Modifiers::empty()));
             }
@@ -695,6 +713,7 @@ impl Command {
             Command::Run if web::BROWSER => context.form_open,
             Command::Run => context.project_open && !context.running,
             Command::Stop => context.running,
+            Command::PickWidget => context.live,
             Command::BackendSdl2
             | Command::BackendSdl3
             | Command::DebugSettings
@@ -911,6 +930,7 @@ pub const MENUS: [(&str, &[MenuEntry]); 8] = {
             &[
                 Item(Run),
                 Item(Stop),
+                Item(PickWidget),
                 Separator,
                 Item(BackendSdl2),
                 Item(BackendSdl3),

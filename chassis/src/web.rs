@@ -72,7 +72,7 @@ pub const TRY_IT_TOOLTIP: &str =
 /// The category the command palette shows for a command that is disabled in the browser.
 pub const UNAVAILABLE: &str = "Not in a browser";
 
-/// Why **Stop** is disabled: nothing is built or run in a page.
+/// Why **Stop** and **Pick Widget** are disabled: nothing is built or run in a page.
 pub const COMPILER: &str =
     "Not in a browser: it has no Rust compiler, so no program runs here to stop";
 
@@ -110,7 +110,7 @@ pub const MAILBOX: &str = "/tmp/chassis";
 /// The reason, for the command's tooltip; `None` for a command that works there.
 pub fn blocked(command: Command) -> Option<&'static str> {
     match command {
-        Command::Stop => Some(COMPILER),
+        Command::Stop | Command::PickWidget => Some(COMPILER),
         Command::Quit => Some(QUIT),
         Command::PackageFlatpak => Some(PACKAGING),
         Command::DebugSettings | Command::OpenInIde | Command::DebugInIde => Some(DEBUGGING),

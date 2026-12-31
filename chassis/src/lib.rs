@@ -38,6 +38,7 @@ pub mod editor_tabs;
 pub mod editors;
 pub mod import;
 pub mod inspector;
+pub mod live;
 pub mod name_prompt;
 pub mod output_panel;
 pub mod package;

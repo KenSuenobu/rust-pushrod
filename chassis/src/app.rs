@@ -164,6 +164,7 @@ use crate::inspector;
 use crate::inspector::action_dialog::{self, ActionDialogIds, ActionDialogState};
 use crate::inspector::bind_dialog::{self, BindDialogIds, BindDialogState};
 use crate::inspector::icon_picker::{self, IconPicker, IconPickerIds};
+use crate::live::{self, LiveState};
 use crate::name_prompt::{self, NamePromptIds};
 use crate::output_panel::{self, OutputPanelIds};
 use crate::project::{
@@ -535,6 +536,8 @@ pub struct ChassisState {
     pub action_dialog: ActionDialogState,
     /// Run: whether a build or the application is running.
     pub build: BuildState,
+    /// The running application's widgets, as the Live tab and the live inspector show them.
+    pub live: LiveState,
     /// What the open icon picker shows.
     pub icon_picker: IconPicker,
     /// What Chassis remembers between sessions.  It saves nothing until [`Settings::path`] is
@@ -599,6 +602,7 @@ impl ChassisState {
             resource_selected: self.drawer_selection.is_some(),
             ide: self.settings.debugging.preferred != Ide::None,
             running: self.build.is_active(),
+            live: self.live.app().is_some(),
             backend: self
                 .project
                 .as_ref()
@@ -786,6 +790,10 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         engine.bind_widget(stop, output.stop);
     }
 
+    if let Some(pick) = action_of(Command::PickWidget) {
+        engine.bind_widget(pick, project_drawer.live.pick);
+    }
+
     if let Some(recipes) = action_of(Command::Recipes) {
         engine.bind_widget(recipes, editor_tabs.recipes);
     }
@@ -919,6 +927,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         bind_dialog: BindDialogState::default(),
         action_dialog: ActionDialogState::default(),
         build: BuildState::new(engine.sender()),
+        live: LiveState::default(),
         name_request: None,
         drawer_selection: None,
         strings: StringsEditor::default(),
@@ -982,6 +991,8 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         state.ids.inspector.event_list,
     );
     inspector::grid::connect(engine, state.ids.inspector.grid);
+    live::inspector::set_fonts(&state.live.values, engine.fonts().families());
+    live::connect(engine, &state);
     icon_picker::connect(engine, state.ids.icon_picker);
     bind_dialog::connect(engine, state.ids.bind_dialog);
     action_dialog::connect(engine, state.ids.action_dialog);
@@ -1539,6 +1550,10 @@ pub(crate) fn run_command(state: &mut ChassisState, ui: &mut Ui<ChassisState>, c
         Command::Stop => {
             state.last_command = Some(command);
             build::stop(state);
+        }
+        Command::PickWidget => {
+            state.last_command = Some(command);
+            live::pick(state, ui);
         }
         Command::BackendSdl2 | Command::BackendSdl3 => {
             state.last_command = Some(command);

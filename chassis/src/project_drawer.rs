@@ -21,6 +21,8 @@
 //!   Project pane (ProjectLayout)
 //!    ├── "PROJECT"          the caption (added by the workspace)
 //!    ├── contacts.prsc      the resource file's name, on the right
+//!    ├── Resources | Live   while an application runs: Live shows its widgets instead of the
+//!    │                      sections (see live::pane)
 //!    └── Container          the scroller: its content (SectionStack) holds the sections
 //!         ├── Expander  Forms (2)     ─┐
 //!         ├── Expander  Menus (1)      │ one per ResourceKind, stacked; each holds a
@@ -69,6 +71,7 @@ use pushrod_widgets::expander::{Expander, HEADER_HEIGHT};
 use pushrod_widgets::list_view::{DEFAULT_ROW_HEIGHT, ListModel, ListView, RowStyle, VecModel};
 use pushrod_widgets::text::Text;
 
+use crate::live::pane::{self, LivePaneIds, TABS_H};
 pub use crate::project::resources::ResourceKind;
 use crate::project::vcs::{self, VcsStatus};
 use crate::workspace::{self, CAPTION_COLOR, CAPTION_SIZE, DRAWER_W, PANE_COLOR};
@@ -82,6 +85,9 @@ pub const SECTION_X: i32 = 9;
 
 /// Where the first section starts, from the top of the pane, in pixels: under the caption.
 pub const SECTIONS_TOP: i32 = 32;
+
+/// The space under the Resources / Live switch, in pixels.
+const TABS_GAP: i32 = 6;
 
 /// The space before an entry's icon, in pixels: the icons line up with the section titles.
 pub const ROW_INDENT: u32 = 18;
@@ -181,6 +187,10 @@ pub struct ProjectDrawerIds {
     pub scroller: WidgetId,
     /// The sections, in [`ResourceKind::ALL`] order.
     pub sections: [Section; 6],
+    /// The switch between the resources and the running application, hidden while none runs.
+    pub tabs: WidgetId,
+    /// The running application's widgets, shown instead of the scroller.
+    pub live: LivePaneIds,
 }
 
 impl ProjectDrawerIds {
@@ -212,7 +222,8 @@ impl ProjectDrawerIds {
 }
 
 /// The Project pane's layout: the caption at the upper left, the file name at the upper right,
-/// and the scroller holding the sections filling the rest of the pane below them.
+/// and the scroller holding the sections, or the Live tab, filling the rest of the pane below them.
+/// The Resources / Live switch goes between, while it shows.
 #[derive(Debug)]
 pub struct ProjectLayout;
 
@@ -231,11 +242,12 @@ impl Layout for ProjectLayout {
         SizeHint::new(size(0, 0), available, size(u32::MAX, u32::MAX))
     }
 
-    /// Places the caption, the file name, and the scroller.
+    /// Places the caption, the file name, the switch, and what it switches between.
     ///
     /// # Arguments
     ///
-    /// * `children` - The caption, the file name, then the scroller.
+    /// * `children` - The visible ones: the caption, the file name, the switch while an
+    ///   application runs, then the scroller or the Live tab.
     /// * `bounds` - The pane's area.
     ///
     /// # Returns
@@ -244,6 +256,15 @@ impl Layout for ProjectLayout {
     fn arrange(&self, children: &[ChildInfo], bounds: Rect) -> Vec<Rect> {
         let (inset_x, inset_y) = workspace::CAPTION_INSET;
         let half = bounds.w.saturating_sub(2 * inset_x as u32) / 2;
+        let switch = (children.len() > 3).then(|| {
+            Rect::new(
+                bounds.x + SECTION_X,
+                bounds.y + SECTIONS_TOP,
+                bounds.w.saturating_sub(2 * SECTION_X as u32),
+                TABS_H,
+            )
+        });
+        let top = SECTIONS_TOP + switch.map_or(0, |switch| switch.h as i32 + TABS_GAP);
 
         (0..children.len())
             .map(|i| match i {
@@ -259,11 +280,12 @@ impl Layout for ProjectLayout {
                     half,
                     workspace::CAPTION_H,
                 ),
+                2 if let Some(switch) = switch => switch,
                 _ => Rect::new(
                     bounds.x,
-                    bounds.y + SECTIONS_TOP,
+                    bounds.y + top,
                     bounds.w,
-                    bounds.h.saturating_sub(SECTIONS_TOP as u32),
+                    bounds.h.saturating_sub(top as u32),
                 ),
             })
             .collect()
@@ -297,6 +319,7 @@ pub fn build<S: 'static>(engine: &mut Engine<S>, pane: WidgetId) -> ProjectDrawe
     label.set_color(PANE_COLOR);
 
     let file_label = engine.add_child_widget(pane, label);
+    let tabs = pane::build_tabs(engine, pane);
     let (scroller, content) = workspace::add_scroller(engine, pane, SECTION_X);
     let sections = ResourceKind::ALL.map(|kind| add_section(engine, content, kind, width));
 
@@ -304,6 +327,8 @@ pub fn build<S: 'static>(engine: &mut Engine<S>, pane: WidgetId) -> ProjectDrawe
         file_label,
         scroller,
         sections,
+        tabs,
+        live: pane::build(engine, pane),
     }
 }
 

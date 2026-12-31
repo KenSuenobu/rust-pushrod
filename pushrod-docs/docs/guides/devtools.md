@@ -6,7 +6,7 @@ description: Let a tool on the same computer read the widget tree, properties, e
 
 # Devtools
 
-The **devtools agent** lets a tool on the same computer look into your application while it runs: its widget tree, each widget's properties, its events, and its frame statistics. The tool can also change a property and draw an outline around a widget. [Chassis](../chassis/debugging.md#the-devtools-agent) starts the agent in the projects it makes; you can use it in any Pushrod application, and write your own tool for it.
+The **devtools agent** lets a tool on the same computer look into your application while it runs: its widget tree, each widget's properties, its events, and its frame statistics. The tool can also change a property, draw an outline around a widget, and let you pick one with the pointer. [Chassis](../chassis/debugging.md#the-devtools-agent) starts the agent in the projects it makes, and its [live inspector](../chassis/live-inspector.md) is such a tool; you can use it in any Pushrod application, and write your own tool for it.
 
 :::warning Development only
 
@@ -100,6 +100,7 @@ Send `hello` with the token first. Until then, every other request is refused wi
 | `subscribe_events` | `enabled` (optional, `true`); `kinds` (optional) | `subscribed`, `kinds` |
 | `stats` | | See [Frame statistics](#frame-statistics) |
 | `highlight` | `widget`, or `null` to remove the outline | `highlighted` |
+| `pick` | `enabled` (optional, `true`) | `picking` (see [Pick](#pick)) |
 | `reload_form` | | Refused with `not_implemented`: reserved for hot reload |
 
 Every method but `hello` also takes an optional `window`, one of the IDs `hello` listed. Without it, the request goes to the first window.
@@ -216,6 +217,18 @@ After `subscribe_events`, the agent sends a line for each event of the engine's 
 ### Highlight
 
 `highlight` draws a 2-pixel magenta outline around a widget, over everything else, until another `highlight` moves it or `{"widget": null}` removes it. The widget itself is not repainted.
+
+### Pick
+
+`pick` lets the user choose a widget with the pointer. While a window is picking, the agent outlines the widget under the pointer, and a press picks it. The application does not see the press, so picking a button does not click it; disabled widgets can be picked too, and a part of a widget (the arrow of a spin box) picks the widget. Then the agent sends one line, stops picking, and leaves the outline where it is:
+
+```json
+{"id": 6, "method": "pick", "params": {"window": 1}}
+{"id": 6, "ok": true, "result": {"picking": true}}
+{"picked": 3, "window": 1}
+```
+
+`picked` is `null` when the user pressed Escape in the application instead. `{"enabled": false}` stops picking and removes the outline; so does disconnecting. Each request covers one window: to pick in any of several, send `pick` for each.
 
 ## Your code stays on the UI thread
 

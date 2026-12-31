@@ -709,7 +709,7 @@ Added 2026-12-20: the Chassis v3 roadmap, in its five phases, with Pushrod's com
 | 357 | ✅ [#816](https://github.com/KenSuenobu/rust-pushrod/issues/816) | 10.2 · `chassis` | Y | M | Open in your IDE: jump to a file and line, and start debugging there |
 | 358 | ✅ [#817](https://github.com/KenSuenobu/rust-pushrod/issues/817) | 10.3 · `chassis` | Y | M | Event breakpoints in the generated debug configurations |
 | 359 | ✅ [#818](https://github.com/KenSuenobu/rust-pushrod/issues/818) | 10.4 · `pushrod` | N | L | Pushrod devtools agent: a debug-only channel into a running application |
-| 360 | ⬜ [#819](https://github.com/KenSuenobu/rust-pushrod/issues/819) | 10.5 · `chassis` | Y | L | Live inspector: the running application's widgets in Chassis |
+| 360 | ✅ [#819](https://github.com/KenSuenobu/rust-pushrod/issues/819) | 10.5 · `chassis` | Y | L | Live inspector: the running application's widgets in Chassis |
 | 361 | ⬜ [#820](https://github.com/KenSuenobu/rust-pushrod/issues/820) | 10.6 · `chassis` | Y | M | Performance overlay: frame time, invalidations, and texture memory |
 | 362 | ⬜ [#821](https://github.com/KenSuenobu/rust-pushrod/issues/821) | 11.1 · `chassis` | N | S | Development resource loading: read the resource file from disk in debug builds |
 | 363 | ⬜ [#822](https://github.com/KenSuenobu/rust-pushrod/issues/822) | 11.2 · `pushrod` | N | L | Reload a form in place, keeping widget state |

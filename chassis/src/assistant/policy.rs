@@ -358,6 +358,7 @@ fn command_needs(command: Command) -> Needs {
         | Command::CheckProject
         | Command::Run
         | Command::Stop
+        | Command::PickWidget
         | Command::BackendSdl2
         | Command::BackendSdl3
         | Command::DebugSettings

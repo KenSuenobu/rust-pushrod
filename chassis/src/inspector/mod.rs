@@ -28,7 +28,9 @@
 //!    │    ├── Events page             the handler the caret is in, and every event (see the
 //!    │    │                           events module)
 //!    │    └── Assistant               opens the chat
-//!    └── chat                         over all of these while it is open (see assistant::chat)
+//!    ├── chat                         over all of these while it is open (see assistant::chat)
+//!    └── live inspector               over them while the Live tab has a widget selected (see
+//!                                     live::inspector)
 //! ```
 //!
 //! * **It follows what you are looking at** ([`InspectorTarget`]).  In the Designer it shows the
@@ -329,13 +331,13 @@ impl Layout for InspectorLayout {
         SizeHint::new(size(0, 0), available, size(u32::MAX, u32::MAX))
     }
 
-    /// Places the pane's children.  The chat hides the others while it is open, and fills the
-    /// pane.
+    /// Places the pane's children.  The chat, or the live inspector, hides the others while it
+    /// shows, and fills the pane.
     ///
     /// # Arguments
     ///
     /// * `children` - The visible ones: the caption, the name, the details, the tab view, and
-    ///   the close button; or the chat alone.
+    ///   the close button; or the chat, or the live inspector, alone.
     /// * `bounds` - The pane's area.
     ///
     /// # Returns

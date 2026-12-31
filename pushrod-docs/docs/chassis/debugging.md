@@ -121,7 +121,7 @@ The other settings belong to you, not the project: they are kept with Chassis's 
 
 ## The devtools agent
 
-A project Chassis makes can start Pushrod's **devtools agent**: a channel into the running application, over which a tool on your computer reads the widget tree, the properties, the events, and the frame statistics. The [Devtools guide](../guides/devtools.md) describes the agent and its messages. It is for development only, and a release build has none of its code.
+A project Chassis makes can start Pushrod's **devtools agent**: a channel into the running application, over which a tool on your computer reads the widget tree, the properties, the events, and the frame statistics. Chassis's [live inspector](./live-inspector.md) is such a tool. The [Devtools guide](../guides/devtools.md) describes the agent and its messages. It is for development only, and a release build has none of its code.
 
 The project has two things for it. In `Cargo.toml`, a feature of the project's own, off by default:
 
@@ -211,5 +211,5 @@ Chassis in a browser has no IDE to debug in, so **Debug Settings…**, **Debug i
 
 ## Planned
 
-- Chassis's own panels on the devtools agent: a live widget tree, a property inspector, and an event log.
+- A performance overlay on the devtools agent: frame time, what repaints, and texture memory.
 - One configuration per named run configuration, once Chassis has them.

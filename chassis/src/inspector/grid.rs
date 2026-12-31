@@ -427,7 +427,7 @@ pub fn category_of(property: &Property, core: bool, type_title: &str) -> String 
 /// # Returns
 ///
 /// The rank; lower comes first.
-fn rank(category: &str) -> usize {
+pub(crate) fn rank(category: &str) -> usize {
     if let Some(at) = SECTION_ORDER.iter().position(|c| *c == category) {
         at
     } else if category.starts_with("In ") {

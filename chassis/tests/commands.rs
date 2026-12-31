@@ -287,6 +287,13 @@ fn applies_follows_the_context() {
     assert!(Command::Stop.applies(&running));
     assert!(!Command::Run.applies(&running));
 
+    // Running is not enough to pick a widget: the application must have an agent.
+    assert!(!Command::PickWidget.applies(&running));
+    assert!(Command::PickWidget.applies(&CommandContext {
+        live: true,
+        ..running
+    }));
+
     let empty_form = CommandContext {
         form_open: true,
         ..project
@@ -468,6 +475,13 @@ fn every_shortcut_runs_its_command_when_it_applies() {
         app::set_history(&mut state, &mut engine, true, true);
         state.last_command = None;
         press_shortcut(&mut engine, &mut state, shortcut);
+
+        // Pick Widget needs a running application to look into: `live_inspector.rs` runs it.
+        if command == Command::PickWidget {
+            assert_eq!(state.last_command, None);
+            continue;
+        }
+
         assert_eq!(state.last_command, Some(command), "{command:?}");
 
         // New and Open open a file chooser; Escape closes it so the next shortcut reaches the

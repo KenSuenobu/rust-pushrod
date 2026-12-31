@@ -129,7 +129,7 @@ A command that can't work in a page is disabled, never missing, and its tooltip 
 | Topic | In the browser |
 |---|---|
 | **Run** (Alt+Shift+R) | Becomes **Try It**: the form in the page, without its handlers. |
-| **Stop** | Disabled: no program runs here. |
+| **Stop**, **Pick Widget** | Disabled: no program runs here. |
 | **Package as Flatpak** | Disabled: a page can't start the programs that build it. |
 | **Debug Settings…** | Disabled: a page has no IDE to debug in, so no [debug configurations](./debugging.md) are written. |
 | **Quit** | Disabled: close the tab instead. |

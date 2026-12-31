@@ -188,6 +188,20 @@ pub(super) fn event_line(window: u64, event: &Event) -> String {
     Value::Object(line).to_string()
 }
 
+/// Writes how a pick ended.
+///
+/// # Arguments
+///
+/// * `window` - The number of the window.
+/// * `widget` - The picked `Widget`; `None` when Escape ended the pick.
+///
+/// # Returns
+///
+/// The line, without a line feed: `{"picked":…,"window":…}`.
+pub(super) fn picked_line(window: u64, widget: Option<WidgetId>) -> String {
+    json!({ "picked": widget, "window": window }).to_string()
+}
+
 /// Returns the name of a property kind in the protocol.
 ///
 /// # Arguments
