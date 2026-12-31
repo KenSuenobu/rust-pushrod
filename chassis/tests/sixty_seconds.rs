@@ -346,7 +346,12 @@ fn point_at_workspace(root: &Path) {
     let mut text = String::new();
 
     for line in manifest.lines() {
-        if line.starts_with("pushrod-sdl2") || line.starts_with("pushrod-sdl3") {
+        // Without `devtools`, F5 doesn't ask for the agent's crates: the build is offline, and a
+        // plain `cargo test --workspace` has not downloaded them.
+        if line.starts_with("pushrod-sdl2")
+            || line.starts_with("pushrod-sdl3")
+            || line.starts_with("devtools =")
+        {
             continue;
         }
 

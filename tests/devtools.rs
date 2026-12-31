@@ -14,11 +14,14 @@ use pushrod::geometry::{point, size};
 use pushrod::input::{InputEvent, MouseButton};
 use pushrod::paint::Painter;
 use pushrod::widget::{Widget, WidgetCore, WidgetId};
+use pushrod::window::headless::HeadlessWindows;
+use pushrod::window::{WindowOptions, WindowSet};
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::Path;
-use std::time::Duration;
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
 
 /// A widget that emits `Clicked` when the mouse is released on it.
 struct Probe {
@@ -75,8 +78,8 @@ impl Drop for Finish {
     }
 }
 
-/// A connection to the agent.
-trait Channel: Read + Write {}
+/// A connection to the agent, which a test may hand to another thread.
+trait Channel: Read + Write + Send {}
 
 impl Channel for Stream {}
 impl Channel for TcpStream {}
@@ -305,6 +308,69 @@ fn inspect(file: &Path, window: u64, probe: WidgetId, steps: &Sender) {
     );
 }
 
+/// Returns the connection file: in Cargo's target directory, the parent of the tests' temporary
+/// folder.
+fn connection_file() -> std::path::PathBuf {
+    Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .parent()
+        .unwrap()
+        .join("chassis/devtools.json")
+}
+
+#[test]
+fn a_window_set_answers_a_request_before_its_next_frame_is_due() {
+    pushrod::devtools::start();
+
+    // One frame a second: after the first frame, the next one isn't due for the rest of the test.
+    let frame_time = Duration::from_secs(1);
+    let mut windows = WindowSet::new(HeadlessWindows::new(), ());
+    let mut engine = Engine::new(size(200, 100), 1);
+
+    // Without timer events the window is idle once drawn: the loop waits for input, and does
+    // not sleep until the next frame.
+    engine.set_event_mask(EventMask::ALL & !EventMask::TIMER);
+
+    let id = windows
+        .open_window(engine, WindowOptions::new("Inspected", size(200, 100)))
+        .unwrap();
+    let window: u64 = id.to_string().parse().unwrap();
+    let file: Value =
+        serde_json::from_str(&std::fs::read_to_string(connection_file()).unwrap()).unwrap();
+    let mut client = Client::connect(&file);
+
+    // The socket thread answers `hello` itself, so the loop need not run for it.
+    client.result("hello", json!({ "token": file["token"], "protocol": 1 }));
+
+    // The window's first frame is always due, so this pass draws it.
+    let before_frame = Instant::now();
+
+    assert!(windows.step());
+
+    // The request arrives right after that frame; its reply comes back on this channel.
+    let (replies, reply) = mpsc::channel();
+
+    std::thread::spawn(move || {
+        let _ = replies.send(client.result("tree", json!({ "window": window })));
+    });
+
+    // Every pass before `frame_time` has gone by skips the drawing, so only the start of a pass
+    // can answer.  The socket thread needs a moment to queue the request, hence more than one.
+    let tree = loop {
+        assert!(
+            before_frame.elapsed() < frame_time,
+            "no answer before the window's next frame was due"
+        );
+        assert!(windows.step());
+
+        if let Ok(tree) = reply.recv_timeout(Duration::from_millis(10)) {
+            break tree;
+        }
+    };
+
+    assert_eq!(tree["window"], json!(window));
+    assert_eq!(tree["widgets"].as_array().unwrap().len(), 1, "the root");
+}
+
 #[test]
 fn a_client_inspects_and_changes_a_running_application() {
     // A client that waits for an answer that never comes must not hang the test run.
@@ -335,11 +401,7 @@ fn a_client_inspects_and_changes_a_running_application() {
     let mut events = engine.event_loop(Box::new(backend));
     let window: u64 = engine.window_id().to_string().parse().unwrap();
     let steps = engine.sender();
-    // Cargo's target directory: the parent of the tests' temporary folder.
-    let file = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .parent()
-        .unwrap()
-        .join("chassis/devtools.json");
+    let file = connection_file();
     let client = std::thread::spawn(move || {
         let finish = Finish(steps.clone());
 

@@ -6978,6 +6978,12 @@ impl<S> Engine<S> {
         state: &mut S,
     ) {
         self.sync_backend(backend, applied);
+
+        // A `WindowSet` skips `draw_frame` while a window's next frame isn't due, so a request
+        // that woke the loop is answered here, before the loop waits again.
+        #[cfg(all(feature = "devtools", debug_assertions))]
+        self.devtools.serve(&mut self.widget_cache);
+
         self.custom_budget = MAX_CUSTOM_EVENTS_PER_FRAME;
         self.flush_pending(state);
         self.answer_file_dialogs(backend, state);
