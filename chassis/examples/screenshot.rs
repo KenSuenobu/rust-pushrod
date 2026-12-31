@@ -90,6 +90,7 @@
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-package-flatpak.png --flatpak
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-debug-settings.png --debug-settings
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-open-in-ide.png --open-in-ide
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-debug-event-breakpoint.png --event-breakpoint
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-import-form.png --import
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-import-vb.png --import vb6/MC.frm
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-import-delphi.png --import delphi/frmSettings.dfm
@@ -123,7 +124,10 @@ use chassis::app::{self, Command, OpenForm, Selection};
 use chassis::build::OutputLine;
 use chassis::build::errors::{self, CompileError};
 use chassis::code::{handlers, sync};
+use chassis::designer::context_menu::BREAK_TITLE;
+use chassis::editor_tabs::EditorTab;
 use chassis::editors::{files, images, strings};
+use chassis::inspector::InspectorTab;
 use chassis::inspector::grid::NAME;
 use chassis::output_panel;
 use chassis::project::languages;
@@ -147,7 +151,8 @@ use pushrod_sdl2::{Sdl2Backend, WindowSettings};
 use pushrod_widgets::alert::Alert;
 use pushrod_widgets::expander::Expander;
 use pushrod_widgets::file_chooser::FileChooser;
-use pushrod_widgets::menu::MenuBar;
+use pushrod_widgets::menu::{Menu, MenuBar, MenuItem};
+use pushrod_widgets::tab_view::TabView;
 use pushrod_widgets::text_field::TextField;
 use sample::{SAMPLE_DIALOG, SAMPLE_OK_BUTTON, sample_project, sample_resources};
 use tutorial::{Step, Tutorial};
@@ -326,7 +331,7 @@ fn main() -> ExitCode {
             "usage: screenshot <file.png> [--menu <index>] [--no-inspector] [--code] [--palette] \
              [--new] [--unsaved] [--rename] [--strings] [--string-in-use] [--languages] [--preview-language] [--images] [--icons] [--files] \
              [--name] [--delete] [--orphans] [--output] [--recipes] [--search] \
-             [--dragging] [--layout] [--inserting] [--sample-data] [--from-struct] [--import [file]] [--project-settings] [--flatpak] [--debug-settings] [--open-in-ide] \
+             [--dragging] [--layout] [--inserting] [--sample-data] [--from-struct] [--import [file]] [--project-settings] [--flatpak] [--debug-settings] [--open-in-ide] [--event-breakpoint] \
              [--assistant settings|review|connect|chat|key] [--tutorial create|design|code|run] \
              [--kept menu|reminder]"
         );
@@ -404,6 +409,9 @@ fn main() -> ExitCode {
     } else if has("--open-in-ide") {
         use_software_drivers();
         render_open_in_ide(path)
+    } else if has("--event-breakpoint") {
+        use_software_drivers();
+        render_event_breakpoint(path)
     } else if let Some(file) = import {
         use_software_drivers();
         render_import(path, file)
@@ -1078,6 +1086,99 @@ fn render_debug_settings(path: &str) -> Result<(), String> {
 ///
 /// A message if the project, the window, or the file fails.
 fn render_open_in_ide(path: &str) -> Result<(), String> {
+    let (_folder, mut window, _ok) = open_handler_window(None)?;
+
+    save_window(&mut window, path)
+}
+
+/// Renders a new project's OK button with an event breakpoint: the red dot on the design surface
+/// and in the Events tab, and the widget menu's **Break on Event** submenu.
+///
+/// # Arguments
+///
+/// * `path` - The PNG file to write.
+///
+/// # Returns
+///
+/// `Ok(())` once the file is written.
+///
+/// # Errors
+///
+/// A message if the project, the window, or the file fails.
+fn render_event_breakpoint(path: &str) -> Result<(), String> {
+    let (_folder, mut window, ok) = open_handler_window(Some("on_ok_button_clicked"))?;
+
+    // Back to the design surface, as a click on its tab does.
+    if window.state.editor.select(EditorTab::Designer) {
+        chassis::code::view::switched(&mut window.state, &mut window.engine);
+    }
+
+    settle(&mut window);
+
+    let button = window
+        .state
+        .designer
+        .form()
+        .and_then(|form| form.id(ok))
+        .ok_or("the OK button is not on the design surface")?;
+    let at = middle(&mut window, button);
+
+    press(&mut window, at, MouseButton::Left);
+
+    let tabs = window
+        .engine
+        .widgets()
+        .get_as::<TabView>(window.state.ids.inspector.tabs)
+        .map(TabView::tabs)
+        .ok_or("the inspector has no tabs")?;
+    let at = middle(&mut window, tabs[InspectorTab::Events.index()]);
+
+    press(&mut window, at, MouseButton::Left);
+
+    let at = middle(&mut window, button);
+
+    press(&mut window, at, MouseButton::Right);
+
+    let widgets = window.engine.widgets();
+    let entry = widgets
+        .open_popups()
+        .first()
+        .and_then(|&popup| widgets.get_as::<Menu>(popup))
+        .map(Menu::items)
+        .unwrap_or_default()
+        .into_iter()
+        .find(|&id| {
+            widgets
+                .get_as::<MenuItem>(id)
+                .is_some_and(|item| item.get_text() == BREAK_TITLE)
+        })
+        .ok_or("the menu has no breakpoint item")?;
+    let at = middle(&mut window, entry);
+
+    press(&mut window, at, MouseButton::Left);
+    window.state.message.clear();
+    app::refresh(&mut window.engine, &window.state);
+    settle(&mut window);
+    save_window(&mut window, path)
+}
+
+/// Opens a window on a new project whose OK button has a click handler, shown in the Code tab.
+///
+/// # Arguments
+///
+/// * `breakpoint` - A handler with an event breakpoint.
+///
+/// # Returns
+///
+/// The project's folder, which lasts as long as it is kept, the window, and the OK button's
+/// object number.
+///
+/// # Errors
+///
+/// A message if the project or the window fails.
+fn open_handler_window(
+    breakpoint: Option<&str>,
+) -> Result<(tempfile::TempDir, Tutorial<Sdl2Backend>, u32), String> {
     let folder = tempfile::tempdir().map_err(|e| e.to_string())?;
     let root = folder.path().join("club");
     let mut project =
@@ -1102,6 +1203,13 @@ fn render_open_in_ide(path: &str) -> Result<(), String> {
     let project = chassis::project::open_project(&root).map_err(|e| e.to_string())?;
     let mut window = open_window(folder.path())?;
 
+    if let Some(handler) = breakpoint {
+        window
+            .state
+            .settings
+            .set_breakpoints(project.root(), [handler.to_string()].into());
+    }
+
     app::set_project(&mut window.state, &mut window.engine, project);
     settle(&mut window);
     handlers::open(&mut window.state, &mut window.engine, ok, "Clicked")
@@ -1109,7 +1217,58 @@ fn render_open_in_ide(path: &str) -> Result<(), String> {
     window.state.message.clear();
     app::refresh(&mut window.engine, &window.state);
     settle(&mut window);
-    save_window(&mut window, path)
+    Ok((folder, window, ok))
+}
+
+/// Returns the middle of a widget, in window coordinates.
+///
+/// # Arguments
+///
+/// * `window` - The window.
+/// * `id` - The widget.
+///
+/// # Returns
+///
+/// The point.
+fn middle(window: &mut Tutorial<Sdl2Backend>, id: WidgetId) -> Point {
+    let origin = window.engine.widgets().absolute_origin(id);
+    let extent = window
+        .engine
+        .widgets()
+        .get(id)
+        .map_or_else(|| size(0, 0), |widget| widget.get_size());
+
+    point(
+        origin.x + extent.w as i32 / 2,
+        origin.y + extent.h as i32 / 2,
+    )
+}
+
+/// Moves to a point, presses and releases a mouse button there, and draws.
+///
+/// # Arguments
+///
+/// * `window` - The window.
+/// * `position` - The point.
+/// * `button` - The mouse button.
+fn press(window: &mut Tutorial<Sdl2Backend>, position: Point, button: MouseButton) {
+    for event in [
+        InputEvent::MouseMove { position },
+        InputEvent::MouseDown {
+            position,
+            button,
+            clicks: 1,
+        },
+        InputEvent::MouseUp {
+            position,
+            button,
+            clicks: 1,
+        },
+    ] {
+        window.engine.dispatch(event, &mut window.state);
+    }
+
+    settle(window);
 }
 
 /// Draws and runs a few frames.

@@ -40,7 +40,8 @@
 //! ```
 //!
 //! With `lldb-dap` it runs `target/debug/<binary>` after rust-analyzer's `rust: cargo build`
-//! task.  `launch.json` may hold comments and trailing commas, as VS Code allows; a file that
+//! task.  Both entries get `preRunCommands`, run by LLDB, while events have
+//! [breakpoints](super::event_breakpoints).  `launch.json` may hold comments and trailing commas, as VS Code allows; a file that
 //! still can't be read is left alone.
 //!
 //! **RustRover and the other IntelliJ IDEs** read the shared run configurations in
@@ -69,7 +70,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value, json};
 use toml_edit::DocumentMut;
 
-use super::{DebugSettings, Debugger};
+use super::{DebugSettings, Debugger, event_breakpoints};
 use crate::project::run::{RunSettings, join_words};
 use crate::project::{Project, ProjectError, vcs};
 use crate::web;
@@ -235,6 +236,23 @@ pub fn launch_entry(target: &Target, debugger: Debugger) -> Value {
 
     entry.insert(MARKER.into(), json!(true));
     Value::Object(entry)
+}
+
+/// Adds the event breakpoints to a VS Code entry, as `preRunCommands`, which CodeLLDB and
+/// `lldb-dap` both run in LLDB.  Without breakpoints the entry stays as it is.
+///
+/// # Arguments
+///
+/// * `entry` - The entry, from [`launch_entry`].
+/// * `handlers` - The handlers to stop in.
+fn add_breakpoints(entry: &mut Value, handlers: &[String]) {
+    let commands = event_breakpoints::pre_run_commands(handlers);
+
+    if let Some(entry) = entry.as_object_mut()
+        && !commands.is_empty()
+    {
+        entry.insert("preRunCommands".into(), json!(commands));
+    }
 }
 
 /// Removes the comments and trailing commas VS Code allows in its JSON files, so the text can be
@@ -634,6 +652,8 @@ impl Report {
 ///
 /// * `project` - The project.
 /// * `settings` - Which IDEs, and VS Code's debugger.
+/// * `breakpoints` - The handlers VS Code's debugger stops in; see
+///   [`event_breakpoints`].
 ///
 /// # Returns
 ///
@@ -642,7 +662,11 @@ impl Report {
 /// # Errors
 ///
 /// [`ProjectError`] if `Cargo.toml` can't be read, or a configuration can't be written.
-pub fn write(project: &Project, settings: &DebugSettings) -> Result<Report, ProjectError> {
+pub fn write(
+    project: &Project,
+    settings: &DebugSettings,
+    breakpoints: &[String],
+) -> Result<Report, ProjectError> {
     let mut report = Report {
         vscode: Outcome::Off,
         intellij: Outcome::Off,
@@ -662,10 +686,10 @@ pub fn write(project: &Project, settings: &DebugSettings) -> Result<Report, Proj
             None
         };
 
-        report.vscode = match merge_launch_json(
-            existing.as_deref(),
-            launch_entry(&target, settings.debugger),
-        ) {
+        let mut entry = launch_entry(&target, settings.debugger);
+
+        add_breakpoints(&mut entry, breakpoints);
+        report.vscode = match merge_launch_json(existing.as_deref(), entry) {
             Err(reason) => Outcome::Kept(reason),
             Ok(None) => Outcome::Unchanged,
             Ok(Some(text)) => {

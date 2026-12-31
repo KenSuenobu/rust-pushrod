@@ -27,6 +27,9 @@
 //!   • Toggled      on_agree_toggled    edited in code               one someone changed since
 //! ```
 //!
+//! * **Breakpoints.**  A row with code has a ring at its left; a click on it turns the event's
+//!   [breakpoint](event_breakpoints) on, and the ring becomes a red dot.  A click at the left of
+//!   a row without code says why it can't have one.
 //! * **The events are the registry's** ([`WidgetRegistry::all_events`]), the information the
 //!   context menu lists, so the two agree.
 //! * **A click on a row** opens the [Action dialog](super::action_dialog) when an action can
@@ -55,24 +58,33 @@
 //!     choose -->|no| open[handlers::open] --> code[Code tab]
 //! ```
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use pushrod::cache::WidgetCache;
 use pushrod::engine::Engine;
+use pushrod::event::{Event, Propagation};
+use pushrod::filter::FilterTarget;
 use pushrod::form::FormFile;
 use pushrod::geometry::{Rect, Size, size};
+use pushrod::input::MouseButton;
 use pushrod::layout::{ChildInfo, Layout, SizeHint};
 use pushrod::registry::WidgetRegistry;
 use pushrod::widget::WidgetId;
-use pushrod_widgets::list_view::{ListModel, ListView, VecModel};
+use pushrod_widgets::list_view::{ListModel, ListRow, ListView, RowStyle, VecModel};
 use pushrod_widgets::tab_view::TabView;
 
 use super::{InspectorTab, InspectorTarget};
 use crate::app::{self, ChassisState};
+use crate::assets;
 use crate::build::errors::handler_errors;
 use crate::code::{handlers, view};
 use crate::codegen::wiring::handler_names;
+use crate::debug::event_breakpoints;
 use crate::inspector::action_dialog;
 use crate::inspector::behaviors::{self, HandlerCode};
 use crate::project::form_module;
+use crate::web;
 
 /// The mark before an event that has code: a bullet, the filled dot that the UI font (Open Sans)
 /// has.
@@ -91,6 +103,24 @@ const LIST_H: u32 = app::WINDOW_H;
 
 /// The height of the line above the list, in pixels.
 pub const HEADER_H: u32 = 30;
+
+/// The width at the left of a row that turns its breakpoint on and off, in pixels: the icon and
+/// the space before it.
+pub const GUTTER_W: i32 = 20;
+
+/// What a row's icon says about the event's breakpoint.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mark {
+    /// The event has a breakpoint: a red dot.
+    On,
+    /// It can have one: a gray ring.
+    Off,
+    /// It can't, as it has no code, or there is no debugger: nothing.
+    Blank,
+}
+
+/// The marks of the rows the list shows, shared with the list, which draws them.
+pub type Marks = Rc<RefCell<Vec<Mark>>>;
 
 /// One event of the selected widget.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -342,7 +372,19 @@ pub fn show(cache: &mut WidgetCache, state: &ChassisState, target: &InspectorTar
     let items: Vec<String> = rows.iter().map(EventRow::text).collect();
     let ids = &state.ids.inspector;
 
+    let marks: Vec<Mark> = rows.iter().map(|row| mark(state, row)).collect();
+    let changed = *state.event_marks.borrow() != marks;
+
+    if changed {
+        *state.event_marks.borrow_mut() = marks;
+    }
+
     set_items(cache, ids.event_list, items);
+
+    // The list draws its rows again, with their new icons.
+    if changed && let Some(list) = cache.get_as_mut::<ListView>(ids.event_list) {
+        list.clear_selection();
+    }
 
     let _ = TabView::set_page_title(
         cache,
@@ -350,6 +392,26 @@ pub fn show(cache: &mut WidgetCache, state: &ChassisState, target: &InspectorTar
         InspectorTab::Events.index(),
         label(count(&rows)),
     );
+}
+
+/// Returns the mark of an event's row.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `row` - The event.
+///
+/// # Returns
+///
+/// The mark.
+pub fn mark(state: &ChassisState, row: &EventRow) -> Mark {
+    if !row.has_code || web::BROWSER {
+        Mark::Blank
+    } else if event_breakpoints::is_set(state, &row.handler) {
+        Mark::On
+    } else {
+        Mark::Off
+    }
 }
 
 /// The Events page's layout: the line of text on top, and the list under it.
@@ -402,27 +464,78 @@ impl Layout for EventsLayout {
 ///
 /// * `engine` - The engine.
 /// * `page` - The Events page.
+/// * `marks` - The rows' breakpoint marks, which the list draws.
 ///
 /// # Returns
 ///
 /// The list's ID.
-pub fn build<S: 'static>(engine: &mut Engine<S>, page: WidgetId) -> WidgetId {
+pub fn build<S: 'static>(engine: &mut Engine<S>, page: WidgetId, marks: Marks) -> WidgetId {
     if let Some(page) = engine.widgets().get_mut(page) {
         page.set_layout(Box::new(EventsLayout));
     }
 
-    let list = ListView::new(VecModel::default()).size(1, LIST_H);
+    let on = assets::key("breakpoint_on.png");
+    let off = assets::key("breakpoint_off.png");
+    let blank = assets::key("breakpoint_blank.png");
+    let list = ListView::new(VecModel::default())
+        .size(1, LIST_H)
+        .row_style(move |row| {
+            let icon = match marks.borrow().get(row) {
+                Some(Mark::On) => &on,
+                Some(Mark::Off) => &off,
+                _ => &blank,
+            };
+
+            RowStyle::default().with_icon(icon.clone())
+        });
 
     engine.add_child_widget(page, list)
 }
 
-/// Makes a click on a row open its handler in the Code tab.
+/// Makes a click on a row open its handler in the Code tab, and a click at its left turn the
+/// event's breakpoint on or off.
 ///
 /// # Arguments
 ///
 /// * `engine` - The engine.
 /// * `list` - The event list.
 pub fn connect(engine: &mut Engine<ChassisState>, list: WidgetId) {
+    // A press at a row's left is the breakpoint's, so the list never sees it.
+    engine.add_event_filter(
+        FilterTarget::Subtree(list),
+        move |state: &mut ChassisState, ui, event| {
+            let Event::PointerPressed {
+                id,
+                button: MouseButton::Left,
+                position,
+                ..
+            } = event
+            else {
+                return Propagation::Continue;
+            };
+
+            if web::BROWSER || position.x >= ui.widgets().absolute_origin(list).x + GUTTER_W {
+                return Propagation::Continue;
+            }
+
+            let Some(row) = ui.widgets().get_as::<ListRow>(*id).and_then(ListRow::index) else {
+                return Propagation::Continue;
+            };
+            let snapshot = state.properties.snapshot();
+            let Some(object) = snapshot.widget.map(|_| snapshot.object) else {
+                return Propagation::Continue;
+            };
+
+            if let Some(chosen) = rows_for_object(state, object).get(row) {
+                let event = chosen.event.clone();
+
+                event_breakpoints::toggle_event(state, ui, object, &event);
+            }
+
+            Propagation::Stop
+        },
+    );
+
     engine.on_selection_change(list, move |state: &mut ChassisState, ui| {
         let Some(view) = ui.widgets().get_as::<ListView>(list) else {
             return;

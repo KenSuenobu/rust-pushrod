@@ -525,6 +525,7 @@ fn add_line<S: 'static>(
 /// * `engine` - The engine.
 /// * `pane` - The inspector's pane, under its `INSPECTOR` caption.
 /// * `target` - What the property grid shows.
+/// * `marks` - The breakpoint marks the Events tab draws.
 ///
 /// # Returns
 ///
@@ -533,6 +534,7 @@ pub fn build_inspector<S: 'static>(
     engine: &mut Engine<S>,
     pane: WidgetId,
     target: &crate::inspector::grid::PropertyTarget,
+    marks: crate::inspector::events::Marks,
 ) -> InspectorIds {
     let x = CAPTION_INSET.0;
     let small = Font::default().with_size(INSPECTOR_TEXT_SIZE);
@@ -558,7 +560,7 @@ pub fn build_inspector<S: 'static>(
         CAPTION_COLOR,
         "",
     );
-    let panel = crate::inspector::build_panel(engine, pane);
+    let panel = crate::inspector::build_panel(engine, pane, marks);
     let grid = crate::inspector::grid::build(engine, panel.properties, target);
     let chat = chat::build(engine, pane);
 

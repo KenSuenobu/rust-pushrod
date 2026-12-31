@@ -27,6 +27,7 @@ use chassis::code::sync::{
     DELETE_CHOICE, KEEP_CHOICE, Removal, keep_message, orphans, remove_functions, targets,
 };
 use chassis::commands::Command;
+use chassis::debug::event_breakpoints;
 use chassis::editor_tabs::EditorTab;
 use chassis::inspector::names;
 use chassis::project::{Project, new_project, open_project, save_project};
@@ -528,6 +529,7 @@ fn code_with_syntax_errors_is_never_deleted() {
 #[test]
 fn the_dialog_reattaches_an_orphan_to_an_event_that_fits() {
     let mut f = Fixture::new(CODE);
+    let root = f.state.project.as_ref().unwrap().root().to_path_buf();
 
     f.delete(&[OK], KEEP_CHOICE);
     f.run(Command::OrphanedHandlers);
@@ -574,7 +576,18 @@ fn the_dialog_reattaches_an_orphan_to_an_event_that_fits() {
     assert!(!targets.iter().any(|t| t.event == "Toggled"));
     f.pick(ids.targets, row);
     assert!(f.enabled(ids.reattach));
+
+    // The handler has an event breakpoint, which goes where the handler goes.
+    let set = |names: &[&str]| names.iter().map(|name| name.to_string()).collect();
+
+    f.state
+        .settings
+        .set_breakpoints(&root, set(&["on_ok_button_clicked"]));
     f.click(ids.reattach);
+    assert_eq!(
+        event_breakpoints::handlers(&f.state),
+        ["on_cancel_button_clicked"]
+    );
 
     let code = CODE.replace("on_ok_button_clicked", "on_cancel_button_clicked");
 
@@ -591,8 +604,16 @@ fn the_dialog_reattaches_an_orphan_to_an_event_that_fits() {
 
     f.run(Command::Undo);
     assert_eq!(f.code(), CODE);
+    assert_eq!(
+        event_breakpoints::handlers(&f.state),
+        ["on_ok_button_clicked"]
+    );
     f.run(Command::Redo);
     assert_eq!(f.code(), code);
+    assert_eq!(
+        event_breakpoints::handlers(&f.state),
+        ["on_cancel_button_clicked"]
+    );
 }
 
 #[test]

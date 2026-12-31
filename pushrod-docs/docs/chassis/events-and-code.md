@@ -79,6 +79,7 @@ To insert a whole small task into a handler, such as showing a message or fillin
 | **EVENTS** | Every event of the widget's type, the default event (such as `Clicked`) first. |
 | A filled dot, and a handler name on the right | The form's handler file has the handler: `● Clicked   on_ok_button_clicked`. |
 | No dot | There is no handler yet; choosing the event adds it. |
+| **Break on Event** | Stops the debugger in the handler of the event you check. See [Break on an event](./debugging.md#break-on-an-event). |
 | **Go to Handler in VS Code** (or your preferred IDE) | Opens the widget's handler in [your IDE](./debugging.md#open-in-your-ide). Greyed out until the widget has a handler; hidden without a preferred IDE. |
 | **Cut**, **Copy**, **Delete** | As in the **Edit** menu. |
 | **Bring to Front**, **Send to Back** | As in the **Form** menu. |
@@ -105,6 +106,7 @@ EVENTS  (dot = has code)
    FocusLost   add...
 ```
 
+- **A ring at the left of a row with code** turns the event's [breakpoint](./debugging.md#break-on-an-event) on when clicked; a **red dot** means it is on.
 - **A dot and the handler's name** mean the form's handler file has that handler. **`add...`** means it does not.
 - **Click a row** to open the handler in the Code tab, with the caret in its body. A row that says `add...`, an empty handler, or a handler Chassis wrote for a common action opens the **Action** dialog first: choose a [common action](./common-actions.md), or keep **Write the code myself** and press OK to add the handler, exactly as a double-click does. See [Create or open a handler](#create-or-open-a-handler).
 - **A common action shows after the handler's name**, such as `show form Settings, modal`, and a handler changed since shows `edited in code`. See [Common actions](./common-actions.md#written-by-chassis-or-edited-in-code).

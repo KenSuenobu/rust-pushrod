@@ -385,11 +385,16 @@ pub struct PanelIds {
 ///
 /// * `engine` - The engine.
 /// * `pane` - The inspector's pane.
+/// * `marks` - The breakpoint marks the Events list draws.
 ///
 /// # Returns
 ///
 /// The IDs of the tab view, its Properties page, the Events text, and the close button.
-pub fn build_panel<S: 'static>(engine: &mut Engine<S>, pane: WidgetId) -> PanelIds {
+pub fn build_panel<S: 'static>(
+    engine: &mut Engine<S>,
+    pane: WidgetId,
+    marks: events::Marks,
+) -> PanelIds {
     if let Some(pane) = engine.widgets().get_mut(pane) {
         pane.set_layout(Box::new(InspectorLayout));
     }
@@ -449,7 +454,7 @@ pub fn build_panel<S: 'static>(engine: &mut Engine<S>, pane: WidgetId) -> PanelI
 
     let events_page = page(InspectorTab::Events);
     let events = engine.add_child_widget(events_page, events);
-    let event_list = events::build(engine, events_page);
+    let event_list = events::build(engine, events_page, marks);
     let close = engine.add_child_widget(
         pane,
         GlyphButton::new(CLOSE_GLYPH)

@@ -51,6 +51,7 @@ use super::handlers::{callback_params, stub};
 use super::view;
 use crate::app::{self, ChassisState};
 use crate::codegen::wiring::form_handler_names;
+use crate::debug::event_breakpoints;
 use crate::designer::placement;
 use crate::inspector::names::rename_functions;
 use crate::project::form_module;
@@ -714,6 +715,10 @@ impl UndoCommand<ChassisState> for HandlerEdit {
     /// * `state` - The application state.
     /// * `ui` - The window.
     fn apply(&mut self, state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
+        if let Change::Reattach { from, to } = &self.change {
+            event_breakpoints::rename(state, self.form, &[(from, to)]);
+        }
+
         let change = &mut self.change;
 
         change_code(state, self.form, |code| match change {
@@ -730,6 +735,10 @@ impl UndoCommand<ChassisState> for HandlerEdit {
     /// * `state` - The application state.
     /// * `ui` - The window.
     fn revert(&mut self, state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
+        if let Change::Reattach { from, to } = &self.change {
+            event_breakpoints::rename(state, self.form, &[(to, from)]);
+        }
+
         let change = &self.change;
 
         change_code(state, self.form, |code| match change {

@@ -14,7 +14,8 @@
 
 //! # Embedded icons
 //!
-//! Chassis's own icons (the project drawer's, the palette's, and the toolbar's **Run** icon) are
+//! Chassis's own icons (the project drawer's, the palette's, the Events tab's breakpoint marks,
+//! and the toolbar's **Run** icon) are
 //! compiled into the executable, so an installed or downloaded `chassis` draws them on a machine
 //! that has no copy of the source tree.  [`key`] puts them in Pushrod's in-memory image store
 //! ([`pushrod::image_data`]) the first time it is called and returns the name a widget draws one
@@ -45,6 +46,9 @@ macro_rules! embed {
 
 /// Every icon in `chassis/assets`, by its path there (such as `palette/button.png`).
 pub const ICONS: &[(&str, &[u8])] = &[
+    embed!("breakpoint_blank.png"),
+    embed!("breakpoint_off.png"),
+    embed!("breakpoint_on.png"),
     embed!("file.png"),
     embed!("form.png"),
     embed!("icon.png"),

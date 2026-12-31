@@ -363,7 +363,7 @@ fn a_new_project_gets_both_configurations_written_once() {
     let (_dir, mut project) = project();
     let root = project.root().to_path_buf();
     let settings = DebugSettings::default();
-    let report = ide_config::write(&project, &settings).unwrap();
+    let report = ide_config::write(&project, &settings, &[]).unwrap();
     let xml = root.join(".idea/runConfigurations/Chassis__demo.xml");
 
     assert_eq!(report.vscode, Outcome::Written);
@@ -381,7 +381,7 @@ fn a_new_project_gets_both_configurations_written_once() {
     assert!(fs::read_to_string(&xml).unwrap().contains("--bin demo"));
 
     // Nothing changed, so nothing is written.
-    let report = ide_config::write(&project, &settings).unwrap();
+    let report = ide_config::write(&project, &settings, &[]).unwrap();
 
     assert_eq!(report.vscode, Outcome::Unchanged);
     assert_eq!(report.intellij, Outcome::Unchanged);
@@ -390,7 +390,7 @@ fn a_new_project_gets_both_configurations_written_once() {
     // New arguments update both files.
     project.set_run_settings(target().run).unwrap();
 
-    let report = ide_config::write(&project, &settings).unwrap();
+    let report = ide_config::write(&project, &settings, &[]).unwrap();
 
     assert_eq!(report.vscode, Outcome::Written);
     assert_eq!(report.intellij, Outcome::Written);
@@ -415,6 +415,7 @@ fn generation_can_be_turned_off_per_ide() {
             intellij: false,
             ..DebugSettings::default()
         },
+        &[],
     )
     .unwrap();
 
@@ -428,6 +429,7 @@ fn generation_can_be_turned_off_per_ide() {
             vscode: false,
             ..DebugSettings::default()
         },
+        &[],
     )
     .unwrap();
 
@@ -448,7 +450,7 @@ fn a_run_configuration_written_by_hand_is_left_alone() {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(&path, mine).unwrap();
 
-    let report = ide_config::write(&project, &DebugSettings::default()).unwrap();
+    let report = ide_config::write(&project, &DebugSettings::default(), &[]).unwrap();
 
     assert!(matches!(report.intellij, Outcome::Kept(_)), "{report:?}");
     assert!(report.describe().unwrap().contains("left alone"));
@@ -466,7 +468,7 @@ fn chassiss_own_run_configuration_is_kept_current() {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(&path, &edited).unwrap();
 
-    let report = ide_config::write(&project, &DebugSettings::default()).unwrap();
+    let report = ide_config::write(&project, &DebugSettings::default(), &[]).unwrap();
 
     assert_eq!(report.intellij, Outcome::Written);
     assert!(!fs::read_to_string(&path).unwrap().contains("--verbose"));
@@ -503,14 +505,14 @@ fn git_is_asked_whether_it_ignores_the_run_configurations() {
 
     assert!(vcs::is_ignored(&root, &rel));
 
-    let report = ide_config::write(&project, &DebugSettings::default()).unwrap();
+    let report = ide_config::write(&project, &DebugSettings::default(), &[]).unwrap();
 
     assert!(report.ignored);
     assert!(ide_config::share_with_git(&project).unwrap());
     assert!(!vcs::is_ignored(&root, &rel));
     assert!(vcs::is_ignored(&root, Path::new(".idea/workspace.xml")));
     assert!(
-        !ide_config::write(&project, &DebugSettings::default())
+        !ide_config::write(&project, &DebugSettings::default(), &[])
             .unwrap()
             .ignored
     );

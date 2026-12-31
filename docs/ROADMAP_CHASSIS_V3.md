@@ -185,6 +185,8 @@ Settings ▸ Debugging
 
 *Issue [#817](https://github.com/KenSuenobu/rust-pushrod/issues/817) `chassis: [10.3] Event breakpoints in the generated debug configurations` · Chassis v3, phase V3.1 (Debug, reload, and targets) · MVP*
 
+**Status:** done (#817). `chassis/src/debug/event_breakpoints.rs` turns an event's breakpoint on and off from **Break on Event** in the widget menu and from the ring at a row's left in the Events tab (`chassis/src/inspector/events.rs`). Breakpoints are workspace settings, by project and handler name. VS Code's `launch.json` entry gets `preRunCommands`; for RustRover and the other IntelliJ IDEs the name is copied and the steps shown. Red dots mark them on the design surface (`chassis/src/designer/overlay.rs`) and in the Events tab. Adding them through the IDE bridge waits for 17.3. Tests: `chassis/tests/event_breakpoints.rs`. Docs: `pushrod-docs/docs/chassis/debugging.md`.
+
 **Problem Statement.** In a form-based app, "stop when Save is clicked" is more natural than finding the right line, and only Chassis knows which function handles which widget's event.
 
 **Solution / Scope.**

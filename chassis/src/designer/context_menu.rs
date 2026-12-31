@@ -23,6 +23,7 @@
 //!     FocusGained                                no dot: choosing it creates the handler
 //!     ...
 //!   ─────────────
+//!   Break on Event ▸                           a check by each event with a breakpoint
 //!   Go to Handler in VS Code                   while there is a preferred IDE
 //!   ─────────────
 //!   Cut  Copy  Delete
@@ -42,6 +43,10 @@
 //! * **It floats.**  The menu opens at the pointer, sized to its items, and moves in if it would
 //!   leave the window.  It is [`FLOATING`], so the window's column leaves the menu out and the bars
 //!   stay where they are.
+//! * **Break on Event** lists the events that have a handler; checking one stops the debugger in
+//!   it ([`event_breakpoints`]).  A disabled last line says why the others aren't listed: they
+//!   have no handler.  Listing only those keeps the submenu short enough to stay in the window.
+//!   It is not offered in a browser.
 //! * **Go to Handler in the IDE** ([`open_in_ide::go_to_handler`]) is listed after the events
 //!   while there is a preferred IDE, and enabled once the widget has a handler.
 //! * **Choosing a command** triggers the command's action, so it behaves as its menu item does.
@@ -70,7 +75,7 @@ use crate::app::{self, ChassisState, FLOATING};
 use crate::code::handlers;
 use crate::codegen::wiring::handler_names;
 use crate::commands::Command;
-use crate::debug::{Ide, open_in_ide};
+use crate::debug::{Ide, event_breakpoints, open_in_ide};
 use crate::web;
 
 /// The commands below the events, in groups.
@@ -89,6 +94,17 @@ const COMMAND_PREFIX: &str = "chassis.command:";
 /// The prefix of the action name of the item that opens a handler in the IDE, followed by the
 /// event's name.
 const IDE_PREFIX: &str = "chassis.ide.handler:";
+
+/// The prefix of the action name of the item that turns an event's breakpoint on or off,
+/// followed by the event's name.
+const BREAK_PREFIX: &str = "chassis.break:";
+
+/// The title of the submenu that sets event breakpoints.
+pub const BREAK_TITLE: &str = "Break on Event";
+
+/// The disabled line of the [`BREAK_TITLE`] submenu that says why events without a handler
+/// aren't listed.
+pub const NO_HANDLER: &str = "Events without a handler can't break";
 
 /// One event line of the menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -164,6 +180,61 @@ pub fn entries(
     list
 }
 
+/// Lists the events of a widget of the open form, with the handlers its code file has.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `object` - The widget's object number.
+///
+/// # Returns
+///
+/// The events, as [`entries`] lists them; empty without a resource file.
+pub(crate) fn entries_of(state: &ChassisState, object: u32) -> Vec<EventEntry> {
+    let Some(file) = state.resources.as_ref() else {
+        return Vec::new();
+    };
+    let known = |name: &str| {
+        state
+            .code
+            .buffer()
+            .is_some_and(|buffer| buffer.functions.iter().any(|f| f.name == name))
+    };
+
+    entries(file, &app::registry(), object, &known)
+}
+
+/// Returns the submenu that sets the breakpoints of a widget's events.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `list` - The widget's events.
+///
+/// # Returns
+///
+/// The item that opens it.
+fn break_item(state: &ChassisState, list: &[EventEntry]) -> MenuItem {
+    let mut submenu = Menu::new(BREAK_TITLE);
+
+    for entry in list {
+        let Some(handler) = &entry.handler else {
+            continue;
+        };
+        let item = MenuItem::new(entry.event.clone())
+            .action_name(format!("{BREAK_PREFIX}{}", entry.event))
+            .checkable(event_breakpoints::is_set(state, handler));
+
+        submenu = submenu.item(item);
+    }
+
+    if list.iter().any(|entry| entry.handler.is_none()) {
+        submenu = submenu.item(MenuItem::new(NO_HANDLER).enabled(false));
+    }
+
+    MenuItem::new(BREAK_TITLE).submenu(submenu)
+}
+
 /// Builds the menu for a widget.
 ///
 /// # Arguments
@@ -178,14 +249,8 @@ pub fn build(state: &ChassisState, object: u32) -> Menu {
     let context = state.context();
     let mut menu = Menu::new("");
 
-    if let Some(file) = state.resources.as_ref() {
-        let known = |name: &str| {
-            state
-                .code
-                .buffer()
-                .is_some_and(|buffer| buffer.functions.iter().any(|f| f.name == name))
-        };
-        let list = entries(file, &app::registry(), object, &known);
+    if state.resources.is_some() {
+        let list = entries_of(state, object);
 
         if !list.is_empty() {
             menu = menu.item(MenuItem::new("EVENTS").enabled(false));
@@ -198,6 +263,7 @@ pub fn build(state: &ChassisState, object: u32) -> Menu {
             .find(|entry| entry.handler.is_some())
             .map(|entry| entry.event.clone());
         let offers_ide = !list.is_empty() && ide != Ide::None && !web::BROWSER;
+        let breaks = (!list.is_empty() && !web::BROWSER).then(|| break_item(state, &list));
 
         for entry in list {
             // The dot is the menu's own radio mark, drawn in the gutter, not a font glyph that
@@ -212,12 +278,20 @@ pub fn build(state: &ChassisState, object: u32) -> Menu {
             menu = menu.item(item);
         }
 
+        if breaks.is_some() || offers_ide {
+            menu = menu.separator();
+        }
+
+        if let Some(item) = breaks {
+            menu = menu.item(item);
+        }
+
         if offers_ide {
             let item = MenuItem::new(format!("Go to Handler in {}", open_in_ide::name(ide)))
                 .enabled(handled.is_some())
                 .action_name(format!("{IDE_PREFIX}{}", handled.unwrap_or_default()));
 
-            menu = menu.separator().item(item);
+            menu = menu.item(item);
         }
     }
 
@@ -287,7 +361,7 @@ fn request(state: &mut ChassisState, ui: &mut Ui<ChassisState>, at: Point) -> Op
 fn choice(cache: &WidgetCache, item: pushrod::widget::WidgetId) -> Option<String> {
     let name = cache.get_as::<MenuItem>(item)?.get_action_name();
 
-    [EVENT_PREFIX, COMMAND_PREFIX, IDE_PREFIX]
+    [EVENT_PREFIX, COMMAND_PREFIX, IDE_PREFIX, BREAK_PREFIX]
         .iter()
         .any(|prefix| name.starts_with(prefix))
         .then_some(name)
@@ -306,12 +380,19 @@ pub fn connect(engine: &mut Engine<ChassisState>, canvas: pushrod::widget::Widge
     });
 
     engine.on_event(|state: &mut ChassisState, ui, event| {
-        let Event::Clicked { id, .. } = event else {
-            return;
+        // A breakpoint's item has a check mark, so choosing it toggles it.
+        let (id, toggled) = match event {
+            Event::Clicked { id, .. } => (id, false),
+            Event::Toggled { id, .. } => (id, true),
+            _ => return,
         };
         let Some(name) = choice(ui.widgets(), *id) else {
             return;
         };
+
+        if toggled && !name.starts_with(BREAK_PREFIX) {
+            return;
+        }
 
         if let Some(event_name) = name.strip_prefix(EVENT_PREFIX) {
             if let Some(object) = state.context_object {
@@ -320,6 +401,10 @@ pub fn connect(engine: &mut Engine<ChassisState>, canvas: pushrod::widget::Widge
         } else if let Some(event_name) = name.strip_prefix(IDE_PREFIX) {
             if let Some(object) = state.context_object {
                 open_in_ide::go_to_handler(state, ui, object, event_name);
+            }
+        } else if let Some(event_name) = name.strip_prefix(BREAK_PREFIX) {
+            if let Some(object) = state.context_object {
+                event_breakpoints::toggle_event(state, ui, object, event_name);
             }
         } else if let Some(label) = name.strip_prefix(COMMAND_PREFIX)
             && let Some(command) = Command::ALL.iter().find(|c| c.label() == label)
