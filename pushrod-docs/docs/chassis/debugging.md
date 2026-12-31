@@ -1,7 +1,7 @@
 ---
 sidebar_position: 7.6
 title: Debugging
-description: Debug a Chassis project in VS Code or RustRover with one click, and jump from Chassis to the same file and line in your IDE.
+description: Debug a Chassis project in VS Code or RustRover with one click, stop when a widget's event runs, and jump from Chassis to the same file and line in your IDE.
 ---
 
 # Debugging
@@ -48,6 +48,48 @@ flowchart LR
 Chassis finds the command on your `PATH`, or on macOS inside the IDE in `Applications`. If it can't, the status bar says which IDE could not be started: add its command to `PATH` (in VS Code, **Shell Command: Install 'code' command in PATH**; in a JetBrains IDE, **Tools ▸ Create Command-line Launcher**).
 
 **Debug** also moves Chassis's entry to the top of `launch.json`, so VS Code selects it. VS Code remembers the configuration you last chose in a project; if you chose another one there, pick `Chassis: <binary>` again in **Run and Debug**.
+
+## Break on an event
+
+"Stop when Save is clicked" is easier than finding the right line. Chassis knows which function handles which widget's event, so you choose the event, and the debugger stops in its handler.
+
+![The design surface with a red dot on the OK button, its widget menu open with the Break on Event submenu where Clicked is checked above the line Events without a handler can't break, and the inspector's Events tab with a red dot beside Clicked, on_ok_button_clicked](/img/screenshots/chassis-debug-event-breakpoint.png)
+
+| Where | What you do |
+|---|---|
+| The **design surface** | **Right-click a widget**, **choose Break on Event**, then **click the event**. Click it again to turn it off. |
+| The inspector's **Events** tab | **Click the ring** at the left of an event's row. It turns into a red dot; click the dot to turn it off. |
+
+A **red dot** shows which events have a breakpoint: at the left of their rows in the Events tab, and on their widget in the Designer, beside the [code indicator](./events-and-code.md#the-code-indicator).
+
+An event needs a handler before it can have a breakpoint, as there is no code to stop in otherwise. **Break on Event** lists only the events that have one, and clicking at the left of a row that says `add...` tells you so in the status bar.
+
+**VS Code.** Chassis adds the breakpoint to its entry in `launch.json`, and both CodeLLDB and `lldb-dap` set it before your application starts:
+
+```json
+"preRunCommands": ["breakpoint set -n on_ok_button_clicked"]
+```
+
+Start debugging, click the button, and VS Code stops in the handler. A change made while you debug applies from the next start.
+
+**RustRover** and the other IntelliJ IDEs keep breakpoints in their own workspace, so Chassis copies the handler's name and shows how to add it: **press Ctrl+Shift+F8** (**Cmd+Shift+F8** on macOS), **click +**, **choose Symbolic Breakpoints**, and paste the name. If your IDE doesn't offer symbolic breakpoints, **right-click the widget**, **click Go to Handler**, and click the gutter beside the function's first line. When you turn a breakpoint off in Chassis, remove it in the IDE too.
+
+Good to know:
+
+- Event breakpoints are yours, not the project's: they are kept with Chassis's [workspace settings](./overview.md#workspace-settings), so nobody else gets them.
+- Renaming a widget takes its breakpoints along.
+- The debugger finds the handler by its name. When widgets on two forms have the same name, their handlers do too, so the debugger stops in both, and both show the red dot.
+- Events that share a handler, such as `FocusGained` and `FocusLost`, share its breakpoint.
+
+```mermaid
+flowchart LR
+    choose[Choose an event] --> handler{Has a handler?}
+    handler -->|no| why[Chassis says why not]
+    handler -->|yes| keep[Keep it in the workspace settings]
+    keep --> vscode[VS Code: preRunCommands in launch.json]
+    keep --> idea[RustRover: copy the name, show the steps]
+    keep --> dot[Red dots in the Designer and the Events tab]
+```
 
 ## Debug Settings
 

@@ -420,6 +420,8 @@ impl RenameWidget {
             renamed = behaviors::rename_widget(&renamed, &form_module(&form.name), old, new);
         }
 
+        crate::debug::event_breakpoints::rename(state, &renames);
+
         if renamed != code {
             view::replace_code(state, form.id, &form.name, renamed.clone());
         }

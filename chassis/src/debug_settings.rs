@@ -70,7 +70,7 @@ use pushrod_widgets::text_field::TextField;
 
 use crate::app::{self, ChassisState};
 use crate::debug::ide_config::{self, Target};
-use crate::debug::{self, DebugSettings, Debugger, Ide, Installed};
+use crate::debug::{self, DebugSettings, Debugger, Ide, Installed, event_breakpoints};
 use crate::name_prompt::{MESSAGE_COLOR, add_behavior};
 use crate::project::run::{RunSettings, join_words, split_words};
 use crate::project::vcs;
@@ -745,7 +745,9 @@ pub fn open(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
 pub fn update_configurations(state: &mut ChassisState) -> Option<String> {
     let project = state.project.as_ref()?;
 
-    match ide_config::write(project, &state.settings.debugging) {
+    let breakpoints = event_breakpoints::handlers(state);
+
+    match ide_config::write(project, &state.settings.debugging, &breakpoints) {
         Ok(report) => report.describe(),
         Err(error) => Some(format!(
             "The debug configurations were not written: {error}"

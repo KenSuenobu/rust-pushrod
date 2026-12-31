@@ -23,6 +23,8 @@
 //!   form and is never saved in the resource file or generated into the application.
 //! * **Flat.**  The triangle is black, with no bevel, gradient, shadow, glass, or rounded
 //!   corner ([`triangle_rows`] builds it from solid rows), as Pushrod draws everything.
+//! * **Event breakpoints.**  A widget with a handler the debugger stops in
+//!   ([`event_breakpoints`]) also has a red dot ([`BreakpointMarker`]) left of the triangle.
 //! * **Follows the code.**  A widget has a triangle when [`has_code`] is true: at least one of
 //!   its events has a handler function in the form's code (the same test as the Events tab's
 //!   count).  [`show`] runs again whenever the inspector refreshes or the form changes, so a
@@ -49,6 +51,7 @@ use pushrod::registry::WidgetRegistry;
 use pushrod::widget::{Widget, WidgetCore, WidgetId};
 
 use crate::app::{self, ChassisState};
+use crate::debug::event_breakpoints;
 use crate::designer::inheritance::{self, InheritedMarker};
 use crate::designer::surface::clear_layer;
 use crate::inspector::events;
@@ -63,6 +66,16 @@ pub const MARKER_INSET: i32 = 4;
 
 /// The color of the triangle.
 pub const MARKER_INK: Color = Color::BLACK;
+
+/// The color of the breakpoint dot.
+pub const BREAKPOINT_INK: Color = Color::RGB(204, 0, 0);
+
+/// The space between the breakpoint dot and the triangle's box, in pixels.
+pub const BREAKPOINT_GAP: i32 = 2;
+
+/// The width of each row of the breakpoint dot, from the top down: a disc [`MARKER_SIZE`] pixels
+/// across.
+const DOT_ROWS: [u32; MARKER_SIZE as usize] = [4, 6, 8, 8, 8, 8, 6, 4];
 
 /// Returns the rows of the triangle: a right angle in the upper right-hand corner, so the
 /// triangle is `size` pixels wide on its top row and one pixel wide on its last.
@@ -159,7 +172,68 @@ impl Widget for CodeMarker {
     }
 }
 
-/// Returns the markers on a surface: the code indicators and the inheritance marks.
+/// The mark of a widget with an event breakpoint: a flat red dot.  It is a child of the design
+/// surface's content, left of the widget's code indicator.
+#[derive(Debug)]
+pub struct BreakpointMarker {
+    /// Position, size, flags, and state.
+    core: WidgetCore,
+}
+
+impl BreakpointMarker {
+    /// Creates a marker at a place.
+    ///
+    /// # Arguments
+    ///
+    /// * `at` - The marker's upper left-hand corner, relative to the surface's content.
+    ///
+    /// # Returns
+    ///
+    /// The marker, [`MARKER_SIZE`] pixels square.
+    pub fn new(at: Point) -> Self {
+        Self {
+            core: WidgetCore::new(at, size(MARKER_SIZE, MARKER_SIZE)),
+        }
+    }
+}
+
+impl Widget for BreakpointMarker {
+    /// Returns the marker's core state.
+    ///
+    /// # Returns
+    ///
+    /// The `WidgetCore`.
+    fn core(&self) -> &WidgetCore {
+        &self.core
+    }
+
+    /// Returns the marker's core state for changing.
+    ///
+    /// # Returns
+    ///
+    /// The `WidgetCore`.
+    fn core_mut(&mut self) -> &mut WidgetCore {
+        &mut self.core
+    }
+
+    /// Draws the dot, flat, in [`BREAKPOINT_INK`].  Nothing else is drawn.
+    ///
+    /// # Arguments
+    ///
+    /// * `p` - The painter, targeting the marker.
+    fn paint(&self, p: &mut dyn Painter) {
+        clear_layer(p);
+
+        for (row, &width) in DOT_ROWS.iter().enumerate() {
+            let x = ((MARKER_SIZE - width) / 2) as i32;
+
+            p.fill_rect(Rect::new(x, row as i32, width, 1), BREAKPOINT_INK);
+        }
+    }
+}
+
+/// Returns the markers on a surface: the code indicators, the breakpoint dots, and the
+/// inheritance marks.
 ///
 /// # Arguments
 ///
@@ -168,7 +242,8 @@ impl Widget for CodeMarker {
 ///
 /// # Returns
 ///
-/// The IDs of the content's [`CodeMarker`]s and [`InheritedMarker`]s, in drawing order.
+/// The IDs of the content's [`CodeMarker`]s, [`BreakpointMarker`]s, and [`InheritedMarker`]s,
+/// in drawing order.
 fn markers(cache: &WidgetCache, content: WidgetId) -> Vec<WidgetId> {
     cache
         .children_of(content)
@@ -176,9 +251,21 @@ fn markers(cache: &WidgetCache, content: WidgetId) -> Vec<WidgetId> {
         .copied()
         .filter(|&id| {
             cache.get_as::<CodeMarker>(id).is_some()
+                || cache.get_as::<BreakpointMarker>(id).is_some()
                 || cache.get_as::<InheritedMarker>(id).is_some()
         })
         .collect()
+}
+
+/// What a marker on the surface shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    /// The widget has code.
+    Code,
+    /// The widget has an event breakpoint.
+    Breakpoint,
+    /// The widget is inherited; `true` when overridden here.
+    Inherited(bool),
 }
 
 /// Says whether a marker on the surface is the one wanted at a place.
@@ -187,16 +274,16 @@ fn markers(cache: &WidgetCache, content: WidgetId) -> Vec<WidgetId> {
 ///
 /// * `cache` - The widget cache.
 /// * `id` - The marker.
-/// * `wanted` - The marker wanted: its place, and for an inheritance mark whether it is hollow
-///   (`None` for a code indicator).
+/// * `wanted` - The marker wanted: its place and its kind.
 ///
 /// # Returns
 ///
 /// `true` when the marker is of the wanted kind, at the wanted place.
-fn is_wanted(cache: &WidgetCache, id: WidgetId, wanted: &(Point, Option<bool>)) -> bool {
+fn is_wanted(cache: &WidgetCache, id: WidgetId, wanted: &(Point, Kind)) -> bool {
     let kind = match wanted.1 {
-        None => cache.get_as::<CodeMarker>(id).is_some(),
-        Some(hollow) => cache
+        Kind::Code => cache.get_as::<CodeMarker>(id).is_some(),
+        Kind::Breakpoint => cache.get_as::<BreakpointMarker>(id).is_some(),
+        Kind::Inherited(hollow) => cache
             .get_as::<InheritedMarker>(id)
             .is_some_and(|marker| marker.overridden() == hollow),
     };
@@ -217,6 +304,42 @@ fn is_wanted(cache: &WidgetCache, id: WidgetId, wanted: &(Point, Option<bool>)) 
 /// The markers' upper left-hand corners, relative to the surface's content; empty when no
 /// form is open.
 pub fn places(cache: &WidgetCache, state: &ChassisState) -> Vec<Point> {
+    widgets(cache, state)
+        .into_iter()
+        .map(|(at, _)| at)
+        .collect()
+}
+
+/// Works out where the breakpoint dots go: left of the code indicator of each widget with an
+/// event breakpoint.
+///
+/// # Arguments
+///
+/// * `cache` - The widget cache.
+/// * `state` - The application state.
+///
+/// # Returns
+///
+/// The dots' upper left-hand corners, relative to the surface's content.
+pub fn breakpoint_places(cache: &WidgetCache, state: &ChassisState) -> Vec<Point> {
+    widgets(cache, state)
+        .into_iter()
+        .filter(|&(_, breaks)| breaks)
+        .map(|(at, _)| point(at.x - MARKER_SIZE as i32 - BREAKPOINT_GAP, at.y))
+        .collect()
+}
+
+/// Lists the visible widgets of the open form that have code.
+///
+/// # Arguments
+///
+/// * `cache` - The widget cache.
+/// * `state` - The application state.
+///
+/// # Returns
+///
+/// For each, where its code indicator goes, and whether one of its handlers has a breakpoint.
+fn widgets(cache: &WidgetCache, state: &ChassisState) -> Vec<(Point, bool)> {
     let (Some(file), Some(form)) = (state.resources.as_ref(), state.designer.form()) else {
         return Vec::new();
     };
@@ -234,13 +357,19 @@ pub fn places(cache: &WidgetCache, state: &ChassisState) -> Vec<Point> {
             let id = form.id(object)?;
             let visible = cache.visible_rect(id)?;
 
-            has_code(file, &registry, object, known).then(|| {
-                let right = visible.x + visible.w as i32;
+            let rows = events::rows(file, &registry, object, known);
 
-                point(
+            (events::count(&rows) > 0).then(|| {
+                let right = visible.x + visible.w as i32;
+                let at = point(
                     right - MARKER_SIZE as i32 - MARKER_INSET - base.x,
                     visible.y + MARKER_INSET - base.y,
-                )
+                );
+                let breaks = rows
+                    .iter()
+                    .any(|row| row.has_code && event_breakpoints::is_set(state, &row.handler));
+
+                (at, breaks)
             })
         })
         .collect()
@@ -256,13 +385,18 @@ pub fn places(cache: &WidgetCache, state: &ChassisState) -> Vec<Point> {
 /// * `state` - The application state.
 pub fn show(cache: &mut WidgetCache, state: &ChassisState) {
     let content = state.ids.surface.content;
-    let wanted: Vec<(Point, Option<bool>)> = places(cache, state)
+    let wanted: Vec<(Point, Kind)> = places(cache, state)
         .into_iter()
-        .map(|at| (at, None))
+        .map(|at| (at, Kind::Code))
+        .chain(
+            breakpoint_places(cache, state)
+                .into_iter()
+                .map(|at| (at, Kind::Breakpoint)),
+        )
         .chain(
             inheritance::places(cache, state)
                 .into_iter()
-                .map(|(at, hollow)| (at, Some(hollow))),
+                .map(|(at, hollow)| (at, Kind::Inherited(hollow))),
         )
         .collect();
     let current = markers(cache, content);
@@ -285,10 +419,13 @@ pub fn show(cache: &mut WidgetCache, state: &ChassisState) {
         let _ = cache.remove(id);
     }
 
-    for (at, hollow) in wanted {
-        match hollow {
-            None => cache.add_child(content, Box::new(CodeMarker::new(at))),
-            Some(hollow) => cache.add_child(content, Box::new(InheritedMarker::new(at, hollow))),
+    for (at, kind) in wanted {
+        match kind {
+            Kind::Code => cache.add_child(content, Box::new(CodeMarker::new(at))),
+            Kind::Breakpoint => cache.add_child(content, Box::new(BreakpointMarker::new(at))),
+            Kind::Inherited(hollow) => {
+                cache.add_child(content, Box::new(InheritedMarker::new(at, hollow)))
+            }
         };
     }
 }

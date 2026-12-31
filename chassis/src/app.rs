@@ -513,6 +513,8 @@ pub struct ChassisState {
     pub properties: inspector::grid::PropertyTarget,
     /// The widget (object number) the open context menu was asked for.
     pub context_object: Option<u32>,
+    /// The breakpoint marks of the Events tab's rows, which its list draws.
+    pub event_marks: inspector::events::Marks,
     /// What the Orphaned Handlers dialog lists.
     pub orphans: OrphanDialogState,
     /// What the Recipes dialog lists.
@@ -763,7 +765,13 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     let surface_ids = surface::build(engine, editor_tabs.designer);
     let placement_parking = placement::build(engine, surface_ids.content);
     let properties = inspector::grid::PropertyTarget::default();
-    let inspector = selection::build_inspector(engine, workspace.inspector, &properties);
+    let event_marks = inspector::events::Marks::default();
+    let inspector = selection::build_inspector(
+        engine,
+        workspace.inspector,
+        &properties,
+        event_marks.clone(),
+    );
     let strings_editor = strings::build(engine, workspace.editor);
     let images_editor = images::build(engine, workspace.editor);
     let icons_editor = icons::build(engine, workspace.editor);
@@ -900,6 +908,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         layouts: LayoutState::default(),
         properties,
         context_object: None,
+        event_marks,
         orphans: OrphanDialogState::default(),
         recipe_dialog: RecipeDialogState::default(),
         structs: Vec::new(),

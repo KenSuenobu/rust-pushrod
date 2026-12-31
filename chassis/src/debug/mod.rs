@@ -30,7 +30,8 @@
 //! which IDEs get configurations, and VS Code's debugger.  [`detect`] says which IDEs and
 //! debuggers are installed, so the dialog can show them and suggest CodeLLDB when VS Code has
 //! no Rust debugger.  [`open_in_ide`] takes the developer from a place in Chassis to the same
-//! place in the IDE, and opens the project there to debug it.
+//! place in the IDE, and opens the project there to debug it.  [`event_breakpoints`] stops the
+//! debugger in the handler of a chosen widget's event.
 //!
 //! ```mermaid
 //! flowchart LR
@@ -47,6 +48,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
+pub mod event_breakpoints;
 pub mod ide_config;
 pub mod open_in_ide;
 

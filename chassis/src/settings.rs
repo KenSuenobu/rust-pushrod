@@ -28,7 +28,9 @@
 //! * the **assistant settings**: whether AI assistants may connect, and where, with their token,
 //!   and what they may do ([`assistant::settings`](crate::assistant::settings));
 //! * the **debugging settings**: the preferred IDE, which IDEs get debug configurations, and VS
-//!   Code's debugger ([`debug`](crate::debug)).
+//!   Code's debugger ([`debug`](crate::debug));
+//! * for each project, its **event breakpoints**
+//!   ([`event_breakpoints`](crate::debug::event_breakpoints)).
 //!
 //! They live in a JSON file, `settings.json`, in the user's configuration directory
 //! ([`config_dir`]), never in the project:
@@ -55,6 +57,7 @@
 //!     capture --> save[Settings::save]
 //! ```
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use pushrod::cache::WidgetCache;
@@ -149,6 +152,9 @@ pub struct Settings {
     /// How Chassis sets up the developer's IDE for debugging, chosen in **Run ▸ Debug
     /// Settings…** ([`debug`](crate::debug)).
     pub debugging: DebugSettings,
+    /// Each project's event breakpoints: the names of the handlers the debugger stops in.
+    /// Newest first, at most [`MAX_PROJECTS`].
+    pub event_breakpoints: Vec<(PathBuf, BTreeSet<String>)>,
     /// The projects with changes that weren't downloaded, each with the time of the first, in
     /// seconds since 1 January 1970.  Only Chassis in a browser notes them
     /// ([`projects`](crate::web::projects)).
@@ -443,6 +449,24 @@ impl Settings {
                 .map(str::to_string),
             assistant: AssistantSettings::from_json(root.get("assistant")),
             debugging: DebugSettings::from_json(root.get("debugging")),
+            event_breakpoints: root
+                .get("event_breakpoints")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|entry| {
+                    let path = entry.get("path").and_then(path_from)?;
+                    let handlers = entry
+                        .get("handlers")?
+                        .as_array()?
+                        .iter()
+                        .filter_map(|name| name.as_str().map(str::to_string))
+                        .collect();
+
+                    Some((path, handlers))
+                })
+                .take(MAX_PROJECTS)
+                .collect(),
             undownloaded: root
                 .get("undownloaded")
                 .and_then(Value::as_array)
@@ -520,6 +544,18 @@ impl Settings {
 
         if self.debugging != DebugSettings::default() {
             root.insert("debugging".into(), self.debugging.to_json());
+        }
+
+        if !self.event_breakpoints.is_empty() {
+            let breakpoints = self
+                .event_breakpoints
+                .iter()
+                .map(|(path, handlers)| {
+                    json!({ "path": path.to_string_lossy(), "handlers": handlers })
+                })
+                .collect();
+
+            root.insert("event_breakpoints".into(), Value::Array(breakpoints));
         }
 
         if !self.undownloaded.is_empty() {
@@ -603,6 +639,7 @@ impl Settings {
     pub fn forget(&mut self, root: &Path) {
         self.recent.retain(|path| path != root);
         self.projects.retain(|(path, _)| path != root);
+        self.event_breakpoints.retain(|(path, _)| path != root);
         self.note_download(root);
 
         if self.last_project.as_deref() == Some(root) {
@@ -645,6 +682,38 @@ impl Settings {
             .iter()
             .find(|(path, _)| path == root)
             .map(|&(_, since)| since)
+    }
+
+    /// Returns a project's event breakpoints.
+    ///
+    /// # Arguments
+    ///
+    /// * `root` - The project's folder.
+    ///
+    /// # Returns
+    ///
+    /// The handlers' names; `None` if it has none.
+    pub fn breakpoints(&self, root: &Path) -> Option<&BTreeSet<String>> {
+        self.event_breakpoints
+            .iter()
+            .find(|(path, _)| path == root)
+            .map(|(_, handlers)| handlers)
+    }
+
+    /// Remembers a project's event breakpoints, making them the newest.
+    ///
+    /// # Arguments
+    ///
+    /// * `root` - The project's folder.
+    /// * `handlers` - The handlers' names; none forgets the project's.
+    pub fn set_breakpoints(&mut self, root: &Path, handlers: BTreeSet<String>) {
+        self.event_breakpoints.retain(|(path, _)| path != root);
+
+        if !handlers.is_empty() {
+            self.event_breakpoints
+                .insert(0, (root.to_path_buf(), handlers));
+            self.event_breakpoints.truncate(MAX_PROJECTS);
+        }
     }
 
     /// Returns what is remembered about a project.
