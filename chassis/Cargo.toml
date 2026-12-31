@@ -87,6 +87,9 @@ http-body-util = "0.1.5"
 bytes = "1.12"
 # The chat's connection to the Claude API.
 anthropic = { version = "0.5.0", default-features = false, features = ["rustls"] }
+# The local socket to the running application's devtools agent (`src/live/client.rs`), the crate
+# the agent itself listens with.
+interprocess = "2.4.11"
 # The operating system's keychain, which holds the person's API key
 # (`src/assistant/keychain.rs`).
 keyring = "4.2.0"

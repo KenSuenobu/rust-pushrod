@@ -1156,6 +1156,9 @@ fn describe(command: Command) -> &'static str {
         Command::CheckProject => "Checks the project for missing or orphaned handlers.",
         Command::Run => "Saves, builds, and runs the project.",
         Command::Stop => "Ends the build or the running application.",
+        Command::PickWidget => {
+            "Lets the person click a widget in the running application to inspect it."
+        }
         Command::BackendSdl2 => "Chooses SDL2 as the project's backend.",
         Command::BackendSdl3 => "Chooses SDL3 as the project's backend.",
         Command::DebugSettings => {

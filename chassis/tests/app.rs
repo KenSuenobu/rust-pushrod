@@ -336,6 +336,12 @@ fn every_command_has_an_action_that_runs_its_stub() {
             app::refresh(&mut engine, &state);
         }
 
+        // Pick Widget needs a running application to look into: `live_inspector.rs` runs it.
+        if command == Command::PickWidget {
+            assert!(!engine.trigger_action(action), "{command:?}");
+            continue;
+        }
+
         assert!(engine.trigger_action(action), "{command:?}");
         settle(&mut engine, &mut state);
         assert_eq!(state.last_command, Some(command));

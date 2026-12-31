@@ -67,6 +67,10 @@
 //! (see [`backend`]).  The build says which backend it uses, and where the program it built is
 //! (`Built <program> with SDL3`).
 //!
+//! An application built with the `devtools` feature can be looked into while it runs: once it has
+//! started, the worker posts [`BuildEvent::Started`], and the [live inspector](crate::live)
+//! connects to it.
+//!
 //! The application starts with the project's [run settings](crate::project::run): its arguments,
 //! its environment, and its working directory, chosen in **Run ▸ Debug Settings…**.
 
@@ -87,6 +91,7 @@ use serde_json::Value;
 
 use crate::app::{self, ChassisState};
 use crate::designer::sample_data;
+use crate::live;
 use crate::output_panel::{self, LOG_LINES};
 use crate::package::flatpak::{self, Flatpak, Step};
 use crate::project::run::RunSettings;
@@ -196,6 +201,13 @@ pub enum BuildEvent {
     Errors(Vec<CompileError>),
     /// The project was built and the application is running.
     Launched,
+    /// The application, built with the `devtools` feature, has a process.
+    Started {
+        /// The program file.
+        program: PathBuf,
+        /// The process ID.
+        pid: u32,
+    },
     /// The run ended; always the last event of a run.
     Finished(Outcome),
 }
@@ -337,6 +349,15 @@ impl BuildState {
             job: None,
             errors: Vec::new(),
         }
+    }
+
+    /// Returns what posts events to the window, for another worker.
+    ///
+    /// # Returns
+    ///
+    /// The sender.
+    pub(crate) fn sender(&self) -> Sender {
+        self.sender.clone()
     }
 
     /// Returns whether a build or the application is running.
@@ -661,9 +682,20 @@ fn build_and_launch(
         .envs(run.environment.iter().map(|(name, text)| (name, text)))
         .current_dir(directory);
 
-    match watch(&mut application, stop, reporter, |_, line| {
-        Some(OutputLine::new(line, LogLevel::Plain))
-    }) {
+    let running = spawn(&mut application).and_then(|child| {
+        if *devtools {
+            reporter.post(BuildEvent::Started {
+                program: program.clone(),
+                pid: child.id(),
+            });
+        }
+
+        watch_child(child, stop, reporter, |_, line| {
+            Some(OutputLine::new(line, LogLevel::Plain))
+        })
+    });
+
+    match running {
         Err(error) => Outcome::LaunchFailed(format!("{}: {error}", program.display())),
         Ok(Ended::Stopped) => Outcome::Stopped,
         Ok(Ended::Exited(status)) => Outcome::Exited(status.code()),
@@ -753,13 +785,27 @@ fn watch(
     command: &mut Process,
     stop: &AtomicBool,
     reporter: &mut Reporter,
-    mut read: impl FnMut(Stream, String) -> Option<OutputLine>,
+    read: impl FnMut(Stream, String) -> Option<OutputLine>,
 ) -> io::Result<Ended> {
-    let mut child = command
+    watch_child(spawn(command)?, stop, reporter, read)
+}
+
+/// Starts a process whose output [`watch_child`] reads.
+fn spawn(command: &mut Process) -> io::Result<Child> {
+    command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .spawn()?;
+        .spawn()
+}
+
+/// Reports a started process's output until it ends or is stopped, as [`watch`] does.
+fn watch_child(
+    mut child: Child,
+    stop: &AtomicBool,
+    reporter: &mut Reporter,
+    mut read: impl FnMut(Stream, String) -> Option<OutputLine>,
+) -> io::Result<Ended> {
     // Bounded, so a process that prints faster than its output is read waits.
     let (sender, lines) = sync_channel(PIPE_LINES);
 
@@ -1218,7 +1264,11 @@ pub fn handle(state: &mut ChassisState, ui: &mut Ui<ChassisState>, event: &Build
             state.message = format!("Running {}", state.build.package);
             app::refresh(ui, state);
         }
-        BuildEvent::Finished(outcome) => finish(state, ui, outcome),
+        BuildEvent::Started { program, pid } => live::started(state, program, *pid),
+        BuildEvent::Finished(outcome) => {
+            live::ended(state, ui);
+            finish(state, ui, outcome);
+        }
     }
 }
 

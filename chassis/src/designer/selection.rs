@@ -77,6 +77,7 @@ use crate::assistant::chat::{self, ChatIds};
 use crate::designer::history::NudgeEdit;
 use crate::designer::surface;
 use crate::editors::references::widget_name;
+use crate::live::inspector::LiveInspectorIds;
 use crate::resource_commands;
 use crate::workspace::{CAPTION_COLOR, CAPTION_H, CAPTION_INSET, PANE_COLOR};
 
@@ -480,6 +481,8 @@ pub struct InspectorIds {
     pub close: WidgetId,
     /// The chat with the built-in assistant, over the rest while it is open.
     pub chat: ChatIds,
+    /// The running application's widget, over the rest while the Live tab has one selected.
+    pub live: LiveInspectorIds,
 }
 
 /// Adds one line of text to the inspector.
@@ -563,6 +566,7 @@ pub fn build_inspector<S: 'static>(
     let panel = crate::inspector::build_panel(engine, pane, marks);
     let grid = crate::inspector::grid::build(engine, panel.properties, target);
     let chat = chat::build(engine, pane);
+    let live = crate::live::inspector::build(engine, pane);
 
     InspectorIds {
         name,
@@ -573,6 +577,7 @@ pub fn build_inspector<S: 'static>(
         event_list: panel.event_list,
         close: panel.close,
         chat,
+        live,
     }
 }
 

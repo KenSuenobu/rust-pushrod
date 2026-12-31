@@ -267,6 +267,8 @@ sequenceDiagram
 
 *Issue [#819](https://github.com/KenSuenobu/rust-pushrod/issues/819) `chassis: [10.5] Live inspector: the running application's widgets in Chassis` · Chassis v3, phase V3.1 (Debug, reload, and targets)*
 
+**Status:** done (#819). `chassis/src/live/` is a client of the devtools agent (10.4). When **Run** starts an application built with the `devtools` feature, `BuildEvent::Started` starts a worker thread (`client.rs`) that waits for the connection file with the application's process ID and, only while the Live tab shows, reads the trees, the selected widget's properties, and its events four times a second. The project drawer gets a **Resources / Live** switch and the widget tree (`pane.rs`), and the inspector drawer the live values, marked `•` when changed (the font has no `●`), and the filtered log (`inspector.rs`). **Apply to form** (`apply.rs`) finds the object by its ID symbol and pushes one undo step of the designer's own edits. **Pick Widget** (Ctrl+Shift+C) needed a new method, `pick`, in the agent (`src/devtools/pick.rs`), so the application never gets the click. Tests: `chassis/tests/live_inspector.rs`, the unit tests in `chassis/src/live/` and `src/devtools/pick.rs`, and `tests/devtools.rs`. Docs: `pushrod-docs/docs/chassis/live-inspector.md`.
+
 **Problem Statement.** Layout and state bugs show up in the running app, not in the designer: a label is clipped at runtime, a button stays disabled. Qt has GammaRay and Xcode has its view debugger for exactly this.
 
 **Solution / Scope.**

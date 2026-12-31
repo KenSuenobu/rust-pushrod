@@ -31,6 +31,8 @@ A selected List View or Table View also has a **Sample Data** section: see [Samp
 
 The inspector switches to **Events** while the Code tab is active, and back to the tab it had when you return to the Designer. See [Events and code](./events-and-code.md).
 
+While your application runs, the drawer can also show one of its widgets: see [Live inspector](./live-inspector.md).
+
 ```mermaid
 flowchart LR
     select[Designer selection] --> target[Inspector target]

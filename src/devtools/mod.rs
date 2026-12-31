@@ -77,6 +77,7 @@
 //! | `subscribe_events` | `enabled` (optional), `kinds` (optional) | `subscribed`, `kinds` |
 //! | `stats` | | `window`, `widgets`, `frames`, `frame_time_us`, `average_frame_time_us`, `longest_frame_time_us`, `invalidations`, `texture_count`, `texture_bytes` |
 //! | `highlight` | `widget` (or `null`) | `highlighted` |
+//! | `pick` | `enabled` (optional) | `picking` |
 //! | `reload_form` | | refused with `not_implemented` in this version |
 //!
 //! Every method but `hello` takes an optional `window`, the ID of one of the `windows` that
@@ -90,6 +91,14 @@
 //!
 //! ```json
 //! {"event": "Clicked", "window": 1, "widget": 3, "debug": "Clicked { id: 3, … }"}
+//! ```
+//!
+//! After `pick`, the pointer belongs to the client: the `Widget` under it is outlined, and the
+//! press that picks one never reaches the application.  The agent then sends one line and stops
+//! picking; `picked` is `null` when Escape was pressed instead:
+//!
+//! ```json
+//! {"picked": 3, "window": 1}
 //! ```
 //!
 //! # Threads
@@ -112,14 +121,17 @@
 //! ```
 
 mod inspect;
+mod pick;
 mod protocol;
 mod transport;
 
 use crate::backend::Waker;
 use crate::cache::WidgetCache;
 use crate::event::Event;
+use crate::input::InputEvent;
 use crate::window::WindowId;
 use inspect::FrameTimes;
+use pick::Picker;
 use protocol::{Call, Failure};
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -596,6 +608,8 @@ pub(crate) struct Link {
     registered: bool,
     /// The drawing times of the window's frames.
     frames: FrameTimes,
+    /// The client picking a `Widget` in the window, if one is.
+    picker: Picker,
 }
 
 impl Link {
@@ -648,7 +662,7 @@ impl Link {
     /// * `agent` - The agent.
     /// * `window` - The window's number.
     /// * `cache` - The window's widget tree.
-    fn serve_with(&self, agent: &Agent, window: u64, cache: &mut WidgetCache) {
+    fn serve_with(&mut self, agent: &Agent, window: u64, cache: &mut WidgetCache) {
         for request in agent.take(window) {
             let Call { id, method, params } = &request.call;
             let outcome = match method.as_str() {
@@ -658,6 +672,7 @@ impl Link {
                 "subscribe_events" => agent.subscribe(&request.client, params),
                 "stats" => Ok(inspect::stats(cache, &self.frames, window)),
                 "highlight" => inspect::highlight(cache, params),
+                "pick" => self.picker.request(&request.client, params, cache),
                 "reload_form" => Err(Failure::new(
                     protocol::NOT_IMPLEMENTED,
                     "this version of Pushrod does not reload forms",
@@ -670,6 +685,21 @@ impl Link {
 
             request.client.send(protocol::reply(id, outcome));
         }
+    }
+
+    /// Gives an input event to the client picking a `Widget`, if one is.
+    ///
+    /// # Arguments
+    ///
+    /// * `cache` - The window's widget tree.
+    /// * `event` - The event.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the event was the client's, so the application must not see it.
+    pub(crate) fn pick_input(&mut self, cache: &mut WidgetCache, event: &InputEvent) -> bool {
+        self.window
+            .is_some_and(|window| self.picker.input(cache, window, event))
     }
 
     /// Adds a drawn frame to the window's statistics.
@@ -835,7 +865,7 @@ mod tests {
         );
         assert!(lines.try_recv().is_err(), "the tree waits for a frame");
 
-        let link = Link::default();
+        let mut link = Link::default();
         let mut cache = cache();
 
         link.serve_with(&agent, 7, &mut cache);

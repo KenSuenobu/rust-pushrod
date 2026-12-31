@@ -1847,9 +1847,22 @@ pub fn show(cache: &mut WidgetCache, state: &ChassisState) {
     let ids = state.ids.inspector.chat;
     let chat = &state.assistant.chat;
 
-    // The inspector's own widgets are hidden, so the keyboard can't reach them under the chat.
+    // Over the inspector's own widgets goes the chat, or else the live inspector.  What is under
+    // it is hidden, so the keyboard can't reach it.
+    let live = state.ids.inspector.live.root;
+    let over = if chat.open {
+        Some(ids.root)
+    } else {
+        state.live.is_inspecting().then_some(live)
+    };
+
     for child in cache.children_of(pane).to_vec() {
-        set_hidden(cache, child, (child == ids.root) != chat.open);
+        let shown = match over {
+            Some(over) => child == over,
+            None => child != ids.root && child != live,
+        };
+
+        set_hidden(cache, child, !shown);
     }
 
     let Some(area) = cache.get(pane).map(|pane| pane.get_size()) else {

@@ -5917,6 +5917,13 @@ impl<S> Engine<S> {
     ///
     /// The generated events, in order.
     fn route_one(&mut self, event: InputEvent, mut state: Option<&mut S>) -> Vec<Event> {
+        // While a devtools client picks a widget, the pointer is the client's: the application
+        // doesn't see the click that picks.
+        #[cfg(all(feature = "devtools", debug_assertions))]
+        if self.devtools.pick_input(&mut self.widget_cache, &event) {
+            return Vec::new();
+        }
+
         // Secure event input follows the window's activation, even with window events masked.
         if let InputEvent::FocusChanged(focused) = event {
             self.window_active = focused;

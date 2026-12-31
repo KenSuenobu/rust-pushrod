@@ -63,7 +63,7 @@ impl Widget for Probe {
 
 /// What the client asks the application's thread to do.
 enum Step {
-    /// Click the probe, as a user would.
+    /// Press and release the button on the probe, as a user would.
     Click,
     /// Stop the application.
     Done,
@@ -272,6 +272,17 @@ fn inspect(file: &Path, window: u64, probe: WidgetId, steps: &Sender) {
     assert_eq!(click["window"], json!(window));
     assert_eq!(click["widget"], json!(probe));
 
+    // Pick the probe: the same press now selects it, and the application does not see it.
+    assert_eq!(
+        client.result("pick", window_params.clone())["picking"],
+        json!(true)
+    );
+    steps.post(EventTarget::ApplicationOnly, Step::Click);
+    assert_eq!(
+        client.read().expect("the pick arrives"),
+        json!({ "picked": probe, "window": window })
+    );
+
     // Frame statistics.
     let stats = client.result("stats", window_params.clone());
 
@@ -441,7 +452,10 @@ fn a_client_inspects_and_changes_a_running_application() {
 
     client.join().expect("the client's checks pass");
 
-    assert_eq!(clicks, 1, "the application's own callback still ran");
+    assert_eq!(
+        clicks, 1,
+        "the application's own callback still ran, and only for the click that did not pick"
+    );
     assert_eq!(
         engine.widgets().get(probe).unwrap().get_size(),
         size(80, 20),

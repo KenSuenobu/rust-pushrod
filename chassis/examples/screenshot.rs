@@ -104,6 +104,7 @@
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-tutorial-design.png --tutorial design
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-tutorial-code.png --tutorial code
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-tutorial-run.png --tutorial run
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-live-inspector.png --live-inspector
 //! cargo run -p pushrod-chassis --features web --example screenshot -- chassis-web-kept.png --kept menu
 //! cargo run -p pushrod-chassis --features web --example screenshot -- chassis-web-reminder.png --kept reminder
 //! cargo run -p pushrod-chassis --features web --example screenshot -- chassis-web-sample.png --kept sample
@@ -113,6 +114,7 @@ mod assistant_view;
 mod designing;
 #[cfg(feature = "web")]
 mod kept_view;
+mod live_view;
 mod sample;
 mod sample_data_view;
 mod tutorial;
@@ -331,7 +333,7 @@ fn main() -> ExitCode {
             "usage: screenshot <file.png> [--menu <index>] [--no-inspector] [--code] [--palette] \
              [--new] [--unsaved] [--rename] [--strings] [--string-in-use] [--languages] [--preview-language] [--images] [--icons] [--files] \
              [--name] [--delete] [--orphans] [--output] [--recipes] [--search] \
-             [--dragging] [--layout] [--inserting] [--sample-data] [--from-struct] [--import [file]] [--project-settings] [--flatpak] [--debug-settings] [--open-in-ide] [--event-breakpoint] \
+             [--dragging] [--layout] [--inserting] [--sample-data] [--from-struct] [--import [file]] [--project-settings] [--flatpak] [--debug-settings] [--open-in-ide] [--event-breakpoint] [--live-inspector] \
              [--assistant settings|review|connect|chat|key] [--tutorial create|design|code|run] \
              [--kept menu|reminder]"
         );
@@ -412,6 +414,9 @@ fn main() -> ExitCode {
     } else if has("--event-breakpoint") {
         use_software_drivers();
         render_event_breakpoint(path)
+    } else if has("--live-inspector") {
+        use_software_drivers();
+        live_view::render(path)
     } else if let Some(file) = import {
         use_software_drivers();
         render_import(path, file)

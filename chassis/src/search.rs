@@ -1037,7 +1037,7 @@ fn show_form(state: &mut ChassisState, host: &mut impl CommandHost, form: &str) 
 /// # Returns
 ///
 /// `true` if the form is shown, with the object selected.
-fn go_to_widget(
+pub(crate) fn go_to_widget(
     state: &mut ChassisState,
     host: &mut impl CommandHost,
     form: &str,

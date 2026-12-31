@@ -20,7 +20,7 @@
 use super::WidgetCache;
 use crate::backend::Backend;
 use crate::color::Color;
-use crate::geometry::{Rect, make_rect};
+use crate::geometry::{Point, Rect, make_rect};
 use crate::widget::WidgetId;
 
 /// The thickness of the highlight outline, in pixels.
@@ -89,6 +89,26 @@ impl WidgetCache {
         (0..self.cache.len() as WidgetId)
             .filter(|id| !self.removed.contains(id))
             .collect()
+    }
+
+    /// Finds the `Widget` a person points at: the top-most visible one, enabled or not, and the
+    /// composite itself for one of its parts.
+    ///
+    /// # Arguments
+    ///
+    /// * `at` - The point, in window coordinates.
+    ///
+    /// # Returns
+    ///
+    /// The `Widget`'s ID; the root's when no other `Widget` is there.
+    pub(crate) fn devtools_widget_at(&self, at: Point) -> WidgetId {
+        let mut hit = self.widget_at(at.x, at.y);
+
+        while let Some(owner) = self.owner_of(hit) {
+            hit = owner;
+        }
+
+        hit
     }
 
     /// Draws the highlight outline, if a `Widget` is highlighted and still exists, over
