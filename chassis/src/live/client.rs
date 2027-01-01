@@ -521,6 +521,14 @@ const UNKNOWN_METHOD: &str = "unknown_method";
 const TOO_OLD: &str = "this application's Pushrod can't pick: update pushrod in its Cargo.toml";
 
 /// What a refusal of `snapshot` or `restore` says when the application's Pushrod has neither.
+/// The code of the refusal the worker makes itself when the application does not answer in time.
+const TIMED_OUT: &str = "timed_out";
+
+/// How long a rebuild waits for the running application's snapshot before it stops it anyway:
+/// a hung handler or a breakpoint cannot answer.
+const SNAPSHOT_WAIT: Duration = Duration::from_secs(5);
+
+/// What a refusal of `snapshot` or `restore` says when the application's Pushrod has neither.
 const NO_SNAPSHOT: &str =
     "the application's Pushrod has no fast restart: build it with a newer Pushrod";
 
@@ -568,6 +576,8 @@ struct Worker {
     events: VecDeque<String>,
     /// The folder of the connection file, where a Live reload writes the edited file.
     folder: PathBuf,
+    /// When a reply stops being awaited; `None` waits for as long as the application lives.
+    deadline: Option<Instant>,
 }
 
 impl Worker {
@@ -597,6 +607,7 @@ impl Worker {
             properties: None,
             events: VecDeque::new(),
             folder: PathBuf::new(),
+            deadline: None,
         }
     }
 
@@ -681,7 +692,24 @@ impl Worker {
         self.output.flush()?;
 
         loop {
-            match self.messages.recv().map_err(|_| Failure::Ended)? {
+            let next = match self.deadline {
+                None => self.messages.recv().map_err(|_| Failure::Ended)?,
+                Some(deadline) => match self
+                    .messages
+                    .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+                {
+                    Ok(message) => message,
+                    Err(RecvTimeoutError::Timeout) => {
+                        return Err(Failure::Refused {
+                            code: TIMED_OUT.to_string(),
+                            message: "the application did not answer in time".to_string(),
+                        });
+                    }
+                    Err(RecvTimeoutError::Disconnected) => return Err(Failure::Ended),
+                },
+            };
+
+            match next {
                 Message::Closed | Message::Stop => return Err(Failure::Ended),
                 Message::Line(line) => {
                     let Ok(mut reply) = serde_json::from_str::<Value>(&line) else {
@@ -932,28 +960,40 @@ impl Worker {
     ///
     /// [`Failure::Ended`] when nobody answers.  A refusal is posted, not returned.
     fn snapshot(&mut self) -> Result<(), Failure> {
+        self.deadline = Some(Instant::now() + SNAPSHOT_WAIT);
+
+        let outcome = self.snapshots();
+
+        self.deadline = None;
+
+        match outcome {
+            Ok(snapshots) => self
+                .post
+                .event(LiveEvent::Snapshot(Ok(Value::Array(snapshots)))),
+            Err(Failure::Refused { code, message }) => {
+                let reason = if code == UNKNOWN_METHOD {
+                    NO_SNAPSHOT.to_string()
+                } else {
+                    message
+                };
+
+                self.post.event(LiveEvent::Snapshot(Err(reason)));
+            }
+            Err(ended) => return Err(ended),
+        }
+
+        Ok(())
+    }
+
+    /// Asks each window for its snapshot, within [`SNAPSHOT_WAIT`] in all.
+    fn snapshots(&mut self) -> Result<Vec<Value>, Failure> {
         let mut snapshots = Vec::new();
 
         for window in self.windows()? {
-            match self.ask("snapshot", json!({ "window": window })) {
-                Ok(snapshot) => snapshots.push(snapshot),
-                Err(Failure::Refused { code, message }) => {
-                    let reason = if code == UNKNOWN_METHOD {
-                        NO_SNAPSHOT.to_string()
-                    } else {
-                        message
-                    };
-
-                    self.post.event(LiveEvent::Snapshot(Err(reason)));
-                    return Ok(());
-                }
-                Err(ended) => return Err(ended),
-            }
+            snapshots.push(self.ask("snapshot", json!({ "window": window }))?);
         }
 
-        self.post
-            .event(LiveEvent::Snapshot(Ok(Value::Array(snapshots))));
-        Ok(())
+        Ok(snapshots)
     }
 
     /// Gives each window the snapshot its number in the order of the windows had, and posts

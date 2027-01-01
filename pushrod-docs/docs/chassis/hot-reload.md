@@ -140,7 +140,7 @@ sequenceDiagram
     New-->>C: what was restored
 ```
 
-The snapshot is by name: a widget is found again by the name it has in the designer, so a widget without a name is not restored. Your application still opens the form its own code opens; fast restart puts the window, the focus, and the values back on it. If the build fails, the snapshot waits, and the next build that runs gets it.
+The snapshot is by name: a widget is found again by the name it has in the designer, so a widget without a name is not restored. Your application still opens the form its own code opens; fast restart puts the window, the focus, and the values back on it. If the running application does not answer within five seconds (a hung handler, or a stop at a breakpoint), Chassis stops it anyway and rebuilds without a snapshot. If the build fails, the snapshot waits, and the next build that runs gets it.
 
 An application whose Pushrod is older than fast restart says so in the status bar, and starts as it always did. Fast restart needs the devtools agent, as reloading does.
 
