@@ -3898,6 +3898,52 @@ impl<S> Engine<S> {
             .collect()
     }
 
+    /// Returns the forms loaded in the window that are still in it.
+    ///
+    /// # Returns
+    ///
+    /// The forms, in the order they were loaded.
+    #[cfg(all(feature = "devtools", debug_assertions))]
+    pub(crate) fn live_forms(&self) -> Vec<&crate::form::reload::LoadedForm> {
+        self.forms
+            .iter()
+            .filter(|form| self.widget_cache.get(form.root()).is_some())
+            .collect()
+    }
+
+    /// Returns the window's widget tree, to read.
+    ///
+    /// # Returns
+    ///
+    /// The [`WidgetCache`] holding every `Widget` in the window.
+    #[cfg(all(feature = "devtools", debug_assertions))]
+    pub(crate) fn widgets_ref(&self) -> &WidgetCache {
+        &self.widget_cache
+    }
+
+    /// Returns where the window is, as the backend last said, or where a restore is about to
+    /// put it.
+    ///
+    /// # Returns
+    ///
+    /// The placement, or `None` if the backend cannot tell.
+    #[cfg(all(feature = "devtools", debug_assertions))]
+    pub(crate) fn window_now(&self) -> Option<crate::state::WindowPlacement> {
+        self.layout_state.current_window()
+    }
+
+    /// Has the window moved and resized to a placement, when the next frame is drawn.  A saved
+    /// state file does not put the window anywhere else afterward.
+    ///
+    /// # Arguments
+    ///
+    /// * `placement` - Where the window goes.
+    #[cfg(all(feature = "devtools", debug_assertions))]
+    pub(crate) fn place_window_later(&mut self, placement: crate::state::WindowPlacement) {
+        self.layout_state.pending_window = Some(placement);
+        self.layout_state.window_restored = true;
+    }
+
     /// Reloads several forms from one file, all or none: every form is prepared before any is
     /// changed.  See [`reload_form`](Engine::reload_form).
     ///

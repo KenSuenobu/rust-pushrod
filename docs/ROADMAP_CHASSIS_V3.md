@@ -478,6 +478,8 @@ status: ⟳ Reloaded main_form in 38 ms        |  ⚠ Rebuild needed: on_save_cl
 
 *Issue [#824](https://github.com/KenSuenobu/rust-pushrod/issues/824) `chassis: [11.4] Fast restart: rebuild and return to the same form` · Chassis v3, phase V3.1 (Debug, reload, and targets)*
 
+**Status:** done (#824). `chassis/src/build/restart.rs`: **Rebuild** (11.3) first sends the running app `snapshot` (`Request::Snapshot`), and stops it when the answer arrives; the next app to connect is sent `restore` (`Request::Restore`), and the status bar says `Restored 1 form, 2 values, window, focus`. In the app, `src/devtools/snapshot.rs` answers both: the forms open, the window's placement, the focused named widget, and the named widgets' value properties (`text`, `value`, `checked`, `selected`, `selected_index`) that differ from the form file; a restore skips what no longer matches. The opt-out is `fast_restart` under `hot_reload` in `settings.json` (on by default), the **Fast restart** check box of **Run ▸ Debug Settings…**. Tests: `tests/devtools.rs`, `chassis/tests/hot_reload.rs`, `chassis/tests/debug_configurations.rs`. Docs: `pushrod-docs/docs/chassis/hot-reload.md`.
+
 **Problem Statement.** A rebuild that drops the developer back at the start screen costs more than the build itself.
 
 **Solution / Scope.**

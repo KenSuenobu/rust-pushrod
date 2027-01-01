@@ -92,6 +92,13 @@ fn start_agent(asked: Arc<Mutex<Vec<(String, Value)>>>, target: &Path) {
 
                     json!({ "forms": forms })
                 }
+                "snapshot" => json!({
+                    "forms": [FORM],
+                    "window": { "x": 120, "y": 80, "w": 640, "h": 480, "maximized": false, "display": 0 },
+                    "focus": { "form": FORM, "name": "OkButton" },
+                    "values": [],
+                }),
+                "restore" => json!({ "forms": [FORM], "values": 1, "window": true, "focus": true }),
                 _ => json!({}),
             };
 
@@ -237,6 +244,17 @@ impl Window {
             .unwrap()
             .iter()
             .filter(|(method, _)| method == "reload_form")
+            .map(|(_, params)| params.clone())
+            .collect()
+    }
+
+    /// Returns the parameters of every request of a method the agent was asked.
+    fn requests(&self, wanted: &str) -> Vec<Value> {
+        self.asked
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(method, _)| method == wanted)
             .map(|(_, params)| params.clone())
             .collect()
     }
@@ -428,4 +446,77 @@ fn live_sends_every_edit_and_can_be_turned_off() {
         1,
         "an edit waits for the save again"
     );
+}
+
+/// Makes the rebuild's build fail at once, and clicks **Rebuild**.
+fn click_rebuild(window: &mut Window) {
+    window.state.build.cargo = PathBuf::from("/nonexistent/cargo");
+
+    let field = hot_reload::button(window.engine.widgets(), &window.state).expect("the field");
+
+    window.click(field);
+}
+
+/// Adds a handler so that the next save needs a rebuild.
+fn need_rebuild(window: &mut Window) {
+    insert_handler_stub(
+        window.state.project.as_mut().unwrap(),
+        FORM,
+        "pub fn on_ok_button_clicked(_state: &mut AppState, _ui: &mut Ui<'_, AppState>) {}\n",
+    )
+    .unwrap();
+    window.edit_text("Send");
+    window.run(Command::Save);
+}
+
+#[test]
+fn a_rebuild_takes_a_snapshot_and_the_next_application_gets_it_back() {
+    let mut window = Window::open(Trigger::OnSave);
+
+    need_rebuild(&mut window);
+    click_rebuild(&mut window);
+    assert_eq!(window.state.message, "Rebuilding…");
+
+    // The application is stopped once its snapshot has come.
+    window.wait("the snapshot", |w| w.state.hot_reload.restart.is_waiting());
+    assert_eq!(window.requests("snapshot").len(), 1);
+    assert!(window.requests("restore").is_empty());
+
+    window.post(BuildEvent::Finished(Outcome::Stopped));
+
+    // The rebuilt application connects, and is given what the old one had.
+    start_agent(window.asked.clone(), &window.target.clone());
+    window.post(BuildEvent::Launched);
+    window.post(BuildEvent::Started {
+        program: window.target.join("debug/contacts"),
+        pid: PID,
+    });
+    window.wait("the restore", |w| !w.requests("restore").is_empty());
+
+    let restores = window.requests("restore");
+
+    assert_eq!(restores.len(), 1);
+    assert_eq!(restores[0]["snapshot"]["forms"][0], json!(FORM));
+    assert_eq!(restores[0]["snapshot"]["window"]["x"], json!(120));
+    assert_eq!(restores[0]["snapshot"]["focus"]["name"], json!("OkButton"));
+    window.wait("the status", |w| w.state.message.starts_with("Restored"));
+    assert_eq!(
+        window.state.message,
+        "Restored 1 form, 1 value, window, focus"
+    );
+    assert!(!window.state.hot_reload.restart.is_waiting());
+}
+
+#[test]
+fn with_fast_restart_off_a_rebuild_takes_no_snapshot() {
+    let mut window = Window::open(Trigger::OnSave);
+
+    window.state.settings.hot_reload.fast_restart = false;
+    need_rebuild(&mut window);
+    click_rebuild(&mut window);
+    assert_eq!(window.state.message, "Rebuilding…");
+    window.post(BuildEvent::Finished(Outcome::Stopped));
+
+    assert!(window.requests("snapshot").is_empty());
+    assert!(!window.state.hot_reload.restart.is_waiting());
 }

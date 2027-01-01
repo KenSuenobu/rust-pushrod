@@ -837,11 +837,14 @@ fn the_hot_reload_choices_are_saved_with_the_workspace_and_survive_a_restart() {
 
     window.click(ids.trigger[2]);
     window.click(ids.rebuild);
+    // Fast restart starts on: the click turns it off.
+    window.click(ids.restart);
     window.click(ids.ok);
 
     let chosen = HotReloadSettings {
         trigger: Trigger::Live,
         rebuild_automatically: true,
+        fast_restart: false,
     };
 
     assert_eq!(window.state.settings.hot_reload, chosen);

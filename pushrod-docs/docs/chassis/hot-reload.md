@@ -115,6 +115,35 @@ flowchart TD
 
 Only an application built with the [devtools agent](./debugging.md#the-devtools-agent) can be reloaded: **Run** builds every project Chassis made with it, and a project made before the agent runs as before, with nothing sent. An application whose Pushrod is older than reloading says so in the status bar: `Hot reload failed: this application's Pushrod can't reload forms: update pushrod in its Cargo.toml`.
 
+### Fast restart
+
+A rebuild would drop you back at the start screen. With fast restart, Chassis asks the running application for a snapshot before it stops it:
+
+- the forms that are open,
+- the window's position and size,
+- the widget that has the focus, and
+- the values of the named widgets that you changed: the text of a field, a slider's value, whether a box is checked.
+
+Once the new build runs, Chassis gives the snapshot to it, and the application puts back what still matches. The status bar says what came back: `Restored 1 form, 2 values, window, focus`. A form that is gone, a widget that was renamed, or a value the widget refuses is left as the new build made it.
+
+```mermaid
+sequenceDiagram
+    participant C as Chassis
+    participant Old as Running application
+    participant New as Rebuilt application
+    C->>Old: snapshot
+    Old-->>C: forms, window, focus, values
+    C->>Old: Stop
+    C->>C: Build and run
+    New-->>C: connected
+    C->>New: restore
+    New-->>C: what was restored
+```
+
+The snapshot is by name: a widget is found again by the name it has in the designer, so a widget without a name is not restored. Your application still opens the form its own code opens; fast restart puts the window, the focus, and the values back on it. If the build fails, the snapshot waits, and the next build that runs gets it.
+
+An application whose Pushrod is older than fast restart says so in the status bar, and starts as it always did. Fast restart needs the devtools agent, as reloading does.
+
 ### Settings
 
 **Choose Run ▸ Debug Settings…**. Its **Hot reload** group has:
@@ -125,11 +154,12 @@ Only an application built with the [devtools agent](./debugging.md#the-devtools-
 | **Send changes: On save** | The project goes to the application each time you save it. The default. |
 | **Send changes: Live** | Every edit in the designer goes to the application as you make it, as well as each save; the project on disk stays as it was until you save. Choose **On save** or **Off** to stop. |
 | **Rebuild automatically when needed** | A change that needs a rebuild stops, builds, and runs the application at once, without waiting for **Rebuild**. Off by default. |
+| **Fast restart: return to the same form after a rebuild** | A rebuild brings the application back to where it was. On by default; turn it off for an application that must start clean. |
 
 The settings are yours, not the project's: they are kept with Chassis's [workspace settings](./overview.md#workspace-settings), under `hot_reload`, and survive a restart of Chassis.
 
 ```json
-"hot_reload": { "trigger": "live", "rebuild_automatically": false }
+"hot_reload": { "trigger": "live", "rebuild_automatically": false, "fast_restart": true }
 ```
 
 With **Live**, Chassis writes the edited resource file to `target/chassis/live.prsc`, next to the agent's connection file, and has the application read it. A save sends the project's own resource file.

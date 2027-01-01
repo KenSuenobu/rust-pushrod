@@ -19,18 +19,22 @@
 
 use super::Client;
 use super::protocol::{self, Failure};
+use super::snapshot;
 use crate::engine::Engine;
 use crate::form::FormFile;
 use crate::form::reload::{FormReload, ReloadedWidget};
 use serde_json::{Value, json};
 use std::sync::Arc;
 
-/// A `reload_form` request, waiting for the engine of its window.
+/// A request that needs the whole engine (`reload_form`, `snapshot`, or `restore`), waiting for
+/// the engine of its window.
 pub(crate) struct Reload {
     /// Who asked, and gets the reply.
     client: Arc<Client>,
     /// The request's ID.
     id: Value,
+    /// The request's method.
+    method: String,
     /// The request's parameters.
     params: Value,
 }
@@ -42,13 +46,19 @@ impl Reload {
     ///
     /// * `client` - Who asked.
     /// * `id` - The request's ID.
+    /// * `method` - The request's method.
     /// * `params` - The request's parameters.
     ///
     /// # Returns
     ///
     /// The request.
-    pub(super) fn new(client: Arc<Client>, id: Value, params: Value) -> Self {
-        Self { client, id, params }
+    pub(super) fn new(client: Arc<Client>, id: Value, method: String, params: Value) -> Self {
+        Self {
+            client,
+            id,
+            method,
+            params,
+        }
     }
 
     /// Reloads the forms and sends the client the reply.
@@ -57,7 +67,11 @@ impl Reload {
     ///
     /// * `engine` - The engine of the request's window.
     pub(crate) fn answer<S>(self, engine: &mut Engine<S>) {
-        let outcome = reload(engine, &self.params);
+        let outcome = match self.method.as_str() {
+            "snapshot" => snapshot::snapshot(engine),
+            "restore" => snapshot::restore(engine, &self.params),
+            _ => reload(engine, &self.params),
+        };
 
         self.client.send(protocol::reply(&self.id, outcome));
     }

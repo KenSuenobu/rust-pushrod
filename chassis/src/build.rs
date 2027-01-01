@@ -98,6 +98,7 @@ use crate::project::run::RunSettings;
 
 pub mod backend;
 pub mod errors;
+pub mod restart;
 
 use backend::Backend;
 use errors::CompileError;

@@ -36,7 +36,8 @@
 //!    │    └── message      Text         what is wrong, a suggestion, or that Git ignores them
 //!    ├── hot reload  GroupBox     "Hot reload"
 //!    │    ├── trigger      Panel        Off, On save, or Live: one RadioButton each
-//!    │    └── rebuild      CheckBox     rebuild automatically when needed
+//!    │    ├── rebuild      CheckBox     rebuild automatically when needed
+//!    │    └── restart      CheckBox     fast restart: come back to the same form after a rebuild
 //!    ├── share       Button       Share with Git (shown while Git ignores the configurations)
 //!    ├── ok          Button       OK      (Return)
 //!    └── cancel      Button       Cancel  (Escape)
@@ -84,7 +85,7 @@ use crate::project::vcs;
 pub const DIALOG_W: u32 = 540;
 
 /// The dialog's height, in pixels.
-pub const DIALOG_H: u32 = 652;
+pub const DIALOG_H: u32 = 672;
 
 /// The space around the dialog's contents, in pixels.
 const INSET: i32 = 16;
@@ -112,6 +113,9 @@ pub const INTELLIJ_LABEL: &str = "RustRover (.idea/runConfigurations)";
 
 /// The label of the choice to rebuild the running application when a change needs it.
 pub const REBUILD_LABEL: &str = "Rebuild automatically when needed";
+
+/// The label of the choice to come back to the same form, window, and values after a rebuild.
+pub const RESTART_LABEL: &str = "Fast restart: return to the same form after a rebuild";
 
 /// What the dialog says when Git ignores the run configurations.
 pub const IGNORED_MESSAGE: &str =
@@ -153,6 +157,8 @@ pub struct DebugSettingsIds {
     pub trigger: [WidgetId; 3],
     /// Whether a change that needs it rebuilds the running application at once.
     pub rebuild: WidgetId,
+    /// Whether a rebuild brings the application back to where it was.
+    pub restart: WidgetId,
     /// What is wrong, a suggestion, or that Git ignores the run configurations.
     pub message: WidgetId,
     /// **Share with Git**, shown while Git ignores the run configurations.
@@ -388,7 +394,7 @@ pub fn build<S: 'static>(engine: &mut Engine<S>) -> DebugSettingsIds {
 
     let message = engine.add_child_widget(debugging, message);
 
-    let mut hot_reload = GroupBox::new("Hot reload").at(INSET, 508).size(width, 84);
+    let mut hot_reload = GroupBox::new("Hot reload").at(INSET, 508).size(width, 104);
 
     hot_reload.set_color(Color::WHITE);
 
@@ -420,6 +426,12 @@ pub fn build<S: 'static>(engine: &mut Engine<S>) -> DebugSettingsIds {
         hot_reload,
         REBUILD_LABEL,
         Rect::new(FIELD_X, 52, field_w, 20),
+    );
+    let restart = add_check(
+        engine,
+        hot_reload,
+        RESTART_LABEL,
+        Rect::new(FIELD_X, 72, field_w, 20),
     );
 
     let ok_x = DIALOG_W as i32 - INSET - 2 * BUTTON.0 as i32 - 8;
@@ -470,6 +482,7 @@ pub fn build<S: 'static>(engine: &mut Engine<S>) -> DebugSettingsIds {
         codelldb,
         trigger,
         rebuild,
+        restart,
         message,
         share,
         ok,
@@ -650,6 +663,7 @@ fn chosen_hot_reload(cache: &WidgetCache, ids: &DebugSettingsIds) -> HotReloadSe
     HotReloadSettings {
         trigger,
         rebuild_automatically: is_checked(cache, ids.rebuild),
+        fast_restart: is_checked(cache, ids.restart),
     }
 }
 
@@ -791,6 +805,7 @@ pub fn open(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
         (ids.vscode, debugging.vscode),
         (ids.intellij, debugging.intellij),
         (ids.rebuild, hot_reload.rebuild_automatically),
+        (ids.restart, hot_reload.fast_restart),
     ] {
         if let Some(check) = ui.widgets().get_as_mut::<CheckBox>(id) {
             check.set_checked(checked);

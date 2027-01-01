@@ -57,6 +57,7 @@ use serde_json::{Value, json};
 
 use super::hot_reload::{LIVE_FILE, ReloadSource, Reloaded};
 use super::protocol::{self, LiveWindow, Target, WindowStats};
+use crate::build::restart::Restored;
 
 /// The version of the agent's protocol this client speaks.
 const PROTOCOL: u32 = 1;
@@ -143,6 +144,11 @@ pub enum Request {
     /// Swap a changed resource file's forms into the application's windows.  Of several waiting
     /// in a row, only the last is sent.
     Reload(ReloadSource),
+    /// Ask every window of the application for a snapshot of its forms, window, focus, and field
+    /// values, before a rebuild stops it.
+    Snapshot,
+    /// Give a snapshot ([`LiveEvent::Snapshot`]) to the rebuilt application's windows.
+    Restore(Value),
 }
 
 /// What the worker tells the window.
@@ -175,6 +181,11 @@ pub enum LiveEvent {
     Events(Target, Vec<String>),
     /// The application answered a [`Request::Reload`]: what it reloaded, or why it did not.
     Reloaded(Result<Reloaded, String>),
+    /// The application answered a [`Request::Snapshot`]: one snapshot for each window, or why it
+    /// gave none.
+    Snapshot(Result<Value, String>),
+    /// The application answered a [`Request::Restore`]: what it put back, or why it did not.
+    Restored(Result<Restored, String>),
     /// The connection ended.
     Closed,
 }
@@ -508,6 +519,10 @@ const UNKNOWN_METHOD: &str = "unknown_method";
 
 /// What the person is told when the application's Pushrod is older than picking.
 const TOO_OLD: &str = "this application's Pushrod can't pick: update pushrod in its Cargo.toml";
+
+/// What a refusal of `snapshot` or `restore` says when the application's Pushrod has neither.
+const NO_SNAPSHOT: &str =
+    "the application's Pushrod has no fast restart: build it with a newer Pushrod";
 
 /// What the person is told when the application's Pushrod is older than reloading forms.
 const NO_RELOAD: &str =
@@ -906,7 +921,80 @@ impl Worker {
 
                 self.reload(source)
             }
+            Request::Snapshot => self.snapshot(),
+            Request::Restore(snapshot) => self.restore(&snapshot),
         }
+    }
+
+    /// Asks every window for a snapshot, and posts them, in the order of the windows.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure::Ended`] when nobody answers.  A refusal is posted, not returned.
+    fn snapshot(&mut self) -> Result<(), Failure> {
+        let mut snapshots = Vec::new();
+
+        for window in self.windows()? {
+            match self.ask("snapshot", json!({ "window": window })) {
+                Ok(snapshot) => snapshots.push(snapshot),
+                Err(Failure::Refused { code, message }) => {
+                    let reason = if code == UNKNOWN_METHOD {
+                        NO_SNAPSHOT.to_string()
+                    } else {
+                        message
+                    };
+
+                    self.post.event(LiveEvent::Snapshot(Err(reason)));
+                    return Ok(());
+                }
+                Err(ended) => return Err(ended),
+            }
+        }
+
+        self.post
+            .event(LiveEvent::Snapshot(Ok(Value::Array(snapshots))));
+        Ok(())
+    }
+
+    /// Gives each window the snapshot its number in the order of the windows had, and posts
+    /// what they restored.  A window the last run did not have gets none.
+    ///
+    /// # Arguments
+    ///
+    /// * `snapshots` - The snapshots [`snapshot`](Worker::snapshot) posted.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure::Ended`] when nobody answers.  A refusal is posted, not returned.
+    fn restore(&mut self, snapshots: &Value) -> Result<(), Failure> {
+        let windows = self.windows()?;
+        let mut answers = Vec::new();
+
+        for (window, snapshot) in windows
+            .into_iter()
+            .zip(snapshots.as_array().into_iter().flatten())
+        {
+            match self.ask("restore", json!({ "window": window, "snapshot": snapshot })) {
+                Ok(answer) => answers.push(answer),
+                Err(Failure::Refused { code, message }) => {
+                    let reason = if code == UNKNOWN_METHOD {
+                        NO_SNAPSHOT.to_string()
+                    } else {
+                        message
+                    };
+
+                    self.post.event(LiveEvent::Restored(Err(reason)));
+                    return Ok(());
+                }
+                Err(ended) => return Err(ended),
+            }
+        }
+
+        self.post
+            .event(LiveEvent::Restored(Ok(Restored::of(&answers))));
+        // The widgets changed: post the trees again.
+        self.trees = None;
+        Ok(())
     }
 
     /// Passes over the reloads waiting behind one, as the last has every change.

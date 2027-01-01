@@ -714,7 +714,7 @@ Added 2026-12-20: the Chassis v3 roadmap, in its five phases, with Pushrod's com
 | 362 | ✅ [#821](https://github.com/KenSuenobu/rust-pushrod/issues/821) | 11.1 · `chassis` | N | S | Development resource loading: read the resource file from disk in debug builds |
 | 363 | ✅ [#822](https://github.com/KenSuenobu/rust-pushrod/issues/822) | 11.2 · `pushrod` | N | L | Reload a form in place, keeping widget state |
 | 364 | ✅ [#823](https://github.com/KenSuenobu/rust-pushrod/issues/823) | 11.3 · `chassis` | N | M | Save to the running app: hot reload from Chassis |
-| 365 | ⬜ [#824](https://github.com/KenSuenobu/rust-pushrod/issues/824) | 11.4 · `chassis` | Y | M | Fast restart: rebuild and return to the same form |
+| 365 | ✅ [#824](https://github.com/KenSuenobu/rust-pushrod/issues/824) | 11.4 · `chassis` | Y | M | Fast restart: rebuild and return to the same form |
 | 366 | ⬜ [#858](https://github.com/KenSuenobu/rust-pushrod/issues/858) | 18.1 · `chassis` | Y | S | Target catalog: the platforms SDL supports, per backend |
 | 367 | ⬜ [#859](https://github.com/KenSuenobu/rust-pushrod/issues/859) | 18.2 · `chassis` | Y | S | Project targets: choose where the application runs |
 | 368 | ⬜ [#860](https://github.com/KenSuenobu/rust-pushrod/issues/860) | 18.3 · `chassis` | Y | M | Toolchain doctor |
@@ -6824,8 +6824,8 @@ The third release, in the five phases of [the Chassis v3 roadmap](ROADMAP_CHASSI
 
 **Show on video:**
 
-- [ ] After a rebuild, the app reopens on the same form, at the same window position, with field values restored
-- [ ] The setting turns it off
+- [x] After a rebuild, the app reopens on the same form, at the same window position, with field values restored
+- [x] The setting turns it off
 
 ### Step 366: Target catalog: the platforms SDL supports, per backend
 

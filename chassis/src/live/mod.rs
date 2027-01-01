@@ -207,7 +207,11 @@ impl LiveState {
     }
 
     /// Asks something of the application, if one runs.
-    fn ask(&self, request: Request) {
+    ///
+    /// # Arguments
+    ///
+    /// * `request` - What to ask.
+    pub(crate) fn ask(&self, request: Request) {
         if let Some(link) = &self.link {
             link.ask(request);
         }
@@ -310,6 +314,7 @@ pub fn handle(state: &mut ChassisState, ui: &mut Ui<ChassisState>, message: &Liv
     match &message.event {
         LiveEvent::Connected => {
             state.live.connected = true;
+            crate::build::restart::connected(state);
             show(ui.widgets(), state);
             app::refresh(ui, state);
         }
@@ -367,6 +372,10 @@ pub fn handle(state: &mut ChassisState, ui: &mut Ui<ChassisState>, message: &Liv
             }
         }
         LiveEvent::Reloaded(outcome) => hot_reload::receive(state, ui.widgets(), outcome),
+        LiveEvent::Snapshot(outcome) => crate::build::restart::received(state, outcome),
+        LiveEvent::Restored(outcome) => {
+            crate::build::restart::restored(state, ui.widgets(), outcome)
+        }
         LiveEvent::Closed => ended(state, ui),
     }
 }
