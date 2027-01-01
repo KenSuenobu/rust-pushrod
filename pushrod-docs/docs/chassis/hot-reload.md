@@ -1,7 +1,7 @@
 ---
 sidebar_position: 7.75
 title: Hot reload
-description: A debug build of your application reads its resource file from disk, so a form you change in Chassis reaches the running program without a rebuild. Release builds embed the file.
+description: A debug build of your application reads its resource file from disk, and its devtools agent swaps a changed form into the running window, keeping what you typed. Release builds embed the file.
 ---
 
 # Hot reload
@@ -51,6 +51,34 @@ PUSHROD_RESOURCES=/home/user/forms/contacts.prsc cargo run
 
 Only projects Chassis generates from now on have `resource_file`. Change an older project by hand, or have Chassis regenerate `src/generated/`, and replace `FormFile::from_bytes(RESOURCES)` with a call to `Resources::load_dev`.
 
+## Reloading a form while the application runs
+
+The running application can also take a changed form without a restart. Its [devtools agent](./debugging.md#the-devtools-agent) answers `reload_form`: it builds the changed form, and swaps it into the window in place.
+
+```mermaid
+sequenceDiagram
+  participant T as Tool (Chassis)
+  participant A as Application (devtools agent)
+  T->>A: reload_form {path or bytes}
+  A->>A: Build the whole new form
+  alt the file loads
+    A->>A: Match widgets by name, then by number
+    A-->>T: kept, added, removed, unbound events
+  else the file is broken
+    A-->>T: reload_failed (nothing changed)
+  end
+```
+
+| In the new form, a widget is | In the running application |
+|---|---|
+| Still there (same ID symbol name, or same object number, and same type) | Kept: what you typed, the checked state, the selection, the scroll position, the focus, and its handlers stay. Only what you changed in the form is applied, such as a label's text or a layout's spacing. |
+| New | Added. It has no handlers until the application is rebuilt, unless a widget of that name was there before: then it gets that widget's handlers back. |
+| Gone | Removed. If it had the keyboard focus, the focus moves to the next widget of the form. |
+
+A form file that can't be loaded changes nothing: the application keeps showing the form it has, and the reply says what is wrong.
+
+The reply lists the widgets kept, added, and removed, and the events of new widgets that have no handler yet. The messages are described in [Devtools](../guides/devtools.md#reload-a-form), and the same reload is there for your own code as [`Engine::reload_form`](../forms/loading-forms.md#reload-a-form-in-place).
+
 ## Planned
 
-Watching the file while the application runs (so it reloads a form without a restart) and saving to the running application from Chassis come with the next hot reload tickets.
+Chassis does not send `reload_form` itself yet: saving a form to the running application, and offering a rebuild when a new widget needs a handler, come with the next hot reload ticket.

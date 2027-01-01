@@ -17,7 +17,8 @@
 //!
 //! **Development only.**  The agent lets a tool on the same computer, such as Chassis, look into
 //! the running application: its widget tree, its widgets' properties, its events, and its frame
-//! statistics.  It can also change a property and outline a widget.
+//! statistics.  It can also change a property, outline a widget, and swap a changed form into
+//! the window.
 //!
 //! The module exists only with the `devtools` feature **and** in a build with debug assertions
 //! (`cargo build`).  A release build has none of this code, whether the feature is on or not, so
@@ -79,13 +80,13 @@
 //! | `highlight` | `widget` (or `null`) | `highlighted` |
 //! | `pick` | `enabled` (optional) | `picking` |
 //! | `repaint_overlay` | `enabled` (optional) | `enabled` |
-//! | `reload_form` | | refused with `not_implemented` in this version |
+//! | `reload_form` | `bytes` (base64) or `path`, `form` (optional) | `forms`: each with `form`, `kept`, `added`, `removed`, `unbound_events` |
 //!
 //! Every method but `hello` takes an optional `window`, the ID of one of the `windows` that
 //! `hello` lists; without it the request goes to the first window.  A request before a `hello`
 //! with the right token is refused with `unauthorized`.  The other error codes are
 //! `invalid_request`, `unknown_method`, `unsupported_version`, `unknown_window`,
-//! `unknown_widget`, `invalid_property`, and `not_implemented`.
+//! `unknown_widget`, `invalid_property`, and `reload_failed`.
 //!
 //! After `subscribe_events`, the agent also sends a line for each event of the engine's event
 //! stream, in every window (only the kinds listed in `kinds`, when given):
@@ -107,6 +108,16 @@
 //! that asked to be repainted), and `repainted`, how many it painted with those that share a
 //! texture with them.  `repaint_overlay` makes every invalidated `Widget` flash with a dithered
 //! outline for 250 ms, until it is turned off or the client that turned it on goes away.
+//!
+//! `reload_form` swaps a changed form file into the window, as `Engine::reload_form` does: a
+//! `Widget` the new file still has stays, with what the user typed into it, and only what the
+//! file changed is applied.  The file comes as `bytes`, in base64, or as `path`, a file the
+//! application reads; a request line holds at most 1 MiB, so a larger file needs `path`.  With
+//! `form`, that one form is reloaded; without it, every form loaded in the window that the file
+//! has.  The reply lists, for each form, the `Widget`s `kept`, `added`, and `removed` (each
+//! with `id` and `name`), and the `unbound_events` of added `Widget`s that no callback is
+//! registered for (each with `widget`, `name`, and `event`).  A file that cannot be loaded is
+//! refused with `reload_failed`, and the window is unchanged.
 //!
 //! # Threads
 //!
@@ -130,6 +141,7 @@
 mod inspect;
 mod pick;
 mod protocol;
+mod reload;
 mod transport;
 
 use crate::backend::Waker;
@@ -140,7 +152,9 @@ use crate::window::WindowId;
 use inspect::FrameTimes;
 use pick::Picker;
 use protocol::{Call, Failure};
+pub(crate) use reload::Reload;
 use serde_json::{Value, json};
+use std::collections::VecDeque;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak, mpsc};
 use std::time::Duration;
@@ -620,6 +634,9 @@ pub(crate) struct Link {
     /// The client that turned the repaint overlay on.  Weak, so the overlay goes when the client
     /// disconnects.
     overlay: Option<Weak<Client>>,
+    /// The requests taken from the agent and not answered yet: those behind a `reload_form`
+    /// the engine is answering.
+    waiting: VecDeque<Request>,
 }
 
 impl Link {
@@ -656,13 +673,21 @@ impl Link {
     /// Answers the requests waiting for this window.  The engine calls it between frames, on the
     /// UI thread, before it draws: a changed property is painted in the frame that follows.
     ///
+    /// A `reload_form` needs the whole engine, not only its widget tree: answering stops there,
+    /// and goes on, in order, when the engine calls again after it answered the reload.
+    ///
     /// # Arguments
     ///
     /// * `cache` - The window's widget tree.
-    pub(crate) fn serve(&mut self, cache: &mut WidgetCache) {
-        if let Some((agent, window)) = self.register() {
-            self.serve_with(agent, window, cache);
-        }
+    ///
+    /// # Returns
+    ///
+    /// A `reload_form` request for the engine to answer before it calls again, or `None` once
+    /// every request is answered.
+    pub(crate) fn serve(&mut self, cache: &mut WidgetCache) -> Option<Reload> {
+        let (agent, window) = self.register()?;
+
+        self.serve_with(agent, window, cache)
     }
 
     /// Answers the requests an agent holds for a window.
@@ -672,7 +697,16 @@ impl Link {
     /// * `agent` - The agent.
     /// * `window` - The window's number.
     /// * `cache` - The window's widget tree.
-    fn serve_with(&mut self, agent: &Agent, window: u64, cache: &mut WidgetCache) {
+    ///
+    /// # Returns
+    ///
+    /// The next `reload_form` request, as [`serve`](Link::serve) describes.
+    fn serve_with(
+        &mut self,
+        agent: &Agent,
+        window: u64,
+        cache: &mut WidgetCache,
+    ) -> Option<Reload> {
         if self
             .overlay
             .as_ref()
@@ -682,8 +716,19 @@ impl Link {
             cache.set_devtools_overlay(false);
         }
 
-        for request in agent.take(window) {
+        self.waiting.extend(agent.take(window));
+
+        while let Some(request) = self.waiting.pop_front() {
             let Call { id, method, params } = &request.call;
+
+            if method == "reload_form" {
+                return Some(Reload::new(
+                    request.client.clone(),
+                    id.clone(),
+                    params.clone(),
+                ));
+            }
+
             let outcome = match method.as_str() {
                 "tree" => Ok(inspect::tree(cache, window)),
                 "get_properties" => inspect::get_properties(cache, params),
@@ -693,10 +738,6 @@ impl Link {
                 "repaint_overlay" => self.repaint_overlay(&request.client, params, cache),
                 "highlight" => inspect::highlight(cache, params),
                 "pick" => self.picker.request(&request.client, params, cache),
-                "reload_form" => Err(Failure::new(
-                    protocol::NOT_IMPLEMENTED,
-                    "this version of Pushrod does not reload forms",
-                )),
                 other => Err(Failure::new(
                     protocol::UNKNOWN_METHOD,
                     format!("there is no method {other}"),
@@ -705,6 +746,8 @@ impl Link {
 
             request.client.send(protocol::reply(id, outcome));
         }
+
+        None
     }
 
     /// Answers `repaint_overlay`: turns the flashing outlines of repainted `Widget`s on or off.
@@ -923,7 +966,7 @@ mod tests {
         let mut link = Link::default();
         let mut cache = cache();
 
-        link.serve_with(&agent, 7, &mut cache);
+        assert!(link.serve_with(&agent, 7, &mut cache).is_none());
 
         let reply = next(&lines);
 
@@ -1010,13 +1053,14 @@ mod tests {
             ),
             (3, "stats", Value::Null),
             (4, "highlight", json!({ "widget": 1 })),
-            (5, "reload_form", Value::Null),
+            (5, "reload_form", json!({ "form": "Main" })),
             (6, "no_such_method", Value::Null),
         ] {
             agent.submit(&client, call(id, method, params));
         }
 
-        link.serve_with(&agent, 1, &mut cache);
+        // The reload is the engine's to answer; the requests behind it wait their turn.
+        assert!(link.serve_with(&agent, 1, &mut cache).is_some());
 
         assert_eq!(next(&lines)["result"]["widget"], json!(1));
         assert_eq!(next(&lines)["result"]["changed"], json!(true));
@@ -1027,10 +1071,8 @@ mod tests {
         assert_eq!(stats["result"]["frames"], json!(1));
         assert_eq!(stats["result"]["frame_time_us"], json!(250));
         assert_eq!(next(&lines)["result"]["highlighted"], json!(1));
-        assert_eq!(
-            next(&lines)["error"]["code"],
-            json!(protocol::NOT_IMPLEMENTED)
-        );
+        assert!(lines.try_recv().is_err(), "nothing overtakes the reload");
+        assert!(link.serve_with(&agent, 1, &mut cache).is_none());
         assert_eq!(
             next(&lines)["error"]["code"],
             json!(protocol::UNKNOWN_METHOD)
@@ -1094,7 +1136,7 @@ mod tests {
             call(1, "repaint_overlay", json!({ "enabled": "yes" })),
         );
         agent.submit(&client, call(2, "repaint_overlay", Value::Null));
-        link.serve_with(&agent, 1, &mut cache);
+        assert!(link.serve_with(&agent, 1, &mut cache).is_none());
 
         assert_eq!(
             next(&lines)["error"]["code"],
@@ -1104,7 +1146,7 @@ mod tests {
         assert!(link.overlay.is_some());
 
         drop(client);
-        link.serve_with(&agent, 1, &mut cache);
+        assert!(link.serve_with(&agent, 1, &mut cache).is_none());
 
         assert!(link.overlay.is_none());
     }

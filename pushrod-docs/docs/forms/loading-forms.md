@@ -120,8 +120,62 @@ A successful load queues `EngineEvent::FormLoaded { form, root, widgets }` after
 
 Widgets with an `action` property are bound to the registered action of that name, which queues `FormActionBound` (and `FormActionUnbound` once per unknown name); see [Bind actions by name](./bind-actions-by-name-from-form-files.md).
 
+## Reload a form in place
+
+When the form file changes while the application runs, `Engine::reload_form(name, &file)` swaps the changed form into the window without rebuilding it, so what the user typed stays:
+
+```rust
+let reload = engine.reload_form("main", &changed_file)?;
+let form = reload.handle().clone(); // use this handle from now on
+
+println!(
+    "{} kept, {} added, {} removed",
+    reload.kept().len(),
+    reload.added().len(),
+    reload.removed().len()
+);
+```
+
+The form must have been loaded by this engine (`load_form`, `load_form_into`, or `load_resource_form`). Every object of the new form is matched to a widget of the loaded form **of the same type**: by the name of its ID symbol first, and by its object number otherwise.
+
+```mermaid
+flowchart TD
+    object["Object of the new form"] --> name{"An old widget has the same<br/>ID symbol name and type?"}
+    name -->|yes| kept["Kept: the same widget and WidgetId"]
+    name -->|no| number{"An unmatched old widget has the same<br/>object number and type?"}
+    number -->|yes| kept
+    number -->|no| added["Added: built from the form"]
+    kept --> diff["Only what the file changed is applied"]
+    old["Old widget that nothing matched"] --> removed["Removed; focus moves on"]
+```
+
+| The widget is | What happens |
+| --- | --- |
+| **Kept** (matched) | It is the same widget, with the same `WidgetId`: its text, checked state, selection, scroll offset, expanded state, focus, and callbacks stay. Only what the file changed is applied: a property whose value differs from the old file's, its position, size, flags, anchors, layout, and its place among its siblings. |
+| **Added** | It is built from the form, as loading builds it. It has no callbacks, unless an earlier reload removed a widget with the same ID symbol name: then it gets that widget's callbacks back. |
+| **Removed** | It is removed from the window. If it, or a widget inside it, had the keyboard focus, the focus moves to the nearest widget of the form that can take it: the next one after where it was, or else the one before. |
+
+So a property the file did not change keeps its running value, and a property the file did change takes the file's value, even over something typed.
+
+A widget that only reads a property when it is created can't take a change to that property. Such a widget is **replaced**: the old one is listed in `removed()`, the new one in `added()`, and the new one gets the old one's callbacks.
+
+`FormReload` is the result:
+
+| Method | Returns |
+| --- | --- |
+| `handle()` | The form's new `FormHandle`, with the object numbers and names of the new file |
+| `kept()`, `added()`, `removed()` | The widgets, each with its `id` and its ID symbol `name` |
+| `unbound_events()` | For each added widget that has an ID symbol: the events no callback is registered for (`widget`, `name`, `event`) |
+
+The reload is **all or nothing**, like loading: the whole new form is built before the window is touched, so a file that can't be loaded returns the error of `load_form` and leaves the window, and the form in it, unchanged. A name no loaded form has is an `Error::FormFile`.
+
+The form's stored validation is replaced only when the file changed it. Custom checks given with `Engine::register_check` are bound again; checks bound with `FormValidation::bind_custom` must be bound again. When the same form is loaded twice, the one loaded first is reloaded.
+
+A tool can ask a running application to do this through the [devtools agent](../guides/devtools.md#reload-a-form): that is how [Chassis hot reload](../chassis/hot-reload.md) works.
+
 ## See also
 
 - [Form file format](./form-file-format.md): the file this page loads.
+- [Devtools](../guides/devtools.md#reload-a-form): reload a form of a running application from another program.
 - [Generate ID constants](./generate-id-constants-from-a-form-file.md): names for the object numbers.
 - [Widget registry and factory](./widget-registry-and-factory.md): how a type name becomes a widget.

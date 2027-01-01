@@ -79,7 +79,7 @@ use crate::file_dialog::{
 use crate::filter::{FilterId, FilterTarget, Filters, InputFilter};
 use crate::focus::FocusRing;
 use crate::font::FontRegistry;
-use crate::form::{FormFile, FormHandle};
+use crate::form::{FormFile, FormHandle, FormReload};
 use crate::geometry::{Point, Rect, Size};
 use crate::image::Image;
 use crate::input::{InputEvent, Key, Modifiers, MouseButton, TextInputPurpose};
@@ -247,6 +247,10 @@ type RegistryCallback<S> = Box<dyn FnMut(&mut S, &mut Ui<S>, &Event)>;
 
 /// The registry: callbacks per `(widget, event kind)`, in registration order.
 type Registry<S> = HashMap<(WidgetId, EventKind), Vec<(CallbackId, RegistryCallback<S>)>>;
+
+/// The callbacks of a `Widget` a form reload removed, by event kind, waiting for a `Widget` of the
+/// same name to come back.
+type ParkedCallbacks<S> = Vec<(EventKind, Vec<(CallbackId, RegistryCallback<S>)>)>;
 
 /// A callback that receives every event the `Widget`s generate.
 ///
@@ -2018,6 +2022,12 @@ pub struct Engine<S = ()> {
     /// The functions of custom checks, given before forms are loaded; see
     /// [`Engine::register_check`].
     custom_checks: crate::form::validation::CustomChecks,
+    /// The forms loaded into the window, with what their files said, so
+    /// [`reload_form`](Engine::reload_form) can tell what a new file changed.
+    forms: Vec<crate::form::reload::LoadedForm>,
+    /// The callbacks of named `Widget`s a form reload removed, by form name and `Widget` name.
+    /// A `Widget` a later reload adds under the same name gets them.
+    parked: HashMap<(String, String), ParkedCallbacks<S>>,
     /// The `on_action` callbacks, by action.
     action_callbacks: Vec<(ActionId, ActionCallback<S>)>,
     /// The undo and redo history.
@@ -2152,6 +2162,8 @@ impl<S> Engine<S> {
             resources: Resources::new(),
             actions: Actions::default(),
             custom_checks: crate::form::validation::CustomChecks::new(),
+            forms: Vec::new(),
+            parked: HashMap::new(),
             action_callbacks: Vec::new(),
             undo: UndoStack::default(),
             title: WindowTitle::default(),
@@ -3768,8 +3780,278 @@ impl<S> Engine<S> {
         self.widget_cache.resolve_validation(&self.resources);
 
         self.restore_logged(Some(&handle.widget_ids()));
+        self.remember_form(file, &handle, parent);
 
         Ok(handle)
+    }
+
+    /// Remembers a form that was just loaded, for [`reload_form`](Engine::reload_form), and
+    /// forgets the forms whose root is no longer in the window.
+    ///
+    /// # Arguments
+    ///
+    /// * `file` - The file the form was loaded from.
+    /// * `handle` - The handle loading returned.
+    /// * `parent` - The `Widget` the form's root was added to.
+    fn remember_form(&mut self, file: &FormFile, handle: &FormHandle, parent: WidgetId) {
+        self.forget_removed_forms();
+        self.forms
+            .push(crate::form::reload::LoadedForm::new(file, handle, parent));
+    }
+
+    /// Forgets the loaded forms whose root is no longer in the window.
+    fn forget_removed_forms(&mut self) {
+        let cache = &self.widget_cache;
+
+        self.forms.retain(|form| cache.get(form.root()).is_some());
+    }
+
+    /// Reloads a form that is already in the window from a changed form file, in place.
+    ///
+    /// The form must have been loaded by this `Engine` ([`load_form`](Engine::load_form),
+    /// [`load_form_into`](Engine::load_form_into), or
+    /// [`load_resource_form`](Engine::load_resource_form)).  Each object of the new form is
+    /// matched to a `Widget` of the loaded form of the same type: by the name of its ID symbol,
+    /// or else by its object number.  See [`form::reload`](crate::form::reload).
+    ///
+    /// * **Matched:** the `Widget` stays, with its ID, so its text, checked state, selection,
+    ///   scroll offset, expanded state, focus, and callbacks stay too.  Only what the new file
+    ///   changed is applied: a property whose value differs from the old file's, its position,
+    ///   size, flags, anchors, layout, and order.  A `Widget` that cannot take a changed property
+    ///   after it is created is replaced by a new one.
+    /// * **New:** the `Widget` is built from the form.  If an earlier reload removed a `Widget`
+    ///   with the same ID symbol name, the new one gets that `Widget`'s callbacks; otherwise it
+    ///   has none, and its events are listed in [`FormReload::unbound_events`].
+    /// * **Removed:** the `Widget` is removed.  If it, or a `Widget` inside it, had the keyboard
+    ///   focus, the focus moves to the nearest `Widget` of the form that can take it.
+    ///
+    /// The form's stored validation is replaced only when the new file changed it; custom checks
+    /// given with [`register_check`](Engine::register_check) are bound again, and those bound
+    /// with `FormValidation::bind_custom` must be bound again by the application.  When the same
+    /// form is loaded more than once, the one loaded first is reloaded.
+    ///
+    /// # Arguments
+    ///
+    /// * `form` - The form's name, as it was loaded.
+    /// * `file` - The changed form file.
+    ///
+    /// # Returns
+    ///
+    /// A [`FormReload`]: the form's new [`FormHandle`], and the `Widget`s kept, added, and
+    /// removed.  Use the new handle from now on.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::FormFile`](crate::error::Error::FormFile) if no form of this name is loaded in
+    /// the window, and the errors of [`load_form`](Engine::load_form).  The reload is all or
+    /// nothing: on error the window, and the form in it, are unchanged.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::form::{FormFile, ObjectRecord};
+    /// use pushrod::geometry::size;
+    /// use pushrod::root_widget::RootWidget;
+    ///
+    /// let mut engine: Engine = Engine::new(size(320, 200), 30);
+    ///
+    /// engine
+    ///     .widget_registry()
+    ///     .register("demo.box", |_| Ok(Box::new(RootWidget::new(size(40, 20)))));
+    ///
+    /// let mut file = FormFile::new();
+    /// let root = file.add_object(None, ObjectRecord::new("demo.box"));
+    ///
+    /// file.add_form("Main", root);
+    ///
+    /// let handle = engine.load_form(&file, "Main").unwrap();
+    ///
+    /// // The form file changes: it gets a second box.
+    /// file.add_object(Some(root), ObjectRecord::new("demo.box"));
+    ///
+    /// let reload = engine.reload_form("Main", &file).unwrap();
+    ///
+    /// assert_eq!(reload.kept()[0].id, handle.root());
+    /// assert_eq!(reload.added().len(), 1);
+    /// assert!(reload.removed().is_empty());
+    /// ```
+    pub fn reload_form(&mut self, form: &str, file: &FormFile) -> Result<FormReload> {
+        let mut reloads = self.reload_forms(&[form], file)?;
+
+        reloads.pop().ok_or_else(|| {
+            crate::error::Error::form_file(form, "the form is not loaded in this window")
+        })
+    }
+
+    /// Returns the names of the forms loaded in the window that are still in it.
+    ///
+    /// # Returns
+    ///
+    /// The names, in the order the forms were loaded; a form loaded twice is named twice.
+    #[cfg(all(feature = "devtools", debug_assertions))]
+    pub(crate) fn loaded_forms(&self) -> Vec<String> {
+        self.forms
+            .iter()
+            .filter(|form| self.widget_cache.get(form.root()).is_some())
+            .map(|form| form.name().to_string())
+            .collect()
+    }
+
+    /// Reloads several forms from one file, all or none: every form is prepared before any is
+    /// changed.  See [`reload_form`](Engine::reload_form).
+    ///
+    /// # Arguments
+    ///
+    /// * `forms` - The forms' names, each once.
+    /// * `file` - The changed form file.
+    ///
+    /// # Returns
+    ///
+    /// One [`FormReload`] for each name, in order.
+    ///
+    /// # Errors
+    ///
+    /// The errors of [`reload_form`](Engine::reload_form); the window is unchanged.
+    pub(crate) fn reload_forms(
+        &mut self,
+        forms: &[&str],
+        file: &FormFile,
+    ) -> Result<Vec<FormReload>> {
+        self.forget_removed_forms();
+
+        let mut plans = Vec::with_capacity(forms.len());
+
+        for name in forms {
+            let index = self
+                .forms
+                .iter()
+                .position(|form| form.name() == *name)
+                .ok_or_else(|| {
+                    crate::error::Error::form_file(*name, "the form is not loaded in this window")
+                })?;
+            let plan = crate::form::reload::plan(
+                &self.widget_cache,
+                &self.widget_registry,
+                &self.custom_checks,
+                &self.forms[index],
+                file,
+            )?;
+
+            plans.push((index, plan));
+        }
+
+        Ok(plans
+            .into_iter()
+            .map(|(index, plan)| self.apply_reload(index, plan, file))
+            .collect())
+    }
+
+    /// Carries a prepared reload out, and does the engine's part of it: callbacks, actions,
+    /// validation messages, and remembered state.
+    ///
+    /// # Arguments
+    ///
+    /// * `index` - The form's place among the loaded forms.
+    /// * `plan` - The prepared reload.
+    /// * `file` - The changed form file.
+    ///
+    /// # Returns
+    ///
+    /// What the reload did.
+    fn apply_reload(
+        &mut self,
+        index: usize,
+        plan: crate::form::reload::Plan,
+        file: &FormFile,
+    ) -> FormReload {
+        use crate::form::reload::UnboundEvent;
+
+        let mut applied = plan.apply(&mut self.widget_cache, file);
+        let form = applied.form.name().to_string();
+
+        // The callbacks of a removed `Widget` wait under its name.  `Event::Removed`, which
+        // drops a removed `Widget`'s callbacks, has not been delivered yet.
+        for widget in &applied.removed {
+            let Some(name) = &widget.name else {
+                continue;
+            };
+            let kinds: Vec<EventKind> = self
+                .registry
+                .keys()
+                .filter(|(id, _)| *id == widget.id)
+                .map(|(_, kind)| *kind)
+                .collect();
+            let parked: ParkedCallbacks<S> = kinds
+                .into_iter()
+                .filter_map(|kind| Some((kind, self.registry.remove(&(widget.id, kind))?)))
+                .collect();
+
+            if !parked.is_empty() {
+                self.parked.insert((form.clone(), name.clone()), parked);
+            }
+        }
+
+        for (widget, _) in &applied.added {
+            let parked = widget
+                .name
+                .as_ref()
+                .and_then(|name| self.parked.remove(&(form.clone(), name.clone())));
+
+            for (kind, callbacks) in parked.into_iter().flatten() {
+                self.registry
+                    .entry((widget.id, kind))
+                    .or_default()
+                    .extend(callbacks);
+            }
+        }
+
+        let mut handle = applied.handle();
+
+        self.bind_form_actions(&mut handle);
+        applied.form.set_handle(&handle);
+        self.widget_cache.resolve_validation(&self.resources);
+
+        let added: Vec<WidgetId> = applied.added.iter().map(|(widget, _)| widget.id).collect();
+
+        self.restore_logged(Some(&added));
+
+        let mut unbound = Vec::new();
+
+        for (widget, type_name) in &applied.added {
+            let Some(name) = &widget.name else {
+                continue;
+            };
+
+            for event in self
+                .widget_registry
+                .all_events(type_name)
+                .unwrap_or_default()
+            {
+                if event.callback.is_some() && !self.registry.contains_key(&(widget.id, event.kind))
+                {
+                    unbound.push(UnboundEvent {
+                        widget: widget.id,
+                        name: name.clone(),
+                        event: event.name,
+                    });
+                }
+            }
+        }
+
+        self.forms[index] = applied.form;
+
+        FormReload::new(
+            handle,
+            applied.kept,
+            applied
+                .added
+                .into_iter()
+                .map(|(widget, _)| widget)
+                .collect(),
+            applied.removed,
+            unbound,
+        )
     }
 
     /// Binds each `Widget` of a loaded form that has an `action` name to the registered action
@@ -3937,14 +4219,24 @@ impl<S> Engine<S> {
             crate::error::Error::form_file("resources", format!("no form with ID {}", id.get()))
         })?;
 
-        crate::form::loader::load_with_checks(
+        let handle = crate::form::loader::load_with_checks(
             &mut self.widget_cache,
             &self.widget_registry,
             crate::widget::ROOT_WIDGET_ID,
             set.file(),
             name,
             &self.custom_checks,
-        )
+        )?;
+        let form = crate::form::reload::LoadedForm::new(
+            set.file(),
+            &handle,
+            crate::widget::ROOT_WIDGET_ID,
+        );
+
+        self.forget_removed_forms();
+        self.forms.push(form);
+
+        Ok(handle)
     }
 
     /// Returns the window's widget tree.
@@ -3954,6 +4246,15 @@ impl<S> Engine<S> {
     /// The [`WidgetCache`] holding every `Widget` in the window.
     pub fn widgets(&mut self) -> &mut WidgetCache {
         &mut self.widget_cache
+    }
+
+    /// Answers the devtools requests waiting for this window, between frames, on the UI thread.
+    /// A request to reload a form needs the whole `Engine`, so it is answered here, in its turn.
+    #[cfg(all(feature = "devtools", debug_assertions))]
+    fn serve_devtools(&mut self) {
+        while let Some(reload) = self.devtools.serve(&mut self.widget_cache) {
+            reload.answer(self);
+        }
     }
 
     /// Sets a `Widget`'s property by name, and emits
@@ -4099,6 +4400,14 @@ impl<S> Engine<S> {
         let mut removed = false;
 
         for callbacks in self.registry.values_mut() {
+            let before = callbacks.len();
+
+            callbacks.retain(|(callback, _)| *callback != id);
+            removed |= callbacks.len() != before;
+        }
+
+        // A callback a form reload parked is still the application's to disconnect.
+        for (_, callbacks) in self.parked.values_mut().flatten() {
             let before = callbacks.len();
 
             callbacks.retain(|(callback, _)| *callback != id);
@@ -6992,7 +7301,7 @@ impl<S> Engine<S> {
         // A `WindowSet` skips `draw_frame` while a window's next frame isn't due, so a request
         // that woke the loop is answered here, before the loop waits again.
         #[cfg(all(feature = "devtools", debug_assertions))]
-        self.devtools.serve(&mut self.widget_cache);
+        self.serve_devtools();
 
         self.custom_budget = MAX_CUSTOM_EVENTS_PER_FRAME;
         self.flush_pending(state);
@@ -7102,7 +7411,7 @@ impl<S> Engine<S> {
 
         // Between frames, on the UI thread: what a devtools client changes is drawn right away.
         #[cfg(all(feature = "devtools", debug_assertions))]
-        self.devtools.serve(&mut self.widget_cache);
+        self.serve_devtools();
 
         let draw_start = backend.now();
 
@@ -7455,7 +7764,7 @@ impl<S> Engine<S> {
 
             // Between frames, on the UI thread, as in `draw_frame`.
             #[cfg(all(feature = "devtools", debug_assertions))]
-            self.devtools.serve(&mut self.widget_cache);
+            self.serve_devtools();
             #[cfg(all(feature = "devtools", debug_assertions))]
             let draw_start = events.backend.now();
 

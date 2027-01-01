@@ -6,7 +6,7 @@ description: Let a tool on the same computer read the widget tree, properties, e
 
 # Devtools
 
-The **devtools agent** lets a tool on the same computer look into your application while it runs: its widget tree, each widget's properties, its events, and its frame statistics. The tool can also flash the widgets that repaint, change a property, draw an outline around a widget, and let you pick one with the pointer. [Chassis](../chassis/debugging.md#the-devtools-agent) starts the agent in the projects it makes, and its [live inspector](../chassis/live-inspector.md) is such a tool; you can use it in any Pushrod application, and write your own tool for it.
+The **devtools agent** lets a tool on the same computer look into your application while it runs: its widget tree, each widget's properties, its events, and its frame statistics. The tool can also flash the widgets that repaint, change a property, draw an outline around a widget, let you pick one with the pointer, and swap a changed form into the window. [Chassis](../chassis/debugging.md#the-devtools-agent) starts the agent in the projects it makes, and its [live inspector](../chassis/live-inspector.md) is such a tool; you can use it in any Pushrod application, and write your own tool for it.
 
 :::warning Development only
 
@@ -102,7 +102,7 @@ Send `hello` with the token first. Until then, every other request is refused wi
 | `highlight` | `widget`, or `null` to remove the outline | `highlighted` |
 | `pick` | `enabled` (optional, `true`) | `picking` (see [Pick](#pick)) |
 | `repaint_overlay` | `enabled` (optional, `true`) | `enabled` (see [Repaint overlay](#repaint-overlay)) |
-| `reload_form` | | Refused with `not_implemented`: reserved for hot reload |
+| `reload_form` | `bytes` (base64) or `path`; `form` (optional) | `forms` (see [Reload a form](#reload-a-form)) |
 
 Every method but `hello` also takes an optional `window`, one of the IDs `hello` listed. Without it, the request goes to the first window.
 
@@ -115,7 +115,7 @@ Every method but `hello` also takes an optional `window`, one of the IDs `hello`
 | `unknown_window` | No window has that ID, or no window is open yet |
 | `unknown_widget` | No widget has that ID |
 | `invalid_property` | The widget has no such property, the value is of the wrong kind, or the widget refuses it |
-| `not_implemented` | Part of the protocol, but not carried out by this version |
+| `reload_failed` | The form file of `reload_form` can't be read or loaded; the window is unchanged |
 
 A request line may be up to 1 MiB long.
 
@@ -242,6 +242,41 @@ Each entry of `recent` has its number `frame`, how long ago it was drawn (`age_m
 ```
 
 `picked` is `null` when the user pressed Escape in the application instead. `{"enabled": false}` stops picking and removes the outline; so does disconnecting. Each request covers one window: to pick in any of several, send `pick` for each.
+
+### Reload a form
+
+`reload_form` swaps a changed form file into the window, as [`Engine::reload_form`](../forms/loading-forms.md#reload-a-form-in-place) does. A widget the new file still has stays, with what the user typed into it, its focus, and its callbacks; only what the file changed is applied to it.
+
+| Parameter | Meaning |
+|---|---|
+| `bytes` | The form file, in base64 (the standard alphabet; padding may be left out) |
+| `path` | Or the path of a form file the application reads itself. Give `bytes` or `path`, not both. |
+| `form` | The name of the one form to reload. Without it, every form loaded in the window that the file has is reloaded. |
+
+A request line holds at most 1 MiB, so a form file larger than about 700 KiB needs `path`.
+
+```json
+{"id": 7, "method": "reload_form", "params": {"path": "/home/user/contacts/app.prsc"}}
+{"id": 7, "ok": true, "result": {"forms": [{
+  "form": "main",
+  "kept": [{"id": 1, "name": "PANEL"}, {"id": 2, "name": "NAME_FIELD"}],
+  "added": [{"id": 5, "name": "EMAIL_FIELD"}],
+  "removed": [{"id": 3, "name": "NOTES_AREA"}],
+  "unbound_events": [{"widget": 5, "name": "EMAIL_FIELD", "event": "TextChanged"}]
+}]}}
+```
+
+| Key | Meaning |
+|---|---|
+| `form` | The form's name |
+| `kept` | The widgets that stayed: the same widgets, with the same IDs |
+| `added` | The widgets built from the new file, also those that replaced a widget that could not take a change |
+| `removed` | The widgets taken out of the window; their IDs are gone |
+| `unbound_events` | For each added widget that has an ID symbol, the events no callback is registered for: the application needs new code, or a restart, to hear them |
+
+Each widget has its `id` and its `name`, the name of its ID symbol in the form file, or `null`. A removed widget's `name` is the one it had before.
+
+The reload is all or nothing. A file that can't be read or loaded, a `form` that isn't loaded in the window, or a file with none of the window's forms is refused with `reload_failed`, and the message says what is wrong; nothing in the window changes. With several forms, all are reloaded or none. Requests sent after `reload_form` are answered after it, so a `tree` that follows shows the reloaded form.
 
 ## Your code stays on the UI thread
 

@@ -8,11 +8,14 @@
 use interprocess::local_socket::traits::Stream as _;
 use interprocess::local_socket::{GenericFilePath, GenericNamespaced, Stream, ToFsName, ToNsName};
 use pushrod::backend::headless::HeadlessBackend;
+use pushrod::color::Color;
 use pushrod::engine::{Engine, Sender};
 use pushrod::event::{Event, EventCtx, EventMask, EventTarget, Propagation};
+use pushrod::form::{FormFile, FormValue, ObjectRecord, Property, SymbolKind};
 use pushrod::geometry::{point, size};
 use pushrod::input::{InputEvent, MouseButton};
 use pushrod::paint::Painter;
+use pushrod::root_widget::RootWidget;
 use pushrod::widget::{Widget, WidgetCore, WidgetId};
 use pushrod::window::headless::HeadlessWindows;
 use pushrod::window::{WindowOptions, WindowSet};
@@ -333,14 +336,15 @@ fn inspect(file: &Path, window: u64, probe: WidgetId, steps: &Sender) {
         assert!(stats[name].is_u64(), "{name}: {stats}");
     }
 
-    // The outline, and what this version does not do.
+    // The outline, and what is refused.
     assert_eq!(
         client.result("highlight", params)["highlighted"],
         json!(probe)
     );
     assert_eq!(
         client.refusal("reload_form", window_params.clone()),
-        "not_implemented"
+        "invalid_request",
+        "a reload needs the form file"
     );
     assert_eq!(
         client.refusal("no_such_method", window_params),
@@ -494,4 +498,168 @@ fn a_client_inspects_and_changes_a_running_application() {
         size(80, 20),
         "the client's change reached the widget"
     );
+}
+
+/// A form `Main`: a box named `PANEL` holding `fields` boxes named `FIELD_0`, `FIELD_1`, and so
+/// on, each with the same tooltip.
+fn form(fields: usize, tooltip: &str) -> FormFile {
+    let mut file = FormFile::new();
+    let root = file.add_object(None, ObjectRecord::new("test.box"));
+
+    file.add_symbol(SymbolKind::Id, root, "PANEL");
+
+    for field in 0..fields {
+        let mut record = ObjectRecord::new("test.box");
+
+        record.properties.push(Property::named(
+            "tooltip",
+            FormValue::Text(tooltip.to_string()),
+        ));
+
+        let number = file.add_object(Some(root), record);
+
+        file.add_symbol(SymbolKind::Id, number, &format!("FIELD_{field}"));
+    }
+
+    file.add_form("Main", root);
+    file
+}
+
+/// Encodes bytes as standard base64, as `reload_form` takes a form file.
+fn base64(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut text = String::new();
+
+    for chunk in bytes.chunks(3) {
+        let group = chunk
+            .iter()
+            .fold(0u32, |group, byte| (group << 8) | u32::from(*byte))
+            << (8 * (3 - chunk.len()));
+
+        for digit in 0..4 {
+            if digit <= chunk.len() {
+                text.push(ALPHABET[(group >> (18 - 6 * digit)) as usize & 63] as char);
+            } else {
+                text.push('=');
+            }
+        }
+    }
+
+    text
+}
+
+/// What the client does, on a thread of its own: sends the application a changed form file.
+fn reload(file: &Path, window: u64, field: WidgetId) {
+    let file: Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+    let mut client = Client::connect(&file);
+
+    client.result("hello", json!({ "token": file["token"] }));
+
+    // The form gets a second field, and the first one a new tooltip.
+    let changed = form(2, "Your full name").to_bytes().unwrap();
+    let result = client.result(
+        "reload_form",
+        json!({ "window": window, "bytes": base64(&changed) }),
+    );
+    let main = &result["forms"][0];
+
+    assert_eq!(main["form"], json!("Main"));
+    assert_eq!(main["kept"][1], json!({ "id": field, "name": "FIELD_0" }));
+    assert_eq!(main["added"][0]["name"], json!("FIELD_1"));
+    assert_eq!(main["removed"], json!([]));
+    assert_eq!(
+        main["unbound_events"][0]["name"],
+        json!("FIELD_1"),
+        "nothing listens to the new field"
+    );
+
+    // The request that follows sees the reloaded form.
+    let window_params = json!({ "window": window });
+    let tree = client.result("tree", window_params.clone());
+
+    assert_eq!(tree["widgets"].as_array().unwrap().len(), 4);
+    assert_eq!(
+        property(
+            &client.result(
+                "get_properties",
+                json!({ "window": window, "widget": field })
+            ),
+            "tooltip"
+        ),
+        json!("Your full name")
+    );
+
+    // A file that cannot be loaded is refused, and changes nothing.
+    assert_eq!(
+        client.refusal(
+            "reload_form",
+            json!({ "window": window, "bytes": base64(b"not a form file") })
+        ),
+        "reload_failed"
+    );
+    assert_eq!(
+        client.result("tree", window_params)["widgets"]
+            .as_array()
+            .unwrap()
+            .len(),
+        4
+    );
+}
+
+#[test]
+fn a_client_reloads_a_form_of_a_running_application() {
+    // A client that waits for an answer that never comes must not hang the test run.
+    std::thread::spawn(|| {
+        std::thread::sleep(Duration::from_secs(120));
+        eprintln!("the devtools reload test did not finish in two minutes");
+        std::process::exit(2);
+    });
+
+    pushrod::devtools::start();
+
+    let mut engine: Engine<u32> = Engine::new(size(200, 100), 60);
+
+    engine
+        .widget_registry()
+        .register("test.box", |_| Ok(Box::new(RootWidget::new(size(40, 20)))));
+
+    let handle = engine.load_form(&form(1, "Your name"), "Main").unwrap();
+    let field = handle.named("FIELD_0").unwrap();
+
+    // What the running application did to the field, which the form file knows nothing of.
+    engine
+        .widgets()
+        .get_mut(field)
+        .unwrap()
+        .set_color(Color::RGB(1, 2, 3));
+
+    let mut backend = HeadlessBackend::new(size(200, 100));
+
+    backend.stay_open = true;
+
+    let mut events = engine.event_loop(Box::new(backend));
+    let window: u64 = engine.window_id().to_string().parse().unwrap();
+    let steps = engine.sender();
+    let file = connection_file();
+    let client = std::thread::spawn(move || {
+        let finish = Finish(steps);
+
+        reload(&file, window, field);
+        drop(finish);
+    });
+    let mut clicks = 0;
+
+    while let Some(event) = engine.next_event_with(&mut events, &mut clicks) {
+        if let Some(Step::Done) = event.payload::<Step>() {
+            break;
+        }
+    }
+
+    client.join().expect("the client's checks pass");
+
+    let widget = engine.widgets().get(field).expect("the field was kept");
+
+    assert_eq!(widget.tooltip(), "Your full name");
+    assert_eq!(widget.get_color(), Color::RGB(1, 2, 3), "its state stayed");
+    assert_eq!(engine.widgets().len(), 4);
 }
