@@ -44,6 +44,8 @@
 //! `--flatpak` shows the permissions of a new project's Flatpak, in the output panel.
 //! `--debug-settings` shows the Debug Settings dialog of a new project with run arguments and an
 //! environment variable.
+//! `--hot-reload` shows the status bar asking for a rebuild after a handler was added while the
+//! application runs, with its **Rebuild** field; a stand-in answers for the application.
 //! `--open-in-ide` shows a handler of a new project in the Code tab, with the **Debug in VS Code**
 //! and **Open in VS Code** buttons.
 //! `--import` shows the Import Form dialog on the sample outline, or on another file of
@@ -89,6 +91,7 @@
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-project-file-chooser.png --project-settings
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-package-flatpak.png --flatpak
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-debug-settings.png --debug-settings
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-hot-reload-status.png --hot-reload
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-open-in-ide.png --open-in-ide
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-debug-event-breakpoint.png --event-breakpoint
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-import-form.png --import
@@ -113,6 +116,7 @@
 
 mod assistant_view;
 mod designing;
+mod hot_reload_view;
 #[cfg(feature = "web")]
 mod kept_view;
 mod live_view;
@@ -334,7 +338,7 @@ fn main() -> ExitCode {
             "usage: screenshot <file.png> [--menu <index>] [--no-inspector] [--code] [--palette] \
              [--new] [--unsaved] [--rename] [--strings] [--string-in-use] [--languages] [--preview-language] [--images] [--icons] [--files] \
              [--name] [--delete] [--orphans] [--output] [--recipes] [--search] \
-             [--dragging] [--layout] [--inserting] [--sample-data] [--from-struct] [--import [file]] [--project-settings] [--flatpak] [--debug-settings] [--open-in-ide] [--event-breakpoint] [--live-inspector] [--performance] \
+             [--dragging] [--layout] [--inserting] [--sample-data] [--from-struct] [--import [file]] [--project-settings] [--flatpak] [--debug-settings] [--hot-reload] [--open-in-ide] [--event-breakpoint] [--live-inspector] [--performance] \
              [--assistant settings|review|connect|chat|key] [--tutorial create|design|code|run] \
              [--kept menu|reminder]"
         );
@@ -409,6 +413,9 @@ fn main() -> ExitCode {
     } else if has("--debug-settings") {
         use_software_drivers();
         render_debug_settings(path)
+    } else if has("--hot-reload") {
+        use_software_drivers();
+        hot_reload_view::render(path)
     } else if has("--open-in-ide") {
         use_software_drivers();
         render_open_in_ide(path)

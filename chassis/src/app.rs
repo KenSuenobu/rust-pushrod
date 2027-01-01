@@ -164,6 +164,7 @@ use crate::inspector;
 use crate::inspector::action_dialog::{self, ActionDialogIds, ActionDialogState};
 use crate::inspector::bind_dialog::{self, BindDialogIds, BindDialogState};
 use crate::inspector::icon_picker::{self, IconPicker, IconPickerIds};
+use crate::live::hot_reload::{self, HotReload};
 use crate::live::{self, LiveState};
 use crate::name_prompt::{self, NamePromptIds};
 use crate::output_panel::{self, OutputPanelIds};
@@ -540,6 +541,9 @@ pub struct ChassisState {
     pub build: BuildState,
     /// The running application's widgets, as the Live tab and the live inspector show them.
     pub live: LiveState,
+    /// What hot reload knows of the running application: what it was built with, and whether a
+    /// change needs a rebuild.
+    pub hot_reload: HotReload,
     /// What the open icon picker shows.
     pub icon_picker: IconPicker,
     /// What Chassis remembers between sessions.  It saves nothing until [`Settings::path`] is
@@ -932,6 +936,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         action_dialog: ActionDialogState::default(),
         build: BuildState::new(engine.sender()),
         live: LiveState::default(),
+        hot_reload: HotReload::default(),
         name_request: None,
         drawer_selection: None,
         strings: StringsEditor::default(),
@@ -1937,7 +1942,8 @@ pub fn field_width(text: &str) -> u32 {
 /// ([`code_view::status_fields`]).  While an assistant is connected, or its changes wait for
 /// review, their fields ([`assistant::activity::status_fields`]) go before the last project
 /// field, and the bar gains a field for each.  In a browser, the last field says whether the
-/// project is kept there ([`web::projects`]).
+/// project is kept there ([`web::projects`]).  While a change needs the running application
+/// rebuilt, a **Rebuild** field goes right before the message ([`hot_reload`]).
 ///
 /// # Arguments
 ///
@@ -1963,6 +1969,9 @@ pub fn refresh_status(cache: &mut WidgetCache, state: &ChassisState) {
     if !state.keep.label.is_empty() {
         fields.push(state.keep.label.to_string());
     }
+
+    // Right before the message, which says why.
+    fields.extend(hot_reload::status_field(state).map(str::to_string));
 
     fit_field_count(cache, bar, fields.len() + 1);
 
@@ -2296,9 +2305,11 @@ pub fn set_modified(state: &mut ChassisState, host: &mut impl CommandHost, modif
     state.status.modified = modified && state.project.is_some();
     refresh(host, state);
 
-    // Every edit, undo and redo of the resource file passes here, so the Git marks follow it.
+    // Every edit, undo and redo of the resource file passes here, so the Git marks follow it,
+    // and so does the running application, when hot reload is Live.
     if state.status.modified {
         refresh_vcs(state, host);
+        hot_reload::edited(state, host);
     }
 }
 
@@ -2340,6 +2351,7 @@ pub fn save(state: &mut ChassisState, ui: &mut Ui<ChassisState>) -> bool {
 
             set_modified(state, ui, false);
             refresh_vcs(state, ui);
+            hot_reload::saved(state, ui);
             true
         }
         Err(error) => {

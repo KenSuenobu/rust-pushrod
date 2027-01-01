@@ -47,6 +47,7 @@
 //! | [`inspector`] | the live values and the event log |
 //! | [`performance`] | the Performance panel: frame times, repaints, and texture memory |
 //! | [`apply`](mod@apply) | **Apply to form** |
+//! | [`hot_reload`] | saving to the running application |
 //!
 //! ```mermaid
 //! flowchart LR
@@ -60,6 +61,7 @@
 
 pub mod apply;
 pub mod client;
+pub mod hot_reload;
 pub mod inspector;
 pub mod pane;
 pub mod performance;
@@ -261,6 +263,7 @@ pub fn started(state: &mut ChassisState, program: &Path, pid: u32) {
             ..LiveState::default()
         };
         state.live.values.clear();
+        hot_reload::started(state);
     }
 }
 
@@ -277,6 +280,7 @@ pub fn ended(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
     };
 
     link.stop();
+    hot_reload::ended(state);
     state.live = LiveState {
         // What the worker still posts belongs to no run.
         session: state.live.session + 1,
@@ -362,6 +366,7 @@ pub fn handle(state: &mut ChassisState, ui: &mut Ui<ChassisState>, message: &Liv
                 receive_events(state, ui, events);
             }
         }
+        LiveEvent::Reloaded(outcome) => hot_reload::receive(state, ui.widgets(), outcome),
         LiveEvent::Closed => ended(state, ui),
     }
 }
@@ -514,6 +519,7 @@ pub fn connect(engine: &mut Engine<ChassisState>, state: &ChassisState) {
     pane::connect(engine, &state.ids.project_drawer);
     inspector::connect(engine, &state.ids.inspector.live);
     performance::connect(engine, state.ids.performance);
+    hot_reload::connect(engine);
 }
 
 #[cfg(test)]

@@ -28,6 +28,7 @@ use chassis::debug::ide_config::{
 };
 use chassis::debug::{DebugSettings, Debugger, Ide, detect_in};
 use chassis::debug_settings::{IGNORED_MESSAGE, parse_run};
+use chassis::live::hot_reload::{HotReloadSettings, Trigger};
 use chassis::project::io::manifest_text;
 use chassis::project::run::{RunSettings, join_words, split_words};
 use chassis::project::{Package, Project, Template, new_project_from, vcs};
@@ -808,6 +809,49 @@ fn turning_an_ide_off_in_the_dialog_stops_its_file_changing() {
         configurations(&window.root.join(LAUNCH_JSON))[0]["args"],
         json!(["-v"])
     );
+}
+
+#[test]
+fn the_hot_reload_choices_are_saved_with_the_workspace_and_survive_a_restart() {
+    let mut window = Window::open();
+    let ids = window.state.ids.debug_settings;
+    let file = window.root.join("settings.json");
+
+    window.state.settings.path = Some(file.clone());
+    window.open_settings();
+
+    let labels: Vec<String> = ids
+        .trigger
+        .iter()
+        .map(|&id| {
+            window
+                .engine
+                .widgets()
+                .get_as::<pushrod_widgets::radio_button::RadioButton>(id)
+                .unwrap()
+                .get_text()
+        })
+        .collect();
+
+    assert_eq!(labels, ["Off", "On save", "Live"]);
+
+    window.click(ids.trigger[2]);
+    window.click(ids.rebuild);
+    window.click(ids.ok);
+
+    let chosen = HotReloadSettings {
+        trigger: Trigger::Live,
+        rebuild_automatically: true,
+    };
+
+    assert_eq!(window.state.settings.hot_reload, chosen);
+    assert_eq!(Settings::load_from(file.clone()).hot_reload, chosen);
+
+    // Live can be turned off again.
+    window.open_settings();
+    window.click(ids.trigger[0]);
+    window.click(ids.ok);
+    assert_eq!(Settings::load_from(file).hot_reload.trigger, Trigger::Off);
 }
 
 #[test]

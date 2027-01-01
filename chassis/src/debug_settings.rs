@@ -15,9 +15,10 @@
 //! # The Debug Settings dialog
 //!
 //! **Run ▸ Debug Settings…** chooses how the project's application runs (its [run
-//! settings](crate::project::run), saved in `Cargo.toml`) and how Chassis sets up the developer's
+//! settings](crate::project::run), saved in `Cargo.toml`), how Chassis sets up the developer's
 //! IDE to debug it (the [debugging settings](crate::debug::DebugSettings), saved with the
-//! workspace).  It is built once, hidden, with the window, and opened as a modal dialog:
+//! workspace), and when a change goes to the running application (the [hot reload
+//! settings](crate::live::hot_reload::HotReloadSettings), saved with the workspace).  It is built once, hidden, with the window, and opened as a modal dialog:
 //!
 //! ```text
 //!   Panel (hidden until opened; drawn flat, as every Pushrod dialog)
@@ -33,6 +34,9 @@
 //!    │    ├── intellij     CheckBox     generate .idea/runConfigurations
 //!    │    ├── debugger     Panel        lldb-dap or CodeLLDB, for VS Code
 //!    │    └── message      Text         what is wrong, a suggestion, or that Git ignores them
+//!    ├── hot reload  GroupBox     "Hot reload"
+//!    │    ├── trigger      Panel        Off, On save, or Live: one RadioButton each
+//!    │    └── rebuild      CheckBox     rebuild automatically when needed
 //!    ├── share       Button       Share with Git (shown while Git ignores the configurations)
 //!    ├── ok          Button       OK      (Return)
 //!    └── cancel      Button       Cancel  (Escape)
@@ -47,7 +51,7 @@
 //! flowchart LR
 //!     open[open] --> dialog[Debug Settings]
 //!     dialog -->|OK| manifest["Cargo.toml: [package.metadata.chassis.run]"]
-//!     dialog -->|OK| workspace[settings.json: debugging]
+//!     dialog -->|OK| workspace[settings.json: debugging, hot_reload]
 //!     manifest --> write[Write the debug configurations]
 //!     workspace --> write
 //!     dialog -->|Share with Git| gitignore[.gitignore]
@@ -71,6 +75,7 @@ use pushrod_widgets::text_field::TextField;
 use crate::app::{self, ChassisState};
 use crate::debug::ide_config::{self, Target};
 use crate::debug::{self, DebugSettings, Debugger, Ide, Installed, event_breakpoints};
+use crate::live::hot_reload::{HotReloadSettings, Trigger};
 use crate::name_prompt::{MESSAGE_COLOR, add_behavior};
 use crate::project::run::{RunSettings, join_words, split_words};
 use crate::project::vcs;
@@ -79,7 +84,7 @@ use crate::project::vcs;
 pub const DIALOG_W: u32 = 540;
 
 /// The dialog's height, in pixels.
-pub const DIALOG_H: u32 = 560;
+pub const DIALOG_H: u32 = 652;
 
 /// The space around the dialog's contents, in pixels.
 const INSET: i32 = 16;
@@ -104,6 +109,9 @@ pub const VSCODE_LABEL: &str = "VS Code (.vscode/launch.json)";
 
 /// The label of the choice to write the IntelliJ IDEs' run configuration.
 pub const INTELLIJ_LABEL: &str = "RustRover (.idea/runConfigurations)";
+
+/// The label of the choice to rebuild the running application when a change needs it.
+pub const REBUILD_LABEL: &str = "Rebuild automatically when needed";
 
 /// What the dialog says when Git ignores the run configurations.
 pub const IGNORED_MESSAGE: &str =
@@ -141,6 +149,10 @@ pub struct DebugSettingsIds {
     pub lldb_dap: WidgetId,
     /// The choice of CodeLLDB for VS Code.
     pub codelldb: WidgetId,
+    /// The choices of when hot reload sends a change, in the order of [`Trigger::ALL`].
+    pub trigger: [WidgetId; 3],
+    /// Whether a change that needs it rebuilds the running application at once.
+    pub rebuild: WidgetId,
     /// What is wrong, a suggestion, or that Git ignores the run configurations.
     pub message: WidgetId,
     /// **Share with Git**, shown while Git ignores the run configurations.
@@ -376,6 +388,40 @@ pub fn build<S: 'static>(engine: &mut Engine<S>) -> DebugSettingsIds {
 
     let message = engine.add_child_widget(debugging, message);
 
+    let mut hot_reload = GroupBox::new("Hot reload").at(INSET, 508).size(width, 84);
+
+    hot_reload.set_color(Color::WHITE);
+
+    let hot_reload = engine.add_child_widget(root, hot_reload);
+
+    add_text(
+        engine,
+        hot_reload,
+        "Send changes",
+        Rect::new(INSET, 27, LABEL_W, 20),
+    );
+
+    let triggers = add_panel(engine, hot_reload, Rect::new(FIELD_X, 24, field_w, 24));
+    let trigger_w = field_w / Trigger::ALL.len() as u32;
+    let mut index = 0;
+    let trigger = Trigger::ALL.map(|choice| {
+        let x = index * trigger_w as i32;
+
+        index += 1;
+        add_radio(
+            engine,
+            triggers,
+            choice.label(),
+            Rect::new(x, 0, trigger_w, 20),
+        )
+    });
+    let rebuild = add_check(
+        engine,
+        hot_reload,
+        REBUILD_LABEL,
+        Rect::new(FIELD_X, 52, field_w, 20),
+    );
+
     let ok_x = DIALOG_W as i32 - INSET - 2 * BUTTON.0 as i32 - 8;
     let buttons_y = DIALOG_H as i32 - INSET - BUTTON.1 as i32;
     let mut share = Button::new("Share with Git")
@@ -422,6 +468,8 @@ pub fn build<S: 'static>(engine: &mut Engine<S>) -> DebugSettingsIds {
         intellij,
         lldb_dap,
         codelldb,
+        trigger,
+        rebuild,
         message,
         share,
         ok,
@@ -579,6 +627,32 @@ fn chosen_debugging(cache: &WidgetCache, ids: &DebugSettingsIds) -> DebugSetting
     }
 }
 
+/// Reads the hot reload settings chosen in the dialog.
+///
+/// # Arguments
+///
+/// * `cache` - The widgets.
+/// * `ids` - The dialog's widgets.
+///
+/// # Returns
+///
+/// The settings.
+fn chosen_hot_reload(cache: &WidgetCache, ids: &DebugSettingsIds) -> HotReloadSettings {
+    let trigger = Trigger::ALL
+        .into_iter()
+        .zip(ids.trigger)
+        .find(|&(_, id)| is_checked(cache, id))
+        .map_or_else(
+            || HotReloadSettings::default().trigger,
+            |(choice, _)| choice,
+        );
+
+    HotReloadSettings {
+        trigger,
+        rebuild_automatically: is_checked(cache, ids.rebuild),
+    }
+}
+
 /// Shows what is wrong with the fields, or else that Git ignores the run configurations, or a
 /// suggestion; enables **OK** and shows **Share with Git** to match.
 ///
@@ -662,6 +736,7 @@ pub fn open(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
 
     let run = project.package().run.clone();
     let debugging = state.settings.debugging;
+    let hot_reload = state.settings.hot_reload;
     let ids = state.ids.debug_settings;
     let window = ui
         .widgets()
@@ -698,7 +773,13 @@ pub fn open(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
         .chain([
             (ids.lldb_dap, debugging.debugger == Debugger::LldbDap),
             (ids.codelldb, debugging.debugger == Debugger::CodeLldb),
-        ]);
+        ])
+        .chain(
+            Trigger::ALL
+                .into_iter()
+                .zip(ids.trigger)
+                .map(|(choice, id)| (id, choice == hot_reload.trigger)),
+        );
 
     for (id, checked) in radios {
         if let Some(choice) = ui.widgets().get_as_mut::<RadioButton>(id) {
@@ -709,6 +790,7 @@ pub fn open(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
     for (id, checked) in [
         (ids.vscode, debugging.vscode),
         (ids.intellij, debugging.intellij),
+        (ids.rebuild, hot_reload.rebuild_automatically),
     ] {
         if let Some(check) = ui.widgets().get_as_mut::<CheckBox>(id) {
             check.set_checked(checked);
@@ -779,8 +861,11 @@ fn apply(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
         });
     }
 
-    if state.settings.debugging != debugging {
+    let hot_reload = chosen_hot_reload(ui.widgets(), &ids);
+
+    if state.settings.debugging != debugging || state.settings.hot_reload != hot_reload {
         state.settings.debugging = debugging;
+        state.settings.hot_reload = hot_reload;
         let _ = state.settings.save();
     }
 

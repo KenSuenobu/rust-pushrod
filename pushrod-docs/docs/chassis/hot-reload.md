@@ -1,7 +1,7 @@
 ---
 sidebar_position: 7.75
 title: Hot reload
-description: A debug build of your application reads its resource file from disk, and its devtools agent swaps a changed form into the running window, keeping what you typed. Release builds embed the file.
+description: Saving in Chassis sends a changed form to the running application, which swaps it into its window, keeping what you typed; a change its code can't show asks for a rebuild. Debug builds read the resource file from disk; release builds embed it.
 ---
 
 # Hot reload
@@ -79,6 +79,57 @@ A form file that can't be loaded changes nothing: the application keeps showing 
 
 The reply lists the widgets kept, added, and removed, and the events of new widgets that have no handler yet. The messages are described in [Devtools](../guides/devtools.md#reload-a-form), and the same reload is there for your own code as [`Engine::reload_form`](../forms/loading-forms.md#reload-a-form-in-place).
 
-## Planned
+## Saving to the running application
 
-Chassis does not send `reload_form` itself yet: saving a form to the running application, and offering a rebuild when a new widget needs a handler, come with the next hot reload ticket.
+While an application you started with **Run** is running, **Save** (**Ctrl+S**) sends the project to it: the forms you changed appear in its window at once, with what was typed still in them. Nothing is built, and the status bar says how long it took:
+
+```text
+contacts.prsc │ ContactDialog · 9 widgets │ … │ Reloaded ContactDialog in 38 ms
+```
+
+Some changes need the application's code to change, which only a build does. Before sending, Chassis compares the code your application was built with to the code the change would generate:
+
+| You changed | What happens |
+|---|---|
+| A property, a layout, a string, an image | Reloaded at once |
+| A new handler, such as `on_save_button_clicked` | Rebuild needed |
+| A widget renamed while your code uses its old ID constant, or has a handler named after it | Rebuild needed |
+| A new ID, such as a string's `ids::strings::GREETING`, that your code uses | Rebuild needed |
+
+A change that needs a rebuild is not sent. The status bar says why, and gains a **Rebuild** field:
+
+![The Chassis window with a running application: the status bar ends with the field Rebuild and the message Rebuild needed: new handler on_save_button_clicked](/img/screenshots/chassis-hot-reload-status.png)
+
+**Click Rebuild**. Chassis stops the application, builds it, and runs it again, as **Run** does. Until then the application keeps running the code it has, and your saves wait with it: an edit that takes the change back (deleting the new handler, say) makes the next save reload again.
+
+```mermaid
+flowchart TD
+    trigger["Save, or an edit with Live"] --> on{"Hot reload on, and an application running?"}
+    on -->|no| nothing[Nothing is sent]
+    on -->|yes| classify[Compare with the code the application was built with]
+    classify -->|"property, layout, string, image"| send["reload_form: the application swaps the forms"]
+    send --> status["Reloaded ContactDialog in 38 ms"]
+    classify -->|"new handler, renamed widget, new ID used in code"| rebuild["Rebuild needed, with a Rebuild field"]
+    rebuild -->|"click Rebuild, or Rebuild automatically"| run["Stop, build, and run again"]
+```
+
+Only an application built with the [devtools agent](./debugging.md#the-devtools-agent) can be reloaded: **Run** builds every project Chassis made with it, and a project made before the agent runs as before, with nothing sent. An application whose Pushrod is older than reloading says so in the status bar: `Hot reload failed: this application's Pushrod can't reload forms: update pushrod in its Cargo.toml`.
+
+### Settings
+
+**Choose Run ▸ Debug Settings…**. Its **Hot reload** group has:
+
+| Setting | What it does |
+|---|---|
+| **Send changes: Off** | Hot reload is off: nothing is sent to the application. |
+| **Send changes: On save** | The project goes to the application each time you save it. The default. |
+| **Send changes: Live** | Every edit in the designer goes to the application as you make it, as well as each save; the project on disk stays as it was until you save. Choose **On save** or **Off** to stop. |
+| **Rebuild automatically when needed** | A change that needs a rebuild stops, builds, and runs the application at once, without waiting for **Rebuild**. Off by default. |
+
+The settings are yours, not the project's: they are kept with Chassis's [workspace settings](./overview.md#workspace-settings), under `hot_reload`, and survive a restart of Chassis.
+
+```json
+"hot_reload": { "trigger": "live", "rebuild_automatically": false }
+```
+
+With **Live**, Chassis writes the edited resource file to `target/chassis/live.prsc`, next to the agent's connection file, and has the application read it. A save sends the project's own resource file.

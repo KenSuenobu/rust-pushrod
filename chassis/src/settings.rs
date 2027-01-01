@@ -30,7 +30,10 @@
 //! * the **debugging settings**: the preferred IDE, which IDEs get debug configurations, and VS
 //!   Code's debugger ([`debug`](crate::debug));
 //! * for each project, its **event breakpoints**
-//!   ([`event_breakpoints`](crate::debug::event_breakpoints)).
+//!   ([`event_breakpoints`](crate::debug::event_breakpoints));
+//! * the **hot reload settings**: when a change goes to the running application, and whether a
+//!   change that needs it rebuilds the application at once
+//!   ([`hot_reload`](crate::live::hot_reload)).
 //!
 //! They live in a JSON file, `settings.json`, in the user's configuration directory
 //! ([`config_dir`]), never in the project:
@@ -70,6 +73,7 @@ use crate::assistant::AssistantSettings;
 use crate::assistant::activity::SavedTurn;
 use crate::debug::DebugSettings;
 use crate::editor_tabs::EditorTab;
+use crate::live::hot_reload::HotReloadSettings;
 use crate::project::storage::{FolderStorage, ProjectStorage};
 use crate::web;
 use crate::workspace::{self, WorkspaceIds};
@@ -152,6 +156,10 @@ pub struct Settings {
     /// How Chassis sets up the developer's IDE for debugging, chosen in **Run ▸ Debug
     /// Settings…** ([`debug`](crate::debug)).
     pub debugging: DebugSettings,
+    /// When a change goes to the running application, and whether a change that needs a
+    /// rebuild rebuilds it at once, chosen in **Run ▸ Debug Settings…**
+    /// ([`hot_reload`](crate::live::hot_reload)).
+    pub hot_reload: HotReloadSettings,
     /// Each project's event breakpoints: the names of the handlers the debugger stops in.
     /// Newest first, at most [`MAX_PROJECTS`].
     pub event_breakpoints: Vec<(PathBuf, BTreeSet<String>)>,
@@ -449,6 +457,7 @@ impl Settings {
                 .map(str::to_string),
             assistant: AssistantSettings::from_json(root.get("assistant")),
             debugging: DebugSettings::from_json(root.get("debugging")),
+            hot_reload: HotReloadSettings::from_json(root.get("hot_reload")),
             event_breakpoints: root
                 .get("event_breakpoints")
                 .and_then(Value::as_array)
@@ -544,6 +553,10 @@ impl Settings {
 
         if self.debugging != DebugSettings::default() {
             root.insert("debugging".into(), self.debugging.to_json());
+        }
+
+        if self.hot_reload != HotReloadSettings::default() {
+            root.insert("hot_reload".into(), self.hot_reload.to_json());
         }
 
         if !self.event_breakpoints.is_empty() {

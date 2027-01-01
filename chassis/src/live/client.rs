@@ -31,6 +31,9 @@
 //!     C-->>W: Tree, Properties, Events: only what changed; Stats
 //!   end
 //!   W->>C: Select, Set, Pick, Overlay
+//!   W->>C: Reload: the project was saved, or edited with Live
+//!   C->>A: reload_form {path}, in each window
+//!   C-->>W: Reloaded: the forms and the time it took, or why not
 //! ```
 //!
 //! While neither the Live tab nor the Performance panel is showing, the worker asks the application for nothing, so an
@@ -52,6 +55,7 @@ use pushrod::properties::Property;
 use pushrod::registry::PropertyValue;
 use serde_json::{Value, json};
 
+use super::hot_reload::{LIVE_FILE, ReloadSource, Reloaded};
 use super::protocol::{self, LiveWindow, Target, WindowStats};
 
 /// The version of the agent's protocol this client speaks.
@@ -136,6 +140,9 @@ pub enum Request {
     Measure(bool),
     /// Flash the application's repainted widgets, or stop.
     Overlay(bool),
+    /// Swap a changed resource file's forms into the application's windows.  Of several waiting
+    /// in a row, only the last is sent.
+    Reload(ReloadSource),
 }
 
 /// What the worker tells the window.
@@ -166,6 +173,8 @@ pub enum LiveEvent {
     OverlayRefused(String),
     /// Events of the followed widget, oldest first.
     Events(Target, Vec<String>),
+    /// The application answered a [`Request::Reload`]: what it reloaded, or why it did not.
+    Reloaded(Result<Reloaded, String>),
     /// The connection ended.
     Closed,
 }
@@ -233,8 +242,12 @@ impl Link {
                 if let Some(connection) = wait_for(&file, pid, &received, &mut waiting)
                     && let Ok(output) = open(&connection, lines)
                 {
+                    let mut worker =
+                        Worker::new(post.clone(), received, waiting, output, connection);
+
+                    worker.folder = file.parent().map(Path::to_path_buf).unwrap_or_default();
                     // Why it ended doesn't matter: the application is gone, or Chassis let go.
-                    let _ = Worker::new(post.clone(), received, waiting, output, connection).run();
+                    let _ = worker.run();
                     post.event(LiveEvent::Closed);
                 }
             })?;
@@ -496,6 +509,10 @@ const UNKNOWN_METHOD: &str = "unknown_method";
 /// What the person is told when the application's Pushrod is older than picking.
 const TOO_OLD: &str = "this application's Pushrod can't pick: update pushrod in its Cargo.toml";
 
+/// What the person is told when the application's Pushrod is older than reloading forms.
+const NO_RELOAD: &str =
+    "this application's Pushrod can't reload forms: update pushrod in its Cargo.toml";
+
 /// What the person is told when the application's Pushrod is older than the repaint overlay.
 const NO_OVERLAY: &str =
     "this application's Pushrod can't flash repaints: update pushrod in its Cargo.toml";
@@ -534,6 +551,8 @@ struct Worker {
     properties: Option<(Target, Vec<Property>)>,
     /// The followed widget's events, not posted yet.
     events: VecDeque<String>,
+    /// The folder of the connection file, where a Live reload writes the edited file.
+    folder: PathBuf,
 }
 
 impl Worker {
@@ -562,6 +581,7 @@ impl Worker {
             trees: None,
             properties: None,
             events: VecDeque::new(),
+            folder: PathBuf::new(),
         }
     }
 
@@ -881,7 +901,107 @@ impl Worker {
                 self.read_selected()
             }
             Request::Pick(on) => self.pick(on),
+            Request::Reload(source) => {
+                let source = self.latest(source);
+
+                self.reload(source)
+            }
         }
+    }
+
+    /// Passes over the reloads waiting behind one, as the last has every change.
+    ///
+    /// # Arguments
+    ///
+    /// * `source` - The reload taken.
+    ///
+    /// # Returns
+    ///
+    /// The last of the reloads waiting in a row.
+    fn latest(&mut self, mut source: ReloadSource) -> ReloadSource {
+        while let Ok(message) = self.messages.try_recv() {
+            match message {
+                Message::Request(Request::Reload(next)) => source = next,
+                other => {
+                    self.waiting.push_back(other);
+                    break;
+                }
+            }
+        }
+
+        source
+    }
+
+    /// Has every window of the application reload a resource file, and posts what it did.
+    ///
+    /// # Arguments
+    ///
+    /// * `source` - The file.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure::Ended`] when nobody answers.  A refusal is posted, not returned.
+    fn reload(&mut self, source: ReloadSource) -> Result<(), Failure> {
+        let path = match source {
+            ReloadSource::Saved(path) => path,
+            ReloadSource::Edited(bytes) => {
+                let path = self.folder.join(LIVE_FILE);
+
+                // storage-check: allow (Cargo's target directory of the running program, not the project)
+                if let Err(error) = fs::write(&path, bytes) {
+                    self.post.event(LiveEvent::Reloaded(Err(format!(
+                        "cannot write {}: {error}",
+                        path.display()
+                    ))));
+                    return Ok(());
+                }
+
+                path
+            }
+        };
+        let start = Instant::now();
+        let mut forms = Vec::new();
+        let mut refused = None;
+
+        for window in self.windows()? {
+            let params = json!({ "window": window, "path": path.to_string_lossy() });
+
+            match self.ask("reload_form", params) {
+                Ok(result) => forms.extend(
+                    result["forms"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|form| form["form"].as_str())
+                        .map(str::to_string),
+                ),
+                Err(Failure::Refused { code, message }) => {
+                    let reason = if code == UNKNOWN_METHOD {
+                        NO_RELOAD.to_string()
+                    } else {
+                        message
+                    };
+
+                    refused.get_or_insert(reason);
+                }
+                Err(ended) => return Err(ended),
+            }
+        }
+
+        // A window without the file's forms refuses; only when every window did is it a failure.
+        let outcome = if forms.is_empty() {
+            Err(refused.unwrap_or_else(|| "no window is open".to_string()))
+        } else {
+            Ok(Reloaded {
+                forms,
+                elapsed: start.elapsed(),
+            })
+        };
+
+        self.post.event(LiveEvent::Reloaded(outcome));
+        // The widgets changed: post the trees again.
+        self.trees = None;
+        Ok(())
     }
 
     /// Outlines the followed widget and subscribes to its events, or does neither while the Live

@@ -95,7 +95,7 @@ flowchart LR
 
 **Choose Run ▸ Debug Settings…** to change how your application runs, and how Chassis sets up your IDE:
 
-![The Debug Settings dialog: a Run group with Arguments set to --members "Club Members.csv", Environment set to RUST_LOG=debug with the help NAME=value, separated by spaces, and an empty Working directory with the help Relative to the project; empty for its folder. A Debugging group with Preferred IDE choices VS Code (chosen), RustRover, Another IntelliJ IDE, and None, the line No IDE detected, Generate for check boxes VS Code (.vscode/launch.json) and RustRover (.idea/runConfigurations), both checked, and Debugger (VS Code) with lldb-dap and CodeLLDB (chosen). OK and Cancel buttons](/img/screenshots/chassis-debug-settings.png)
+![The Debug Settings dialog: a Run group with Arguments set to --members "Club Members.csv", Environment set to RUST_LOG=debug with the help NAME=value, separated by spaces, and an empty Working directory with the help Relative to the project; empty for its folder. A Debugging group with Preferred IDE choices VS Code (chosen), RustRover, Another IntelliJ IDE, and None, the line No IDE detected, Generate for check boxes VS Code (.vscode/launch.json) and RustRover (.idea/runConfigurations), both checked, and Debugger (VS Code) with lldb-dap and CodeLLDB (chosen). A Hot reload group with Send changes choices Off, On save (chosen), and Live, and the check box Rebuild automatically when needed, unchecked. OK and Cancel buttons](/img/screenshots/chassis-debug-settings.png)
 
 | Setting | What it does |
 |---|---|
@@ -105,6 +105,8 @@ flowchart LR
 | **Preferred IDE** | VS Code, RustRover, another IntelliJ IDE, or none. The line under it names the IDEs Chassis found on this computer. |
 | **Generate for** | Which IDEs get configurations. Uncheck one and Chassis stops writing its file; the file stays as it was. |
 | **Debugger (VS Code)** | **CodeLLDB** builds with Cargo itself. **lldb-dap** runs `target/debug/<binary>` after rust-analyzer's `rust: cargo build` task. |
+| **Send changes** | When a change goes to the application **Run** started: **Off** sends nothing, **On save** sends the project each time you save it, and **Live** sends every edit in the designer as well. See [Hot reload](./hot-reload.md#saving-to-the-running-application). |
+| **Rebuild automatically when needed** | A change that the running application's code can't show, such as a new handler, stops it, builds it, and runs it again at once, instead of waiting for a click on **Rebuild**. |
 
 **Click OK**. A quote left open, an environment word without `=`, or a working directory outside the project shows in red, and **OK** stays disabled until it is fixed. The status bar says what changed, such as `Run settings saved; Debug configurations updated for VS Code and RustRover`.
 
@@ -117,7 +119,7 @@ env = { RUST_LOG = "debug" }
 working_directory = "assets"
 ```
 
-The other settings belong to you, not the project: they are kept with Chassis's [workspace settings](./overview.md#workspace-settings), under `debugging`. When VS Code is installed without a Rust debugger, the dialog suggests the CodeLLDB extension (`vadimcn.vscode-lldb`).
+The other settings belong to you, not the project: they are kept with Chassis's [workspace settings](./overview.md#workspace-settings), under `debugging` and `hot_reload`. When VS Code is installed without a Rust debugger, the dialog suggests the CodeLLDB extension (`vadimcn.vscode-lldb`).
 
 ## The devtools agent
 
