@@ -19,6 +19,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 - [#819] Chassis inspects the running app: widgets, live values, events [kenji]
 - [#820] Chassis shows frame times, repaints and texture memory of the app [kenji]
+- [#821] Debug builds of Chassis projects read the resource file from disk (`Resources::load_dev`) [kenji]
 
 ## [1.2.3] - 2026-12-31
 

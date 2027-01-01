@@ -157,6 +157,19 @@ impl ResourceKind for FormId {
     }
 }
 
+/// The environment variable that names the resource file [`Resources::load_dev`] reads in a
+/// debug build, in place of the path it is given.
+const DEV_PATH_VARIABLE: &str = "PUSHROD_RESOURCES";
+
+/// Where [`Resources::load_dev`] read the resource file from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ResourceSource {
+    /// The file on disk, at this path.
+    Disk(std::path::PathBuf),
+    /// The copy built into the executable.
+    Embedded,
+}
+
 /// The loaded resource sets of an application, searched in order.
 #[derive(Debug, Default)]
 pub struct Resources {
@@ -210,6 +223,64 @@ impl Resources {
         Ok(Self {
             sets: vec![ResourceSet::from_bytes(bytes)?],
         })
+    }
+
+    /// Loads the resource file for development: from disk in a debug build, so an edit reaches
+    /// the application without rebuilding it, and from the copy embedded in the executable
+    /// otherwise.
+    ///
+    /// In a debug build the file is read from the path in the `PUSHROD_RESOURCES` environment
+    /// variable when it is set, and from `path` when it is not.  If that file does not exist, a
+    /// warning is logged and the embedded copy is used.  A release build (one without debug
+    /// assertions) never looks at the disk or at `PUSHROD_RESOURCES`.
+    ///
+    /// # Arguments
+    ///
+    /// * `path` - The resource file, usually the project's `.prsc` file next to `Cargo.toml`:
+    ///   `concat!(env!("CARGO_MANIFEST_DIR"), "/app.prsc")`.
+    /// * `embedded` - The copy built into the program, usually `include_bytes!("../app.prsc")`.
+    ///
+    /// # Returns
+    ///
+    /// A manager holding the file's set, and which of the two it was read from.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::FormFile`] if the file that was read, from disk or embedded, is malformed or
+    /// cannot be read for a reason other than being missing.  A malformed file on disk is an
+    /// error and does not fall back, so a mistake in an edit is seen.
+    pub fn load_dev(
+        path: impl AsRef<std::path::Path>,
+        embedded: &[u8],
+    ) -> Result<(Self, ResourceSource)> {
+        if !cfg!(debug_assertions) {
+            return Ok((Self::from_bytes(embedded)?, ResourceSource::Embedded));
+        }
+
+        let path = std::env::var_os(DEV_PATH_VARIABLE)
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| path.as_ref().to_path_buf());
+
+        match std::fs::read(&path) {
+            Ok(bytes) => {
+                let name = path.display().to_string();
+                let resources = Self::from_bytes(&bytes).map_err(|e| match e {
+                    Error::FormFile { message, .. } => Error::form_file(name, message),
+                    other => other,
+                })?;
+
+                Ok((resources, ResourceSource::Disk(path)))
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                log::warn!(
+                    "[resource::load_dev] {} not found; using the embedded resource file",
+                    path.display()
+                );
+
+                Ok((Self::from_bytes(embedded)?, ResourceSource::Embedded))
+            }
+            Err(e) => Err(Error::form_file(path.display().to_string(), e.to_string())),
+        }
     }
 
     /// Loads a resource file in a language: each string shows its translation into the

@@ -80,6 +80,11 @@ fn a_new_project_has_every_file_and_loads() {
 
     assert!(main.contains("include_bytes!(\"../hello.prsc\")"));
     assert!(main.contains("engine.load_form(&file, \"MainWindow\")"));
+    // A debug build reads the resource file from the project directory; a release build embeds it.
+    assert!(main.contains("fn resource_file() -> Result<FormFile, String>"));
+    assert!(main.contains("const RESOURCE_FILE: &str = \"hello.prsc\";"));
+    assert!(main.contains("pushrod::resource::Resources::load_dev(path, RESOURCES)"));
+    assert!(!main.contains("FormFile::from_bytes(RESOURCES)"));
     assert!(main.contains("generated::main_window_wiring::wire(&mut engine, &form);"));
     assert!(main_text("hello").contains("pub struct AppState"));
     // A form with no color is drawn on the designer's light gray at run time too.
