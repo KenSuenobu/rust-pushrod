@@ -20,6 +20,7 @@ homepage.workspace = true
 # repository).
 include = [
     "build.rs",
+    "data/**/*.toml",
     "src/**/*.rs",
     "src/**/*.md",
     "assets/**/*.png",

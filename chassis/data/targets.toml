@@ -1,0 +1,264 @@
+# The targets Chassis offers, per backend (issue #858).
+#
+# Pushrod draws through SDL, so the list is the platforms SDL builds for, and it differs between
+# SDL2 (`[[sdl2]]`) and SDL3 (`[[sdl3]]`).  The file is embedded in Chassis and read by
+# `chassis/src/build/catalog.rs`; `scripts/check_targets.py` checks it against the CI matrix.
+#
+# Every entry has:
+#   triple        the Rust target triple
+#   name          the name shown to the person
+#   level         "supported" (tested in Pushrod's CI), "community" (builds, not tested in CI), or
+#                 "experimental" (Pushrod may need work)
+#   min_os        the effective minimum OS: the stricter of the two that follow
+#   sdl_min_os    the minimum OS of SDL2 or SDL3 (their documentation) for this target
+#   rust_min_os   the minimum OS of Rust (its platform support pages) for this target
+#   build         "native", "zigbuild" (cargo-zigbuild), "xwin" (cargo-xwin), "cross", or
+#                 "mac-only" (only a Mac builds it)
+#   run           how it can run from here: "native", "wine", "qemu", "device", or "none"
+#   ci            supported targets only: the GitHub Actions runner in .github/workflows/ci.yml
+#                 that tests it
+#
+# Left out on purpose: game consoles (their SDKs are under NDA), the platforms SDL dropped in
+# SDL3 (UWP, OS/2, macOS before 10.14), and vintage machines such as the Atari ST.
+
+[[sdl2]]
+triple = "x86_64-pc-windows-msvc"
+name = "Windows x64"
+level = "supported"
+min_os = "Windows 10"
+sdl_min_os = "Windows 7"
+rust_min_os = "Windows 10"
+build = "xwin"
+run = ["native", "wine"]
+ci = "windows-latest"
+
+[[sdl2]]
+triple = "aarch64-pc-windows-msvc"
+name = "Windows ARM64"
+level = "supported"
+min_os = "Windows 10"
+sdl_min_os = "Windows 10"
+rust_min_os = "Windows 10"
+build = "xwin"
+run = ["native", "device"]
+ci = "windows-11-arm"
+
+[[sdl2]]
+triple = "aarch64-apple-darwin"
+name = "macOS Apple Silicon"
+level = "supported"
+min_os = "macOS 11"
+sdl_min_os = "macOS 10.9"
+rust_min_os = "macOS 11"
+build = "mac-only"
+run = ["native"]
+ci = "macos-latest"
+
+[[sdl2]]
+triple = "x86_64-apple-darwin"
+name = "macOS Intel"
+level = "supported"
+min_os = "macOS 10.12"
+sdl_min_os = "macOS 10.9"
+rust_min_os = "macOS 10.12"
+build = "mac-only"
+run = ["native"]
+ci = "macos-15-intel"
+
+[[sdl2]]
+triple = "x86_64-unknown-linux-gnu"
+name = "Linux x64"
+level = "supported"
+min_os = "glibc 2.17"
+sdl_min_os = "glibc 2.17"
+rust_min_os = "glibc 2.17"
+build = "zigbuild"
+run = ["native", "qemu"]
+ci = "ubuntu-24.04"
+
+[[sdl2]]
+triple = "aarch64-unknown-linux-gnu"
+name = "Linux ARM64"
+level = "supported"
+min_os = "glibc 2.17"
+sdl_min_os = "glibc 2.17"
+rust_min_os = "glibc 2.17"
+build = "zigbuild"
+run = ["qemu", "device"]
+ci = "ubuntu-24.04-arm"
+
+[[sdl2]]
+triple = "armv7-unknown-linux-gnueabihf"
+name = "Linux ARMv7"
+level = "community"
+min_os = "glibc 2.17"
+sdl_min_os = "glibc 2.17"
+rust_min_os = "glibc 2.17"
+build = "zigbuild"
+run = ["qemu", "device"]
+
+[[sdl2]]
+triple = "x86_64-unknown-freebsd"
+name = "FreeBSD x64"
+level = "community"
+min_os = "FreeBSD 13"
+sdl_min_os = "FreeBSD 12"
+rust_min_os = "FreeBSD 13"
+build = "cross"
+run = ["device"]
+
+[[sdl2]]
+triple = "aarch64-linux-android"
+name = "Android ARM64"
+level = "experimental"
+min_os = "Android 7.0 (API 24)"
+sdl_min_os = "Android 4.2 (API 17)"
+rust_min_os = "Android 7.0 (API 24)"
+build = "cross"
+run = ["device"]
+
+[[sdl2]]
+triple = "aarch64-apple-ios"
+name = "iOS"
+level = "experimental"
+min_os = "iOS 10"
+sdl_min_os = "iOS 9"
+rust_min_os = "iOS 10"
+build = "mac-only"
+run = ["device"]
+
+[[sdl2]]
+triple = "wasm32-unknown-emscripten"
+name = "WebAssembly (Emscripten)"
+level = "experimental"
+min_os = "A browser with WebAssembly"
+sdl_min_os = "A browser with WebAssembly"
+rust_min_os = "A browser with WebAssembly"
+build = "cross"
+run = ["device"]
+
+[[sdl2]]
+triple = "i686-pc-windows-msvc"
+name = "Windows x86 (32-bit)"
+level = "community"
+min_os = "Windows 10"
+sdl_min_os = "Windows 7"
+rust_min_os = "Windows 10"
+build = "xwin"
+run = ["native", "wine"]
+
+[[sdl3]]
+triple = "x86_64-pc-windows-msvc"
+name = "Windows x64"
+level = "supported"
+min_os = "Windows 10"
+sdl_min_os = "Windows 10"
+rust_min_os = "Windows 10"
+build = "xwin"
+run = ["native", "wine"]
+ci = "windows-latest"
+
+[[sdl3]]
+triple = "aarch64-pc-windows-msvc"
+name = "Windows ARM64"
+level = "supported"
+min_os = "Windows 10"
+sdl_min_os = "Windows 10"
+rust_min_os = "Windows 10"
+build = "xwin"
+run = ["native", "device"]
+ci = "windows-11-arm"
+
+[[sdl3]]
+triple = "aarch64-apple-darwin"
+name = "macOS Apple Silicon"
+level = "supported"
+min_os = "macOS 11"
+sdl_min_os = "macOS 11"
+rust_min_os = "macOS 11"
+build = "mac-only"
+run = ["native"]
+ci = "macos-latest"
+
+[[sdl3]]
+triple = "x86_64-apple-darwin"
+name = "macOS Intel"
+level = "supported"
+min_os = "macOS 10.14"
+sdl_min_os = "macOS 10.14"
+rust_min_os = "macOS 10.12"
+build = "mac-only"
+run = ["native"]
+ci = "macos-15-intel"
+
+[[sdl3]]
+triple = "x86_64-unknown-linux-gnu"
+name = "Linux x64"
+level = "supported"
+min_os = "glibc 2.17"
+sdl_min_os = "glibc 2.17"
+rust_min_os = "glibc 2.17"
+build = "zigbuild"
+run = ["native", "qemu"]
+ci = "ubuntu-24.04"
+
+[[sdl3]]
+triple = "aarch64-unknown-linux-gnu"
+name = "Linux ARM64"
+level = "supported"
+min_os = "glibc 2.17"
+sdl_min_os = "glibc 2.17"
+rust_min_os = "glibc 2.17"
+build = "zigbuild"
+run = ["qemu", "device"]
+ci = "ubuntu-24.04-arm"
+
+[[sdl3]]
+triple = "armv7-unknown-linux-gnueabihf"
+name = "Linux ARMv7"
+level = "community"
+min_os = "glibc 2.17"
+sdl_min_os = "glibc 2.17"
+rust_min_os = "glibc 2.17"
+build = "zigbuild"
+run = ["qemu", "device"]
+
+[[sdl3]]
+triple = "x86_64-unknown-freebsd"
+name = "FreeBSD x64"
+level = "community"
+min_os = "FreeBSD 13"
+sdl_min_os = "FreeBSD 12"
+rust_min_os = "FreeBSD 13"
+build = "cross"
+run = ["device"]
+
+[[sdl3]]
+triple = "aarch64-linux-android"
+name = "Android ARM64"
+level = "experimental"
+min_os = "Android 7.0 (API 24)"
+sdl_min_os = "Android 5.0 (API 21)"
+rust_min_os = "Android 7.0 (API 24)"
+build = "cross"
+run = ["device"]
+
+[[sdl3]]
+triple = "aarch64-apple-ios"
+name = "iOS"
+level = "experimental"
+min_os = "iOS 12"
+sdl_min_os = "iOS 12"
+rust_min_os = "iOS 10"
+build = "mac-only"
+run = ["device"]
+
+[[sdl3]]
+triple = "wasm32-unknown-emscripten"
+name = "WebAssembly (Emscripten)"
+level = "experimental"
+min_os = "A browser with WebAssembly"
+sdl_min_os = "A browser with WebAssembly"
+rust_min_os = "A browser with WebAssembly"
+build = "cross"
+run = ["device"]

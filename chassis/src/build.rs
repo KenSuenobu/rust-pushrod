@@ -97,6 +97,7 @@ use crate::package::flatpak::{self, Flatpak, Step};
 use crate::project::run::RunSettings;
 
 pub mod backend;
+pub mod catalog;
 pub mod errors;
 pub mod restart;
 
