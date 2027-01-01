@@ -81,6 +81,8 @@
 //! | `pick` | `enabled` (optional) | `picking` |
 //! | `repaint_overlay` | `enabled` (optional) | `enabled` |
 //! | `reload_form` | `bytes` (base64) or `path`, `form` (optional) | `forms`: each with `form`, `kept`, `added`, `removed`, `unbound_events` |
+//! | `snapshot` | | `forms`, `window` (`x`, `y`, `w`, `h`, `maximized`, `display`), `focus` (`form`, `name`), `values`: each with `form`, `name`, `property`, `value` |
+//! | `restore` | `snapshot`: what `snapshot` answered | `forms`, `window`, `focus`, `values`: what was restored |
 //!
 //! Every method but `hello` takes an optional `window`, the ID of one of the `windows` that
 //! `hello` lists; without it the request goes to the first window.  A request before a `hello`
@@ -142,6 +144,7 @@ mod inspect;
 mod pick;
 mod protocol;
 mod reload;
+mod snapshot;
 mod transport;
 
 use crate::backend::Waker;
@@ -673,7 +676,7 @@ impl Link {
     /// Answers the requests waiting for this window.  The engine calls it between frames, on the
     /// UI thread, before it draws: a changed property is painted in the frame that follows.
     ///
-    /// A `reload_form` needs the whole engine, not only its widget tree: answering stops there,
+    /// A `reload_form`, `snapshot`, or `restore` needs the whole engine, not only its widget tree: answering stops there,
     /// and goes on, in order, when the engine calls again after it answered the reload.
     ///
     /// # Arguments
@@ -721,10 +724,11 @@ impl Link {
         while let Some(request) = self.waiting.pop_front() {
             let Call { id, method, params } = &request.call;
 
-            if method == "reload_form" {
+            if matches!(method.as_str(), "reload_form" | "snapshot" | "restore") {
                 return Some(Reload::new(
                     request.client.clone(),
                     id.clone(),
+                    method.clone(),
                     params.clone(),
                 ));
             }

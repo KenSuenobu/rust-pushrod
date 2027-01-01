@@ -383,6 +383,54 @@ impl LoadedForm {
         self.handle.root()
     }
 
+    /// Returns the form's handle.
+    ///
+    /// # Returns
+    ///
+    /// The handle, to look widgets up by the names of the form's symbol table.
+    #[cfg(all(feature = "devtools", debug_assertions))]
+    pub(crate) fn handle(&self) -> &FormHandle {
+        &self.handle
+    }
+
+    /// Reads what the person changed in the form's named widgets: the value properties
+    /// ([`VALUE_PROPERTIES`]) that differ from what the form file gave, or that it does not give.
+    ///
+    /// # Arguments
+    ///
+    /// * `cache` - The widget tree the form is in.
+    ///
+    /// # Returns
+    ///
+    /// Each widget's name, the property's name, and its value, sorted by name.
+    #[cfg(all(feature = "devtools", debug_assertions))]
+    pub(crate) fn changed_values(
+        &self,
+        cache: &WidgetCache,
+    ) -> Vec<(String, String, PropertyValue)> {
+        let mut values = Vec::new();
+
+        for (name, number) in self.handle.names() {
+            let Some(widget) = self.handle.id(number).and_then(|id| cache.get(id)) else {
+                continue;
+            };
+            let stored = self.objects.get(&number);
+
+            for property in widget.properties() {
+                let given = stored.and_then(|stored| stored.value(&property.name));
+
+                if VALUE_PROPERTIES.contains(&property.name.as_str())
+                    && given != Some(&property.value)
+                {
+                    values.push((name.to_string(), property.name, property.value));
+                }
+            }
+        }
+
+        values.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
+        values
+    }
+
     /// Replaces the form's handle, once the engine has bound its actions.
     ///
     /// # Arguments
@@ -392,6 +440,11 @@ impl LoadedForm {
         self.handle = handle.clone();
     }
 }
+
+/// The names of the properties that hold what a person enters: the text of a field, the value
+/// of a slider, whether a box is checked, and which item is chosen.
+#[cfg(all(feature = "devtools", debug_assertions))]
+const VALUE_PROPERTIES: [&str; 5] = ["text", "value", "checked", "selected", "selected_index"];
 
 /// One object of the new form, built and matched.
 struct Step {

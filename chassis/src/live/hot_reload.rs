@@ -66,6 +66,7 @@ use serde_json::{Value, json};
 
 use super::client::Request;
 use crate::app::{self, ChassisState};
+use crate::build::restart::{self, Restart};
 use crate::build::{self, Phase};
 use crate::codegen::wiring::handler_names;
 use crate::commands::CommandHost;
@@ -123,13 +124,32 @@ impl Trigger {
 
 /// How hot reload behaves: a part of the workspace settings, chosen in **Run ▸ Debug
 /// Settings…**.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HotReloadSettings {
     /// When a change is sent; [`Trigger::Off`] turns hot reload off.
     pub trigger: Trigger,
     /// Whether a change that needs a rebuild rebuilds and restarts the application at once,
     /// instead of waiting for a click on **Rebuild**.
     pub rebuild_automatically: bool,
+    /// Whether a rebuild brings the application back to the form, window, focus, and field
+    /// values it had (see [`restart`]).  Off for an application that
+    /// must start clean.
+    pub fast_restart: bool,
+}
+
+impl Default for HotReloadSettings {
+    /// Creates the defaults.
+    ///
+    /// # Returns
+    ///
+    /// **On save**, without rebuilding automatically, with fast restart.
+    fn default() -> Self {
+        Self {
+            trigger: Trigger::default(),
+            rebuild_automatically: false,
+            fast_restart: true,
+        }
+    }
 }
 
 impl HotReloadSettings {
@@ -159,6 +179,10 @@ impl HotReloadSettings {
                 .get("rebuild_automatically")
                 .and_then(Value::as_bool)
                 .unwrap_or(defaults.rebuild_automatically),
+            fast_restart: value
+                .get("fast_restart")
+                .and_then(Value::as_bool)
+                .unwrap_or(defaults.fast_restart),
         }
     }
 
@@ -171,6 +195,7 @@ impl HotReloadSettings {
         json!({
             "trigger": self.trigger.key(),
             "rebuild_automatically": self.rebuild_automatically,
+            "fast_restart": self.fast_restart,
         })
     }
 }
@@ -387,6 +412,8 @@ pub struct HotReload {
     rebuild: Vec<RebuildReason>,
     /// A rebuild stopped the application, and runs it again once it has ended.
     restarting: bool,
+    /// What the rebuild carries to the application it starts.
+    pub restart: Restart,
 }
 
 impl HotReload {
@@ -435,6 +462,7 @@ pub(crate) fn started(state: &mut ChassisState) {
         sent: project.and_then(|project| project.resource_file().cloned()),
         rebuild: Vec::new(),
         restarting: false,
+        restart: std::mem::take(&mut state.hot_reload.restart),
     };
 }
 
@@ -444,8 +472,12 @@ pub(crate) fn started(state: &mut ChassisState) {
 ///
 /// * `state` - The application state.
 pub(crate) fn ended(state: &mut ChassisState) {
+    let restart = std::mem::take(&mut state.hot_reload.restart);
+
     state.hot_reload = HotReload {
         restarting: state.hot_reload.restarting,
+        // A snapshot still waiting stays for the build that is coming; one not answered is lost.
+        restart: restart.ended(),
         ..HotReload::default()
     };
 }
@@ -625,7 +657,11 @@ pub(crate) fn rebuild(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
             state.hot_reload.restarting = true;
             state.message = "Rebuilding…".to_string();
             app::refresh_status(ui.widgets(), state);
-            build::stop(state);
+
+            // With a snapshot asked, the application stops when it arrives.
+            if !restart::begin(state) {
+                build::stop(state);
+            }
         }
         Phase::Idle => build::run(state, ui),
         // It is building already.
@@ -805,7 +841,8 @@ mod tests {
             HotReloadSettings::from_json(None),
             HotReloadSettings {
                 trigger: Trigger::OnSave,
-                rebuild_automatically: false
+                rebuild_automatically: false,
+                fast_restart: true,
             }
         );
 
@@ -813,6 +850,7 @@ mod tests {
             let settings = HotReloadSettings {
                 trigger,
                 rebuild_automatically: true,
+                fast_restart: false,
             };
 
             assert_eq!(

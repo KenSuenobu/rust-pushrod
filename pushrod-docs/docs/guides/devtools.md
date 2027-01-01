@@ -103,6 +103,8 @@ Send `hello` with the token first. Until then, every other request is refused wi
 | `pick` | `enabled` (optional, `true`) | `picking` (see [Pick](#pick)) |
 | `repaint_overlay` | `enabled` (optional, `true`) | `enabled` (see [Repaint overlay](#repaint-overlay)) |
 | `reload_form` | `bytes` (base64) or `path`; `form` (optional) | `forms` (see [Reload a form](#reload-a-form)) |
+| `snapshot` | | `forms`, `window`, `focus`, `values` (see [Snapshot and restore](#snapshot-and-restore)) |
+| `restore` | `snapshot`: what `snapshot` answered | `forms`, `window`, `focus`, `values`: what was restored |
 
 Every method but `hello` also takes an optional `window`, one of the IDs `hello` listed. Without it, the request goes to the first window.
 
@@ -332,3 +334,19 @@ fn main() -> std::io::Result<()> {
 ```
 
 This client handles the `local_socket` transport; for `tcp`, connect a `TcpStream` to `address` and send the same lines.
+
+## Snapshot and restore
+
+`snapshot` reads what a person would miss after a rebuild: the forms that are open, the window's position and size, the focused widget, and the values of the named widgets that differ from the form file (the properties `text`, `value`, `checked`, `selected`, and `selected_index`). Chassis asks for it before it stops the application to rebuild it, and sends it to the new one with `restore`.
+
+```json
+{"id": 8, "method": "snapshot"}
+{"id": 8, "ok": true, "result": {
+  "forms": ["details"],
+  "window": {"x": 120, "y": 80, "w": 640, "h": 480, "maximized": false, "display": 0},
+  "focus": {"form": "details", "name": "email_field"},
+  "values": [{"form": "details", "name": "name_field", "property": "text", "value": "Jane Doe"}]
+}}
+```
+
+`restore` puts back what still matches: a form that is not open, a widget the form no longer names, or a value the widget refuses is left alone. The reply counts what was restored: `{"forms": ["details"], "window": true, "focus": true, "values": 1}`. The window moves when the next frame is drawn. A `restore` without a `snapshot` is refused with `invalid_request`. Like `reload_form`, both are answered in turn with the requests around them.

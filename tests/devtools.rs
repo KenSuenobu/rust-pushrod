@@ -663,3 +663,221 @@ fn a_client_reloads_a_form_of_a_running_application() {
     assert_eq!(widget.get_color(), Color::RGB(1, 2, 3), "its state stayed");
     assert_eq!(engine.widgets().len(), 4);
 }
+
+/// A widget that holds text, as a field does, and can take the keyboard focus.
+struct Field {
+    core: WidgetCore,
+    text: String,
+}
+
+impl Widget for Field {
+    fn core(&self) -> &WidgetCore {
+        &self.core
+    }
+
+    fn core_mut(&mut self) -> &mut WidgetCore {
+        &mut self.core
+    }
+
+    fn paint(&self, _p: &mut dyn Painter) {}
+
+    fn properties(&self) -> Vec<pushrod::properties::Property> {
+        let mut list = pushrod::properties::core_properties(self);
+
+        list.push(pushrod::properties::Property::text(
+            "text",
+            self.text.clone(),
+        ));
+        list
+    }
+
+    fn set_property(
+        &mut self,
+        name: &str,
+        value: &pushrod::registry::PropertyValue,
+    ) -> pushrod::error::Result<bool> {
+        match (name, value) {
+            ("text", pushrod::registry::PropertyValue::Text(text)) => {
+                let changed = self.text != *text;
+
+                self.text = text.clone();
+                Ok(changed)
+            }
+            _ => pushrod::properties::set_core_property(self, name, value),
+        }
+    }
+}
+
+/// A form `Main` of two fields, `NAME_FIELD` and `EMAIL_FIELD`.
+fn fields_form() -> FormFile {
+    let mut file = FormFile::new();
+    let root = file.add_object(None, ObjectRecord::new("test.box"));
+
+    file.add_symbol(SymbolKind::Id, root, "PANEL");
+
+    for name in ["NAME_FIELD", "EMAIL_FIELD"] {
+        let number = file.add_object(Some(root), ObjectRecord::new("test.field"));
+
+        file.add_symbol(SymbolKind::Id, number, name);
+    }
+
+    file.add_form("Main", root);
+    file
+}
+
+/// Registers the test widgets on an engine and loads the fields form.
+fn fields_engine() -> (Engine<u32>, pushrod::form::FormHandle) {
+    let mut engine: Engine<u32> = Engine::new(size(200, 100), 60);
+
+    engine
+        .widget_registry()
+        .register("test.box", |_| Ok(Box::new(RootWidget::new(size(40, 20)))));
+    engine.widget_registry().register("test.field", |_| {
+        let mut field = Field {
+            core: WidgetCore::new(point(0, 0), size(80, 20)),
+            text: String::new(),
+        };
+
+        field.set_behavior(pushrod::widget::Behavior::FOCUSABLE);
+        Ok(Box::new(field))
+    });
+
+    let handle = engine.load_form(&fields_form(), "Main").unwrap();
+
+    (engine, handle)
+}
+
+/// What the client does: asks for a snapshot, then gives one back to another application.
+fn snapshot_of(file: &Path, window: u64, answer: std::sync::mpsc::Sender<Value>) {
+    let file: Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+    let mut client = Client::connect(&file);
+
+    client.result("hello", json!({ "token": file["token"] }));
+    answer
+        .send(client.result("snapshot", json!({ "window": window })))
+        .unwrap();
+}
+
+/// What the client does: restores a snapshot.
+fn restore_of(file: &Path, window: u64, snapshot: Value, answer: std::sync::mpsc::Sender<Value>) {
+    let file: Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+    let mut client = Client::connect(&file);
+
+    client.result("hello", json!({ "token": file["token"] }));
+    assert_eq!(
+        client.refusal("restore", json!({ "window": window })),
+        "invalid_request",
+        "a restore needs a snapshot"
+    );
+    answer
+        .send(client.result("restore", json!({ "window": window, "snapshot": snapshot })))
+        .unwrap();
+}
+
+/// Runs an application until the client is done.
+fn serve(engine: &mut Engine<u32>, client: impl FnOnce(Sender) + Send + 'static) {
+    let mut backend = HeadlessBackend::new(size(200, 100));
+
+    backend.stay_open = true;
+
+    let mut events = engine.event_loop(Box::new(backend));
+    let steps = engine.sender();
+    let thread = std::thread::spawn(move || {
+        let finish = Finish(steps.clone());
+
+        client(steps);
+        drop(finish);
+    });
+    let mut clicks = 0;
+
+    while let Some(event) = engine.next_event_with(&mut events, &mut clicks) {
+        if let Some(Step::Done) = event.payload::<Step>() {
+            break;
+        }
+    }
+
+    thread.join().expect("the client's checks pass");
+}
+
+#[test]
+fn a_snapshot_of_one_application_is_restored_in_the_next() {
+    std::thread::spawn(|| {
+        std::thread::sleep(Duration::from_secs(120));
+        eprintln!("the devtools snapshot test did not finish in two minutes");
+        std::process::exit(2);
+    });
+
+    pushrod::devtools::start();
+
+    // The first run: the person typed a name and moved to the e-mail field.
+    let (mut engine, handle) = fields_engine();
+    let name = handle.named("NAME_FIELD").unwrap();
+    let email = handle.named("EMAIL_FIELD").unwrap();
+
+    engine
+        .widgets()
+        .set_property(
+            name,
+            "text",
+            &pushrod::registry::PropertyValue::Text("Jane Doe".into()),
+        )
+        .unwrap();
+    assert!(engine.widgets().set_focus(email));
+
+    let window: u64 = engine.window_id().to_string().parse().unwrap();
+    let (sender, receiver) = mpsc::channel();
+
+    serve(&mut engine, move |_| {
+        snapshot_of(&connection_file(), window, sender)
+    });
+
+    let snapshot = receiver.recv().unwrap();
+
+    assert_eq!(snapshot["forms"], json!(["Main"]));
+    assert_eq!(
+        snapshot["focus"],
+        json!({ "form": "Main", "name": "EMAIL_FIELD" })
+    );
+    assert_eq!(
+        snapshot["values"],
+        json!([
+            { "form": "Main", "name": "EMAIL_FIELD", "property": "text", "value": "" },
+            { "form": "Main", "name": "NAME_FIELD", "property": "text", "value": "Jane Doe" },
+        ]),
+        "a value the form file does not give is kept, as typed"
+    );
+
+    // The second run starts clean, and gets the snapshot, with a widget the snapshot lacks and
+    // a name the new form no longer has.
+    let (mut engine, handle) = fields_engine();
+    let name = handle.named("NAME_FIELD").unwrap();
+    let email = handle.named("EMAIL_FIELD").unwrap();
+    let window: u64 = engine.window_id().to_string().parse().unwrap();
+    let mut given = snapshot.clone();
+
+    given["values"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({ "form": "Main", "name": "GONE_FIELD", "property": "text", "value": "x" }));
+    given["window"] =
+        json!({ "x": 120, "y": 80, "w": 640, "h": 480, "maximized": false, "display": 0 });
+
+    let (sender, receiver) = mpsc::channel();
+
+    serve(&mut engine, move |_| {
+        restore_of(&connection_file(), window, given, sender)
+    });
+
+    let restored = receiver.recv().unwrap();
+
+    assert_eq!(restored["forms"], json!(["Main"]));
+    assert_eq!(restored["values"], json!(2), "the gone field is left out");
+    assert_eq!(restored["focus"], json!(true));
+    assert_eq!(restored["window"], json!(true));
+    assert_eq!(engine.widgets().focused(), Some(email));
+
+    let text = engine.widgets().get(name).unwrap().properties();
+
+    assert!(text.iter().any(|property| property.name == "text"
+        && property.value == pushrod::registry::PropertyValue::Text("Jane Doe".into())));
+}

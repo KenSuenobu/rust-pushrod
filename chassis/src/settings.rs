@@ -32,7 +32,8 @@
 //! * for each project, its **event breakpoints**
 //!   ([`event_breakpoints`](crate::debug::event_breakpoints));
 //! * the **hot reload settings**: when a change goes to the running application, and whether a
-//!   change that needs it rebuilds the application at once
+//!   change that needs it rebuilds the application at once, and whether a rebuild returns to
+//!   the same form (fast restart)
 //!   ([`hot_reload`](crate::live::hot_reload)).
 //!
 //! They live in a JSON file, `settings.json`, in the user's configuration directory

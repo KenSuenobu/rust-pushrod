@@ -171,6 +171,18 @@ impl FormHandle {
         self.actions.get(name).copied()
     }
 
+    /// Lists the widgets the form's symbol table names.
+    ///
+    /// # Returns
+    ///
+    /// Each name with the widget's object number, in no particular order.
+    #[cfg(all(feature = "devtools", debug_assertions))]
+    pub(crate) fn names(&self) -> impl Iterator<Item = (&str, u32)> {
+        self.names
+            .iter()
+            .map(|(name, number)| (name.as_str(), *number))
+    }
+
     /// Returns the action names the form's widgets carry in their `action` property.
     ///
     /// `Engine::load_form` binds each to the registered action of the same name.
