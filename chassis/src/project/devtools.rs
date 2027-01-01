@@ -71,6 +71,45 @@ pub const START_SOURCE: &str = "    // Development only: lets Chassis inspect th
      #[cfg(all(debug_assertions, feature = \"devtools\"))]\n    \
      pushrod::devtools::start();\n\n";
 
+/// Returns the generated `resource_file` function, which gives a project's code the resource
+/// file: read from disk in debug builds, so an edit to a form reaches the application without a
+/// rebuild, and the copy built into the program otherwise.  It calls
+/// [`Resources::load_dev`](https://docs.rs/pushrod/latest/pushrod/resource/struct.Resources.html#method.load_dev),
+/// which also honors `PUSHROD_RESOURCES`, logs a warning when the file is missing, and never
+/// touches the disk in a release build.  The function needs the `RESOURCES` constant of the file
+/// it is in.
+///
+/// # Arguments
+///
+/// * `file` - The resource file's path from the project's root, such as `demo.prsc`.
+///
+/// # Returns
+///
+/// The function's source, ending with an empty line.
+pub fn loader_source(file: &str) -> String {
+    format!(
+        r#"/// The resource file's path from the project's directory.
+const RESOURCE_FILE: &str = "{file}";
+
+/// Returns the resource file.  A debug build reads it from the project directory, so an edit
+/// reaches the running application without a rebuild (`PUSHROD_RESOURCES` names another file),
+/// and uses the built-in copy when the file is missing.  A release build uses the built-in copy.
+fn resource_file() -> Result<FormFile, String> {{
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(RESOURCE_FILE);
+    let (resources, _) = pushrod::resource::Resources::load_dev(path, RESOURCES)
+        .map_err(|error| error.to_string())?;
+
+    resources
+        .iter()
+        .next()
+        .map(|set| set.file().clone())
+        .ok_or_else(|| "no resource set".to_string())
+}}
+
+"#
+    )
+}
+
 /// Returns whether a manifest has the project's devtools feature, and the `pushrod` dependency
 /// whose feature the build names with it.
 ///

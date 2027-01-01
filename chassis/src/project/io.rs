@@ -198,9 +198,10 @@ pub struct AppState {{}}
 /// The resource file, built into the program.
 const RESOURCES: &[u8] = include_bytes!("../{name}.prsc");
 
+{loader}
 /// Loads the resource file, opens the `{FIRST_FORM}` form, and runs until the window is closed.
 fn main() {{
-{devtools}    let file = match FormFile::from_bytes(RESOURCES) {{
+{devtools}    let file = match resource_file() {{
         Ok(file) => file,
         Err(error) => {{
             eprintln!("{name}.prsc: {{error}}");
@@ -237,6 +238,7 @@ fn main() {{
 "#,
         select = crate::build::backend::SELECT_SOURCE.trim_end(),
         devtools = super::devtools::START_SOURCE,
+        loader = super::devtools::loader_source(&format!("{name}.prsc")),
     )
 }
 

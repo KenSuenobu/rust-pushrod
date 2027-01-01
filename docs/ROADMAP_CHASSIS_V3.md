@@ -364,6 +364,8 @@ flowchart LR
 
 *Issue [#821](https://github.com/KenSuenobu/rust-pushrod/issues/821) `chassis: [11.1] Development resource loading: read the resource file from disk in debug builds` · Chassis v3, phase V3.1 (Debug, reload, and targets) · MVP*
 
+**Status:** done (#821). `Resources::load_dev(path, embedded)` (`src/resource/mod.rs`) reads the file in debug builds (`PUSHROD_RESOURCES` overrides the path), falls back to the embedded copy with a warning when it is missing, and never touches the disk in a release build; it returns a `ResourceSource`. Generated code (`chassis/src/project/devtools.rs::loader_source`, used by `io.rs`, `templates.rs`, `windows.rs`, `inspector/behaviors.rs`) calls it through `resource_file()`. File watching with `notify` is left to 11.2/11.3. Tests: `tests/dev_resources.rs`, `chassis/tests/io.rs`, `chassis/tests/windows.rs`. Docs: `pushrod-docs/docs/chassis/hot-reload.md`.
+
 **Problem Statement.** Generated applications embed the resource file at compile time (`Resources::from_bytes(include_bytes!(...))`), so a changed form can only reach the app by rebuilding.
 
 **Solution / Scope.**

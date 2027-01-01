@@ -46,6 +46,21 @@ let text = ui.resources().string(strings::HELLO);
 
 `Engine::set_resources` queues `EngineEvent::ResourcesLoaded { sets }`, and, if it replaced sets, `EngineEvent::ResourcesFreed { sets }` first. `Engine::clear_resources` frees them. See [Engine events](../events/engine-events.md).
 
+## Reading the file from disk while developing
+
+`Resources::load_dev(path, embedded)` reads the file from `path` in a debug build, so an edit reaches the application without a rebuild, and uses the `embedded` bytes when the file is missing (after logging a warning) and in every release build. It returns the resources and a `ResourceSource` that says which one it used. The `PUSHROD_RESOURCES` environment variable replaces `path` in a debug build. Chassis's generated code calls it: see [Hot reload](../chassis/hot-reload.md).
+
+```rust,ignore
+use pushrod::resource::{ResourceSource, Resources};
+
+let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("app.prsc");
+let (resources, source) = Resources::load_dev(path, include_bytes!("../app.prsc"))?;
+
+if let ResourceSource::Disk(path) = source {
+    println!("forms read from {}", path.display());
+}
+```
+
 ## Choosing the language at startup
 
 A resource file can carry its strings in several languages (see [Translations](./form-file-format.md#translations)). Load it in one language with `Resources::load_localized` or `Resources::from_bytes_localized`: every string, alert, and form from the set then shows that language's text, and a string with no translation shows its default text.

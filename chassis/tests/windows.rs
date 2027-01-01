@@ -185,6 +185,8 @@ fn the_template_generates_the_windows_module() {
     assert!(manifest.contains("startup = \"MainWindow\""));
     assert!(module.contains("pub mod windows;"));
     assert!(windows.contains("include_bytes!(\"../../demo.prsc\")"));
+    assert!(windows.contains("const RESOURCE_FILE: &str = \"demo.prsc\";"));
+    assert!(windows.contains("Resources::load_dev(path, RESOURCES)"));
     assert!(windows.contains(
         "pub const WINDOWS: &[FormId] = &[ids::forms::MAIN_WINDOW, ids::forms::PALETTE];"
     ));

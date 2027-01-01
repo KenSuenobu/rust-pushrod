@@ -321,6 +321,7 @@ pub fn windows_source(project: &Project) -> Result<Option<String>, ProjectError>
     let (red, green, blue) = (background.r, background.g, background.b);
     let include = include_path(project);
     let resource_name = include.trim_start_matches("../../");
+    let loader = super::devtools::loader_source(resource_name);
     // The backend crate, by the project's feature when it can choose one.
     let select = if project.package().backend.is_some() {
         crate::build::backend::SELECT_SOURCE
@@ -346,6 +347,7 @@ use pushrod::window::{{WindowId, WindowOptions}};
 /// The resource file, built into the program.
 const RESOURCES: &[u8] = include_bytes!("{include}");
 
+{loader}
 /// The forms that open as separate windows, in the order the project settings list them.
 pub const WINDOWS: &[FormId] = &[{ids}];
 
@@ -390,7 +392,7 @@ pub fn window(form: FormId) -> Result<(Engine<AppState>, WindowOptions), Error> 
     let (name, title, width, height, wire): (&str, &str, u32, u32, Wire) = match form {{
 {arms}        _ => return Err(fail(format!("form {{}} is not a window", form.0))),
     }};
-    let file = FormFile::from_bytes(RESOURCES).map_err(|error| fail(error.to_string()))?;
+    let file = resource_file().map_err(|error| fail(error.to_string()))?;
     let mut engine: Engine<AppState> = Engine::new(size(width, height), 30);
 
     pushrod_widgets::register(engine.widget_registry());

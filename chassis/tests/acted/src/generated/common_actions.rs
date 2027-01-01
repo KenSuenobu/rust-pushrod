@@ -23,6 +23,24 @@ use pushrod::window::{WindowId, WindowOptions};
 /// The resource file, built into the program.
 const RESOURCES: &[u8] = include_bytes!("../../app.prsc");
 
+/// The resource file's path from the project's directory.
+const RESOURCE_FILE: &str = "app.prsc";
+
+/// Returns the resource file.  A debug build reads it from the project directory, so an edit
+/// reaches the running application without a rebuild (`PUSHROD_RESOURCES` names another file),
+/// and uses the built-in copy when the file is missing.  A release build uses the built-in copy.
+fn resource_file() -> Result<FormFile, String> {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(RESOURCE_FILE);
+    let (resources, _) = pushrod::resource::Resources::load_dev(path, RESOURCES)
+        .map_err(|error| error.to_string())?;
+
+    resources
+        .iter()
+        .next()
+        .map(|set| set.file().clone())
+        .ok_or_else(|| "no resource set".to_string())
+}
+
 /// A form's wiring function.
 type Wire = fn(&mut Engine<AppState>, &FormHandle);
 
@@ -120,7 +138,7 @@ pub fn window(form: FormId) -> Result<(Engine<AppState>, WindowOptions), Error> 
     };
     let (name, width, height, wire) =
         form_info(form).ok_or_else(|| fail(format!("no form has the ID {}", form.0)))?;
-    let file = FormFile::from_bytes(RESOURCES).map_err(|error| fail(error.to_string()))?;
+    let file = resource_file().map_err(|error| fail(error.to_string()))?;
     let mut engine: Engine<AppState> = Engine::new(size(width, height), 30);
 
     pushrod_widgets::register(engine.widget_registry());
