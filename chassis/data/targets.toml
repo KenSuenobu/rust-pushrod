@@ -63,7 +63,7 @@ sdl_min_os = "macOS 10.9"
 rust_min_os = "macOS 10.12"
 build = "mac-only"
 run = ["native"]
-ci = "macos-latest"
+ci = "macos-15-intel"
 
 [[sdl2]]
 triple = "x86_64-unknown-linux-gnu"
@@ -189,7 +189,7 @@ sdl_min_os = "macOS 10.14"
 rust_min_os = "macOS 10.12"
 build = "mac-only"
 run = ["native"]
-ci = "macos-latest"
+ci = "macos-15-intel"
 
 [[sdl3]]
 triple = "x86_64-unknown-linux-gnu"
