@@ -712,7 +712,7 @@ Added 2026-12-20: the Chassis v3 roadmap, in its five phases, with Pushrod's com
 | 360 | ✅ [#819](https://github.com/KenSuenobu/rust-pushrod/issues/819) | 10.5 · `chassis` | Y | L | Live inspector: the running application's widgets in Chassis |
 | 361 | ✅ [#820](https://github.com/KenSuenobu/rust-pushrod/issues/820) | 10.6 · `chassis` | Y | M | Performance overlay: frame time, invalidations, and texture memory |
 | 362 | ✅ [#821](https://github.com/KenSuenobu/rust-pushrod/issues/821) | 11.1 · `chassis` | N | S | Development resource loading: read the resource file from disk in debug builds |
-| 363 | ⬜ [#822](https://github.com/KenSuenobu/rust-pushrod/issues/822) | 11.2 · `pushrod` | N | L | Reload a form in place, keeping widget state |
+| 363 | ✅ [#822](https://github.com/KenSuenobu/rust-pushrod/issues/822) | 11.2 · `pushrod` | N | L | Reload a form in place, keeping widget state |
 | 364 | ⬜ [#823](https://github.com/KenSuenobu/rust-pushrod/issues/823) | 11.3 · `chassis` | N | M | Save to the running app: hot reload from Chassis |
 | 365 | ⬜ [#824](https://github.com/KenSuenobu/rust-pushrod/issues/824) | 11.4 · `chassis` | Y | M | Fast restart: rebuild and return to the same form |
 | 366 | ⬜ [#858](https://github.com/KenSuenobu/rust-pushrod/issues/858) | 18.1 · `chassis` | Y | S | Target catalog: the platforms SDL supports, per backend |
@@ -6790,10 +6790,10 @@ The third release, in the five phases of [the Chassis v3 roadmap](ROADMAP_CHASSI
 
 **Show on video:**
 
-- [ ] Changing a label's text or a layout's spacing in the form file updates the running app in under 200 ms, with text typed into fields kept
-- [ ] Adding a widget shows it; removing one removes it and moves focus sensibly
-- [ ] A broken form file leaves the app unchanged and reports the error
-- [ ] Tests cover kept, added, removed, and renamed widgets with the headless backend
+- [x] Changing a label's text or a layout's spacing in the form file updates the running app in under 200 ms, with text typed into fields kept
+- [x] Adding a widget shows it; removing one removes it and moves focus sensibly
+- [x] A broken form file leaves the app unchanged and reports the error
+- [x] Tests cover kept, added, removed, and renamed widgets with the headless backend
 
 ### Step 364: Save to the running app: hot reload from Chassis
 

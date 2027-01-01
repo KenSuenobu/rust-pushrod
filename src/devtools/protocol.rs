@@ -45,8 +45,8 @@ pub(super) const UNKNOWN_WINDOW: &str = "unknown_window";
 pub(super) const UNKNOWN_WIDGET: &str = "unknown_widget";
 /// The `Widget` refused the property: no such name, a value of the wrong kind, or read-only.
 pub(super) const INVALID_PROPERTY: &str = "invalid_property";
-/// The method is part of the protocol, but this version of Pushrod does not carry it out.
-pub(super) const NOT_IMPLEMENTED: &str = "not_implemented";
+/// The form file of a `reload_form` could not be read or loaded; the window is unchanged.
+pub(super) const RELOAD_FAILED: &str = "reload_failed";
 
 /// Why a request was refused: a code a program can test, and a message a person can read.
 #[derive(Debug, Clone, PartialEq, Eq)]

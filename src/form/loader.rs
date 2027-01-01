@@ -198,6 +198,48 @@ impl FormHandle {
         &self.unbound_actions
     }
 
+    /// Makes the handle of a form whose widgets are already in the tree, as a reload does.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The form's name.
+    /// * `root` - The widget made from the form's root object.
+    /// * `ids` - The widget of each object number.
+    /// * `file` - The form file, for its symbol table.
+    /// * `action_names` - The action names the form's widgets carry.
+    ///
+    /// # Returns
+    ///
+    /// The handle, with no unbound actions recorded yet.
+    pub(super) fn from_parts(
+        name: &str,
+        root: WidgetId,
+        ids: HashMap<u32, WidgetId>,
+        file: &FormFile,
+        action_names: Vec<(WidgetId, String)>,
+    ) -> Self {
+        let (names, actions) = symbol_maps(file);
+
+        Self {
+            name: name.to_string(),
+            root,
+            ids,
+            names,
+            actions,
+            action_names,
+            unbound_actions: Vec::new(),
+        }
+    }
+
+    /// Returns the widget of each object number of the form.
+    ///
+    /// # Returns
+    ///
+    /// The object number and widget ID pairs, in no particular order.
+    pub(super) fn objects(&self) -> impl Iterator<Item = (u32, WidgetId)> + '_ {
+        self.ids.iter().map(|(&number, &id)| (number, id))
+    }
+
     /// Records the action names no registered action had.
     ///
     /// # Arguments
@@ -719,6 +761,61 @@ pub(crate) fn apply_layout(
     Ok(())
 }
 
+/// Reads an object's named properties as the values its widget is given: each stored value
+/// converted (see [`convert`]), then what an icon resource adds (see [`icon_extras`]).
+///
+/// # Arguments
+///
+/// * `file` - The form file.
+/// * `number` - The object number.
+///
+/// # Returns
+///
+/// The name and value pairs, in the order the widget is given them.
+///
+/// # Errors
+///
+/// Returns an error naming the object and the property when a value names an image that is not
+/// in the image pool, or a resource that does not exist.
+pub(super) fn named_values(file: &FormFile, number: u32) -> Result<Vec<(String, PropertyValue)>> {
+    let record = &file.objects[number as usize];
+    let mut named: Vec<(String, PropertyValue)> = Vec::new();
+
+    for property in &record.properties {
+        if let Property::Named { name, value } = property {
+            let value = convert(file, value).ok_or_else(|| {
+                Error::property(
+                    name.clone(),
+                    format!(
+                        "object {number} ({}): image number is not in the image pool, or \
+                         resource ID names no resource",
+                        record.type_name
+                    ),
+                )
+            })?;
+
+            named.push((name.clone(), value));
+        }
+    }
+
+    // An icon also gives its caption and selected-state image, unless the object sets them.
+    for property in &record.properties {
+        if let Property::Named {
+            value: FormValue::IconResource(id),
+            ..
+        } = property
+        {
+            for (name, value) in icon_extras(file, *id) {
+                if !named.iter().any(|(set, _)| set == name) {
+                    named.push((name.to_string(), value));
+                }
+            }
+        }
+    }
+
+    Ok(named)
+}
+
 /// Builds one object's widget, without adding it to the tree.
 ///
 /// # Arguments
@@ -735,48 +832,18 @@ pub(crate) fn apply_layout(
 /// # Errors
 ///
 /// Returns an error naming the object (and the property when there is one).
-fn build(
+pub(super) fn build(
     registry: &WidgetRegistry,
     file: &FormFile,
     form: &str,
     number: u32,
 ) -> Result<Box<dyn Widget>> {
     let record = &file.objects[number as usize];
+    let named = named_values(file, number)?;
     let mut props = Properties::new();
-    let mut named = Vec::new();
 
-    for property in &record.properties {
-        if let Property::Named { name, value } = property {
-            let value = convert(file, value).ok_or_else(|| {
-                Error::property(
-                    name.clone(),
-                    format!(
-                        "object {number} ({}): image number is not in the image pool, or \
-                         resource ID names no resource",
-                        record.type_name
-                    ),
-                )
-            })?;
-
-            named.push((name.clone(), value.clone()));
-            props.set(name.clone(), value);
-        }
-    }
-
-    // An icon also gives its caption and selected-state image, unless the object sets them.
-    for property in &record.properties {
-        if let Property::Named {
-            value: FormValue::IconResource(id),
-            ..
-        } = property
-        {
-            for (name, value) in icon_extras(file, *id) {
-                if props.get(name).is_none() {
-                    named.push((name.to_string(), value.clone()));
-                    props.set(name, value);
-                }
-            }
-        }
+    for (name, value) in &named {
+        props.set(name.clone(), value.clone());
     }
 
     let mut widget = registry
@@ -936,6 +1003,141 @@ fn stored_validation(
     Ok(found.then_some(validation))
 }
 
+/// Reads the validation stored with a form ([`stored_validation`]) and gives its custom checks
+/// their functions, as [`load_with_checks`] describes.
+///
+/// # Arguments
+///
+/// * `file` - The form file.
+/// * `form` - The form's name, for errors.
+/// * `root` - The form's root object number.
+/// * `order` - The form's object numbers.
+/// * `checks` - The functions of the form's custom checks, by name.
+///
+/// # Returns
+///
+/// The validation, still referring to object numbers, or `None` if the form stores none.
+///
+/// # Errors
+///
+/// The errors of [`stored_validation`], and [`Error::FormFile`] naming every check with no
+/// function when `checks` is not empty.
+pub(super) fn checked_validation(
+    file: &FormFile,
+    form: &str,
+    root: u32,
+    order: &[u32],
+    checks: &CustomChecks,
+) -> Result<Option<FormValidation>> {
+    let mut validation = stored_validation(file, form, root, order)?;
+
+    if let Some(stored) = validation.as_mut() {
+        stored.bind_checks(checks);
+
+        // Chassis binds its own `chassis.` checks after loading, in the binding generated for a
+        // form made from a struct, so they are not missing yet.
+        let missing: Vec<_> = stored
+            .unbound_checks()
+            .into_iter()
+            .filter(|(_, check)| !check.starts_with(CHASSIS_CHECK_PREFIX))
+            .collect();
+
+        if !checks.is_empty() && !missing.is_empty() {
+            let named: Vec<(String, String)> = missing
+                .into_iter()
+                .map(|(number, check)| (object_label(file, number), check))
+                .collect();
+
+            return Err(missing_checks_error(form, &named));
+        }
+    }
+
+    Ok(validation)
+}
+
+/// Lists a form's object numbers, parents first, so a parent is built before its children.
+///
+/// # Arguments
+///
+/// * `file` - The form file.
+/// * `root` - The form's root object number.
+///
+/// # Returns
+///
+/// The root, then its descendants in the order they are drawn.
+pub(super) fn object_order(file: &FormFile, root: u32) -> Vec<u32> {
+    let mut order = Vec::new();
+    let mut stack = vec![root];
+
+    while let Some(number) = stack.pop() {
+        order.push(number);
+        stack.extend(file.children(number).into_iter().rev());
+    }
+
+    order
+}
+
+/// Lists the action names a form's widgets carry in their `action` property.
+///
+/// # Arguments
+///
+/// * `file` - The form file.
+/// * `order` - The form's object numbers.
+/// * `ids` - The widget built for each object number.
+///
+/// # Returns
+///
+/// The widget and action name pairs, in the order of `order`.
+pub(super) fn action_names(
+    file: &FormFile,
+    order: &[u32],
+    ids: &HashMap<u32, WidgetId>,
+) -> Vec<(WidgetId, String)> {
+    order
+        .iter()
+        .filter_map(|&number| {
+            file.objects[number as usize]
+                .properties
+                .iter()
+                .find_map(|property| match property {
+                    Property::Named {
+                        name,
+                        value: FormValue::Text(text),
+                    } if name == "action" && !text.is_empty() => Some((ids[&number], text.clone())),
+                    _ => None,
+                })
+        })
+        .collect()
+}
+
+/// Reads a file's symbol table as the two maps a [`FormHandle`] keeps.
+///
+/// # Arguments
+///
+/// * `file` - The form file.
+///
+/// # Returns
+///
+/// The object number of each ID symbol and the number of each action symbol, by name; the
+/// first symbol of a name wins.
+pub(super) fn symbol_maps(file: &FormFile) -> (HashMap<String, u32>, HashMap<String, u32>) {
+    let mut names = HashMap::new();
+    let mut actions = HashMap::new();
+
+    for symbol in &file.symbols {
+        match symbol.kind {
+            SymbolKind::Id => {
+                names.entry(symbol.name.clone()).or_insert(symbol.id);
+            }
+            SymbolKind::Action => {
+                actions.entry(symbol.name.clone()).or_insert(symbol.id);
+            }
+        }
+    }
+
+    (names, actions)
+}
+
 /// Builds one object of a form file through the widget registry, as [`load`] builds each, and
 /// adds its widget to the tree.  Its children are not built.  A form designer uses it to put a
 /// newly placed object on a form that is already loaded, then records it with
@@ -1081,13 +1283,7 @@ pub fn load_with_checks(
         .ok_or_else(|| Error::form_file(name, "no form with this name in the file"))?;
 
     // Walk the tree parents first, so a parent is added before its children.
-    let mut order = Vec::new();
-    let mut stack = vec![entry.root];
-
-    while let Some(number) = stack.pop() {
-        order.push(number);
-        stack.extend(file.children(number).into_iter().rev());
-    }
+    let order = object_order(file, entry.root);
 
     let mut built = Vec::with_capacity(order.len());
 
@@ -1095,28 +1291,7 @@ pub fn load_with_checks(
         built.push(build(registry, file, name, number)?);
     }
 
-    let mut validation = stored_validation(file, name, entry.root, &order)?;
-
-    if let Some(stored) = validation.as_mut() {
-        stored.bind_checks(checks);
-
-        // Chassis binds its own `chassis.` checks after loading, in the binding generated for a
-        // form made from a struct, so they are not missing yet.
-        let missing: Vec<_> = stored
-            .unbound_checks()
-            .into_iter()
-            .filter(|(_, check)| !check.starts_with(CHASSIS_CHECK_PREFIX))
-            .collect();
-
-        if !checks.is_empty() && !missing.is_empty() {
-            let named: Vec<(String, String)> = missing
-                .into_iter()
-                .map(|(number, check)| (object_label(file, number), check))
-                .collect();
-
-            return Err(missing_checks_error(name, &named));
-        }
-    }
+    let validation = checked_validation(file, name, entry.root, &order, checks)?;
 
     if cache.get(parent).is_none() {
         return Err(Error::UnknownWidget { id: parent });
@@ -1151,34 +1326,8 @@ pub fn load_with_checks(
     }
 
     // A widget's `action` property names the action it is bound to.
-    let action_names: Vec<(WidgetId, String)> = order
-        .iter()
-        .filter_map(|&number| {
-            file.objects[number as usize]
-                .properties
-                .iter()
-                .find_map(|property| match property {
-                    Property::Named {
-                        name,
-                        value: FormValue::Text(text),
-                    } if name == "action" && !text.is_empty() => Some((ids[&number], text.clone())),
-                    _ => None,
-                })
-        })
-        .collect();
-    let mut names = HashMap::new();
-    let mut actions = HashMap::new();
-
-    for symbol in &file.symbols {
-        match symbol.kind {
-            SymbolKind::Id => {
-                names.entry(symbol.name.clone()).or_insert(symbol.id);
-            }
-            SymbolKind::Action => {
-                actions.entry(symbol.name.clone()).or_insert(symbol.id);
-            }
-        }
-    }
+    let action_names = action_names(file, &order, &ids);
+    let (names, actions) = symbol_maps(file);
 
     // Each widget with an ID symbol is named after it (the first symbol wins), so its
     // remembered layout state survives form edits that keep the name.  A name the widget
