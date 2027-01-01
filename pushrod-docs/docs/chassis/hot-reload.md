@@ -44,7 +44,7 @@ A resource file on disk that is malformed is an error, not a fall back, so a mis
 Set `PUSHROD_RESOURCES` to the path of a resource file to have a debug build read that file instead:
 
 ```bash
-PUSHROD_RESOURCES=/home/sam/forms/contacts.prsc cargo run
+PUSHROD_RESOURCES=/home/user/forms/contacts.prsc cargo run
 ```
 
 ## Projects made before this
