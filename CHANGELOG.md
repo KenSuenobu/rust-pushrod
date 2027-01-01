@@ -21,6 +21,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#820] Chassis shows frame times, repaints and texture memory of the app [kenji]
 - [#821] Debug builds of Chassis projects read the resource file from disk (`Resources::load_dev`) [kenji]
 - [#822] `Engine::reload_form` swaps a changed form in, keeping typed text [kenji]
+- [#823] Saving in Chassis reloads the running app, or asks for a rebuild [kenji]
 
 ### Changed
 

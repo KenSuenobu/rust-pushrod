@@ -1268,6 +1268,8 @@ pub fn handle(state: &mut ChassisState, ui: &mut Ui<ChassisState>, event: &Build
         BuildEvent::Finished(outcome) => {
             live::ended(state, ui);
             finish(state, ui, outcome);
+            // A rebuild stopped the application: build and run it again.
+            live::hot_reload::finished(state, ui);
         }
     }
 }

@@ -182,6 +182,7 @@ Chassis remembers how you left it, so restarting brings the same workspace back:
 - **The editor theme.** The Code tab's colors, chosen in **View ▸ Editor Theme** (see [Editor themes](./events-and-code.md#editor-themes)). This one is saved as soon as you choose it.
 - **The assistant settings.** Whether AI assistants may connect, where Chassis listens for them, and their token (see [Working with an AI assistant](./assistant.md#where-the-settings-live)). These are saved as soon as you change them.
 - **The debugging settings.** The preferred IDE, which IDEs get debug configurations, and VS Code's debugger, chosen in **Run ▸ Debug Settings…** (see [Debugging](./debugging.md#debug-settings)). These are saved as soon as you click **OK**.
+- **The hot reload settings.** When a change goes to the running application (Off, On save, or Live), and whether a change that needs it rebuilds the application at once, chosen in **Run ▸ Debug Settings…** (see [Hot reload](./hot-reload.md#saving-to-the-running-application)).
 - **Recent projects.** **File ▸ Open Recent** lists the last eight projects you opened, newest first. Choose one to open it; like **Open**, it first asks to save unsaved changes. A project that can no longer be opened is dropped from the list.
 
 Chassis saves them when it closes (**File ▸ Quit** or the window's close button), in a file named `settings.json` in your configuration folder, never in the project:
