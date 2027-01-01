@@ -1847,6 +1847,8 @@ flowchart LR
 
 *Issue [#858](https://github.com/KenSuenobu/rust-pushrod/issues/858) `chassis: [18.1] Target catalog: the platforms SDL supports, per backend` · Chassis v3, phase V3.1 (Debug, reload, and targets) · MVP*
 
+**Status:** done (#858). `chassis/data/targets.toml` lists the targets per backend (`[[sdl2]]`, `[[sdl3]]`); `chassis/src/build/catalog.rs` reads it (`catalog()`, `Catalog::targets`). `scripts/check_targets.py` (tests: `scripts/test_check_targets.py`, run in `ci.yml`) fails when a Supported target's `ci` runner is not in the CI matrix, which now has the two ARM64 runners. Docs: `pushrod-docs/docs/chassis/targets.md`.
+
 **Problem Statement.** Offering every target Rust knows would invite targets where Pushrod can't run. Pushrod draws through SDL, so the honest list is the platforms SDL builds for, and that list differs between SDL2 and SDL3.
 
 **Solution / Scope.**

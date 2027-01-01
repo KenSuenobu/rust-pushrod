@@ -19,12 +19,15 @@ jobs:
       fail-fast: false
       matrix:
         # Linux runs the minimum supported version (rust-version in Cargo.toml) and the latest
-        # stable; macOS and Windows run the latest stable.
+        # stable; macOS, Windows, and the ARM64 runners run the latest stable.  Every Supported
+        # target of chassis/data/targets.toml names its runner here (scripts/check_targets.py).
         include:
           - { os: ubuntu-24.04, toolchain: "1.100.0" }
           - { os: ubuntu-24.04, toolchain: stable }
           - { os: macos-latest, toolchain: stable }
           - { os: windows-latest, toolchain: stable }
+          - { os: ubuntu-24.04-arm, toolchain: stable }
+          - { os: windows-11-arm, toolchain: stable }
     env:
       # Windows only: where the SDL2 development libraries are unpacked (see "Install SDL2").
       SDL_DIR: ${{ github.workspace }}/sdl
@@ -50,7 +53,7 @@ jobs:
           # The linker finds the .lib files through LIB; the tests find the .dll files through PATH.
           libs=""
           for d in SDL2-2.30.9 SDL2_ttf-2.22.0 SDL2_image-2.8.2; do
-            dir=$(cygpath -w "$SDL_DIR/$d/lib/x64")
+            dir=$(cygpath -w "$SDL_DIR/$d/lib/$([ "$RUNNER_ARCH" = ARM64 ] && echo arm64 || echo x64)")
             echo "$dir" >> "$GITHUB_PATH"
             libs="$libs$dir;"
           done
@@ -71,6 +74,8 @@ jobs:
         run: cargo test --workspace
       - name: Doc headers on every non-private item
         run: python3 scripts/check_docs.py
+      - name: Every Supported target of the catalog is tested here
+        run: python3 scripts/test_check_targets.py && python3 scripts/check_targets.py
       - name: Chassis reads and writes projects only through ProjectStorage
         run: python3 scripts/test_check_storage.py && python3 scripts/check_storage.py
       - name: Rustdoc

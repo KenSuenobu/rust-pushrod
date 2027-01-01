@@ -715,7 +715,7 @@ Added 2026-12-20: the Chassis v3 roadmap, in its five phases, with Pushrod's com
 | 363 | ✅ [#822](https://github.com/KenSuenobu/rust-pushrod/issues/822) | 11.2 · `pushrod` | N | L | Reload a form in place, keeping widget state |
 | 364 | ✅ [#823](https://github.com/KenSuenobu/rust-pushrod/issues/823) | 11.3 · `chassis` | N | M | Save to the running app: hot reload from Chassis |
 | 365 | ✅ [#824](https://github.com/KenSuenobu/rust-pushrod/issues/824) | 11.4 · `chassis` | Y | M | Fast restart: rebuild and return to the same form |
-| 366 | ⬜ [#858](https://github.com/KenSuenobu/rust-pushrod/issues/858) | 18.1 · `chassis` | Y | S | Target catalog: the platforms SDL supports, per backend |
+| 366 | ✅ [#858](https://github.com/KenSuenobu/rust-pushrod/issues/858) | 18.1 · `chassis` | Y | S | Target catalog: the platforms SDL supports, per backend |
 | 367 | ⬜ [#859](https://github.com/KenSuenobu/rust-pushrod/issues/859) | 18.2 · `chassis` | Y | S | Project targets: choose where the application runs |
 | 368 | ⬜ [#860](https://github.com/KenSuenobu/rust-pushrod/issues/860) | 18.3 · `chassis` | Y | M | Toolchain doctor |
 | 369 | ⬜ [#861](https://github.com/KenSuenobu/rust-pushrod/issues/861) | 18.4 · `chassis` | N | L | Build for every target |
@@ -6839,10 +6839,10 @@ The third release, in the five phases of [the Chassis v3 roadmap](ROADMAP_CHASSI
 
 **Show on video:**
 
-- [ ] The catalog lists different targets for SDL2 and SDL3
-- [ ] Each target shows its level, minimum OS, and how it is built and run
-- [ ] A Supported target missing from Pushrod's CI matrix fails a check
-- [ ] Consoles and the Atari ST are not offered
+- [x] The catalog lists different targets for SDL2 and SDL3
+- [x] Each target shows its level, minimum OS, and how it is built and run
+- [x] A Supported target missing from Pushrod's CI matrix fails a check
+- [x] Consoles and the Atari ST are not offered
 
 ### Step 367: Project targets: choose where the application runs
 
